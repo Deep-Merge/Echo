@@ -1,3 +1,5 @@
 tags:
   golden:
     description: Pixel comparisons; rendered on Windows only.
+  e2e:
+    description: Real speech worker, models and native analysis; opt-in via ECHO_E2E_MEDIA.

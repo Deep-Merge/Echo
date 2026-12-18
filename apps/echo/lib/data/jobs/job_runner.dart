@@ -188,6 +188,24 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     await _discard(jobId);
   }
 
+  /// Deletes a lesson with its segments, speakers and working files. A
+  /// running import is cancelled first. Stored media stays: it is
+  /// content-addressed and may back another lesson.
+  Future<void> deleteLesson(String lessonId) async {
+    final jobs = await (_db.select(_db.jobs)..where((j) => j.lessonId.equals(lessonId))).get();
+    for (final j in jobs) {
+      if (_running == j.id || _queue.contains(j.id)) {
+        await cancel(j.id); // removes the lesson when the step stops
+      } else {
+        final dir = _paths.jobDir(j.id);
+        if (await dir.exists()) await dir.delete(recursive: true);
+        await (_db.delete(_db.jobs)..where((x) => x.id.equals(j.id))).go();
+        if (!_disposed) state = {...state}..remove(j.id);
+      }
+    }
+    await (_db.delete(_db.lessons)..where((l) => l.id.equals(lessonId))).go();
+  }
+
   void _enqueue(String jobId, String? lessonId) {
     if (_queue.contains(jobId) || _running == jobId) return;
     _queue.add(jobId);
@@ -230,6 +248,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
         _set(JobView(jobId: jobId, lessonId: lessonId, step: step, progress: base + step.weight * f.clamp(0, 1)));
       }
 
+      final clock = Stopwatch()..start();
       try {
         for (var attempt = 1;; attempt++) {
           try {
@@ -258,6 +277,8 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       }
       if (_disposed) return;
       cp.markDone(step);
+      // Work time on this PC, for the next import's estimate.
+      cp.data['elapsedMs'] = ((cp.data['elapsedMs'] as num?) ?? 0) + clock.elapsedMilliseconds;
       base += step.weight;
       await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
         checkpointJson: Value(cp.encode()),
@@ -327,7 +348,8 @@ class JobRunner extends Notifier<Map<String, JobView>> {
           if (step == ImportStep.prepare) cp.data['probe'] = result;
           if (step == ImportStep.segment) cp.data['needsReview'] = result['needs_review'] == true;
         } finally {
-          await sub.cancel();
+          // Not awaited: the call's progress stream is already closed.
+          unawaited(sub.cancel());
         }
       case ImportStep.features:
         final media = (cp.data['media'] as Map).cast<String, dynamic>();
@@ -440,3 +462,25 @@ class JobRunner extends Notifier<Map<String, JobView>> {
 }
 
 final jobRunnerProvider = NotifierProvider<JobRunner, Map<String, JobView>>(JobRunner.new);
+
+/// Seconds of preparation per second of audio on this PC: the median over
+/// finished imports, or a conservative guess before the first one.
+final importSpeedProvider = FutureProvider<double>((ref) async {
+  final db = ref.watch(databaseProvider);
+  final jobs = await (db.select(db.jobs)
+        ..where((j) => j.operation.equals('import') & j.stage.isIn(const ['ready', 'needs_review'])))
+      .get();
+  final ratios = <double>[];
+  for (final j in jobs) {
+    final cp = _Checkpoint.parse(j.checkpointJson).data;
+    final elapsed = (cp['elapsedMs'] as num?)?.toDouble();
+    final probe = (cp['probe'] as Map?)?.cast<String, dynamic>();
+    final seconds = ((probe?['decoded_seconds'] ?? probe?['duration']) as num?)?.toDouble();
+    if (elapsed != null && seconds != null && seconds > 5) ratios.add(elapsed / 1000 / seconds);
+  }
+  if (ratios.isEmpty) return defaultImportSpeed;
+  ratios.sort();
+  return ratios[ratios.length ~/ 2];
+});
+
+const defaultImportSpeed = 0.6;

@@ -11,6 +11,11 @@ import '../../design/tokens.dart';
 import '../../platform/audio_backend.dart';
 import '../../platform/audio_devices.dart';
 import '../../platform/engine_provider.dart';
+import '../../platform/worker/worker_client.dart';
+import '../../platform/worker/worker_models.dart';
+import '../new_lesson/new_lesson_dialog.dart' show formatBytes;
+
+part 'models_section.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -62,13 +67,14 @@ class SettingsPage extends ConsumerWidget {
             ],
           ),
           _AudioSection(engineError: engineError),
+          const _ModelsSection(),
           _Section(
             title: 'About',
             rows: [
               const _Row(
                 icon: LucideIcons.info,
                 label: 'Echo',
-                description: 'Version 0.1.0 · milestone D2',
+                description: 'Version 0.1.0 · milestone D3',
               ),
               _Row(
                 icon: LucideIcons.scroll,

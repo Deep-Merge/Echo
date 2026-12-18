@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../features/diagnostics/diagnostics_page.dart';
+import '../features/editor/editor_page.dart';
 import '../features/gallery/gallery_page.dart';
 import '../features/library/library_page.dart';
 import '../features/progress/progress_page.dart';
@@ -58,6 +59,14 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
               Destination.gallery => const GalleryPage(),
               Destination.diagnostics => const DiagnosticsPage(),
             }),
+            routes: [
+              if (d == Destination.library)
+                GoRoute(
+                  path: ':lessonId/edit',
+                  onExit: (context, state) => confirmLeaveEditor(context, state.pathParameters['lessonId']!),
+                  pageBuilder: (context, state) => _page(context, state, EditorPage(lessonId: state.pathParameters['lessonId']!)),
+                ),
+            ],
           ),
       ],
     ),

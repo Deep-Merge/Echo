@@ -2,7 +2,7 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: D2 audio engine done; D3 lesson pipeline next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
+**Current stage: D3 lesson pipeline (import, Library, Editor) done, except aligner gate D3-A (see below); D4 Studio next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
@@ -11,7 +11,12 @@ English pronunciation and intonation practice. Specification: [_docs/Echo-Specif
 | `apps/echo/lib/app` | Bootstrap, router, window chrome (title bar, nav rail, command palette), preferences |
 | `apps/echo/lib/design` | "Quiet Studio" tokens, typography, theme and components |
 | `apps/echo/lib/features` | Screens: today, library, studio, review, progress, settings, gallery, diagnostics |
-| `apps/echo/lib/data/db` | Drift (SQLite) schema v1 |
+| `apps/echo/lib/data/db` | Drift (SQLite) schema v2 |
+| `apps/echo/lib/data/jobs` | Import job runner: checkpoints every step, resumes after a crash or restart |
+| `apps/echo/lib/data/lessons` | Lesson import (worker output → segment tree) and the editable lesson document (revisions) |
+| `apps/echo/lib/platform/worker` | Client for the Python worker (JSON lines over stdio), locator, model downloads |
+| `workers/echo_worker` | Python worker: decoding, Whisper transcription, forced alignment, speakers, syllables, thought groups |
+| `tools/eval/aligner_gate.py` | Gate D3-A: word-boundary error of the aligners on TIMIT |
 | `apps/echo/test/goldens` | Screen golden images (dark + light) |
 | `native/analysis` | Flutter FFI plugin `echo_native`: C++ audio engine + pitch analysis |
 | `native/analysis/src/engine.cpp` | miniaudio devices, events, armed capture, calibration, C ABI |
@@ -37,7 +42,33 @@ dart run build_runner build --delete-conflicting-outputs   # after editing Drift
 flutter analyze
 ```
 
-Shortcuts: `Ctrl+K` command palette · `Ctrl+1…5` Today, Library, Studio, Review, Progress · `Ctrl+,` Settings.
+Shortcuts: `Ctrl+K` command palette · `Ctrl+1…5` Today, Library, Studio, Review, Progress · `Ctrl+,` Settings · `Ctrl+N` new lesson (or drop a file anywhere on the window).
+
+Editor: `Space` play sentence · `←/→` word · `↑/↓` sentence · `S` split group before the word · `M` merge with the next group · `Enter` new sentence here · `P` preview the last cut · `C` the flagged word is right · `E` fix the words · `Delete` remove word · `Ctrl+Z / Ctrl+Y` undo/redo · `Ctrl+S` save (a new version; only retyped sentences are re-timed). Drag group boundaries and sentence edges on the waveform.
+
+### Speech worker (lesson import)
+
+Python 3.12. In development the app finds `workers/echo_worker/.venv` by itself (or set `ECHO_WORKER_PYTHON`).
+
+```powershell
+cd workers/echo_worker
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.lock -e . pytest
+.\.venv\Scripts\python -m pytest -m "not models"   # fast tests, no models
+.\.venv\Scripts\python -m pytest                   # also runs the real models (Windows TTS voices)
+```
+
+Models download from **Settings → Models** (pinned revisions, checksums verified, resumable) into `%LOCALAPPDATA%\Echo\models`. Import needs speech recognition (Whisper small.en, 465 MB) and word timing (charsiu, 360 MB); speaker separation (25 MB) is optional.
+
+End-to-end check with the real worker (import, kill mid-job, resume, edit and re-time):
+
+```powershell
+cd apps/echo
+flutter build windows --debug
+$env:ECHO_E2E_MEDIA = "C:\path\to\multi_speaker.m4a"
+$env:PATH = "$PWD\build\windows\x64\runner\Debug;$env:PATH"
+flutter test test/e2e --tags e2e
+```
 
 Native tests (CMake ships with Visual Studio; use its full path if `cmake` is not on PATH):
 
@@ -78,8 +109,22 @@ Not yet verified / known limitations:
 - The pitch tracker was checked against Praat on **one synthetic voice**. It needs real human recordings across voices, microphones and noise before its thresholds are trusted.
 - No word alignment yet, so no Shape view, word labels or coaching cues (M1).
 - No pitch-preserving speed change (planned: Signalsmith Stretch, MIT).
-- M4A/MP4 are not supported yet (miniaudio decodes WAV, MP3 and FLAC).
+- M4A/MP4 are not supported in the audio lab (miniaudio decodes WAV, MP3 and FLAC). Lesson import (D3) decodes them in the worker.
 - Microphone access on Windows follows Settings → Privacy → Microphone; a denial shows as a capture error.
+
+## D3 status (2026-12-18)
+
+Verified on this PC:
+
+- Three-speaker AAC file (TTS voices): 12/12 sentences assigned to the right speaker, 3 words flagged for review; killing the app mid-transcription and restarting resumes the job (`test/e2e`).
+- Editor: split/merge/move group boundaries, trim, retype with real re-timing, speakers, undo/redo, version history and restore (unit, controller and widget tests).
+- 121 Flutter tests (incl. goldens) and 81 fast worker tests pass.
+
+Open:
+
+- **Gate D3-A not met.** The charsiu phone aligner reaches p90 45.2 ms on held-out TIMIT against the 40 ms target (p50 14.3 ms); every alternative tried was worse. ADR-0005 stays *Proposed*. The plan's 30-phrase boundary set has not been built yet: it needs your recordings or chosen material.
+- The worker is not yet bundled into a release build (`<exe>\worker\python.exe` is where the app will look).
+- Script lessons (D5), recording a reference (D4) and `.echo` packs (D8) show as "arrives in …" tabs in New lesson.
 
 ## Third-party licenses
 
@@ -89,6 +134,11 @@ Not yet verified / known limitations:
 | Signalsmith Stretch 1.4.0, Signalsmith Linear 0.6.6 | MIT | Speed change without pitch change |
 | Inter, Fraunces, JetBrains Mono | SIL OFL 1.1 | Bundled fonts (`apps/echo/assets/fonts`) |
 | Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
-| Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider | MIT / BSD | App framework packages |
+| Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider, desktop_drop, crypto, uuid | MIT / BSD | App framework packages |
+| faster-whisper, CTranslate2, PyAV, NumPy, ONNX Runtime | MIT / BSD / BSD / BSD / MIT | Speech worker |
+| Whisper small.en / medium.en weights (Systran conversions) | MIT | Transcription |
+| charsiu `en_w2v2_fc_10ms` | MIT | Forced alignment (phone frames) |
+| WeSpeaker ResNet34 (VoxCeleb) | CC-BY-4.0 | Speaker separation |
+| CMUdict | BSD-2-Clause | Pronunciations (`workers/echo_worker/src/echo_worker/data`) |
 | Photography (`apps/echo/assets/images`) | CC0 (StockSnap) | Onboarding and starter-pack images; credits in `ATTRIBUTION.md` |
 | Praat / parselmouth | GPL-3.0 | **Offline evaluation only, never shipped** |

@@ -6,34 +6,15 @@ library;
 import 'package:echo/app/app.dart';
 import 'package:echo/app/destinations.dart';
 import 'package:echo/app/preferences.dart';
-import 'package:echo/platform/audio_backend.dart';
-import 'package:echo/platform/engine_provider.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/fake_audio_backend.dart';
-
-Future<void> _loadFonts() async {
-  Future<void> family(String name, List<String> assets) async {
-    final loader = FontLoader(name);
-    for (final a in assets) {
-      loader.addFont(rootBundle.load(a));
-    }
-    await loader.load();
-  }
-
-  await family('Inter', [for (final w in [400, 500, 600, 700]) 'assets/fonts/inter-$w.ttf']);
-  await family('Fraunces', ['assets/fonts/fraunces-500.ttf', 'assets/fonts/fraunces-600.ttf']);
-  await family('JetBrains Mono', ['assets/fonts/jetbrains-mono-400.ttf', 'assets/fonts/jetbrains-mono-500.ttf']);
-  await family('packages/lucide_icons_flutter/Lucide', ['packages/lucide_icons_flutter/assets/lucide.ttf']);
-  await family('packages/lucide_icons_flutter/Lucide600',
-      ['packages/lucide_icons_flutter/assets/build_font/LucideVariable-w600.ttf']);
-}
+import '../support/fake_worker.dart';
+import '../support/golden_support.dart';
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadGoldenFonts);
 
   const screens = [
     Destination.today,
@@ -52,15 +33,9 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
 
-        SharedPreferences.setMockInitialValues({'appearance.theme': theme.name});
-        final prefs = await SharedPreferences.getInstance();
         await tester.pumpWidget(ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            // No native engine in widget tests: devices come from a fake.
-            engineErrorProvider.overrideWithValue(null),
-            audioBackendProvider.overrideWithValue(FakeAudioBackend()),
-          ],
+          // No native engine in widget tests: devices and playback are fakes.
+          overrides: await appOverrides(TestData(), theme: theme.name),
           child: EchoApp(initialLocation: d.path),
         ));
         if (d == Destination.gallery) {
@@ -71,6 +46,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_${theme.name}.png'));
+        await unmountApp(tester);
       });
     }
   }
@@ -84,18 +60,13 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      SharedPreferences.setMockInitialValues({'appearance.theme': 'dark'});
-      final prefs = await SharedPreferences.getInstance();
       await tester.pumpWidget(ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          engineErrorProvider.overrideWithValue(null),
-          audioBackendProvider.overrideWithValue(FakeAudioBackend()),
-        ],
+        overrides: await appOverrides(TestData()),
         child: EchoApp(initialLocation: d.path),
       ));
       await tester.pumpAndSettle();
       await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_dark_text200.png'));
+      await unmountApp(tester);
     });
   }
 
@@ -104,14 +75,8 @@ void main() {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({'appearance.theme': 'dark', ...prefs});
-    final sp = await SharedPreferences.getInstance();
     await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(sp),
-        engineErrorProvider.overrideWithValue(null),
-        audioBackendProvider.overrideWithValue(FakeAudioBackend()),
-      ],
+      overrides: await appOverrides(TestData(), prefs: prefs),
       child: EchoApp(initialLocation: Destination.settings.path),
     ));
     await tester.pumpAndSettle();
@@ -122,6 +87,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^Microphone: ')));
     await tester.pumpAndSettle();
     await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_device_menu_dark.png'));
+    await unmountApp(tester);
   });
 
   testWidgets('settings · microphone check and Bluetooth hint', (tester) async {
@@ -132,5 +98,29 @@ void main() {
     await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_mic_check_dark.png'));
     await tester.tap(find.text('Stop'));
     await tester.pump(const Duration(milliseconds: 300));
+    await unmountApp(tester);
+  });
+
+  testWidgets('settings · models, downloading the missing aligner', (tester) async {
+    ScriptedWorker.installedModels
+      ..clear()
+      ..addAll(['whisper-small.en', 'wespeaker-resnet34']);
+    addTearDown(() => ScriptedWorker.installedModels
+      ..clear()
+      ..addAll(['whisper-small.en', 'charsiu-en-fc10ms', 'wespeaker-resnet34']));
+    await pumpSettings(tester);
+    await tester.scrollUntilVisible(find.text('Word and sound timing'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Letter timing (alternative aligner, evaluation only)', findRichText: true), findsNothing);
+    expect(find.text('Needed to import lessons.'), findsOneWidget);
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_models_dark.png'));
+
+    await tester.tap(find.widgetWithText(Semantics, 'Download').first);
+    await tester.pumpAndSettle();
+    expect(ScriptedWorker.calls, contains('download charsiu-en-fc10ms'));
+    expect(find.text('Needed to import lessons.'), findsNothing);
+    expect(find.text('Installed'), findsNWidgets(3));
+    await tester.pump(const Duration(seconds: 5)); // toast
+    await unmountApp(tester);
   });
 }

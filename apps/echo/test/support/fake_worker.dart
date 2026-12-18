@@ -70,7 +70,7 @@ Map<String, dynamic> sampleLesson() {
 
 /// Bytes of an "ECHOFT01" feature file: [frames] frames of 10 ms; speaker 1
 /// (0-2.5 s) at 200 Hz, speaker 2 at 110 Hz.
-Uint8List sampleFeatureBytes({int frames = 450}) {
+Uint8List sampleFeatureBytes({int frames = 450, double Function(int frame)? semitones}) {
   final b = BytesBuilder();
   final head = ByteData(40); // magic, frames, 0, hop, median, range, level, 0
   for (var i = 0; i < 8; i++) {
@@ -92,7 +92,7 @@ Uint8List sampleFeatureBytes({int frames = 450}) {
 
   b.add(arr((i) => i < 250 ? 200 : 110).buffer.asUint8List());
   b.add(arr((i) => 0.9).buffer.asUint8List());
-  b.add(arr((i) => 0).buffer.asUint8List());
+  b.add(arr(semitones ?? (i) => 0).buffer.asUint8List());
   b.add(arr((i) => -20).buffer.asUint8List());
   return b.toBytes();
 }
@@ -112,6 +112,26 @@ class ScriptedWorker implements WorkerTransport {
   late final StreamController<String> _out;
   final _exit = Completer<int>();
   static final calls = <String>[];
+
+  /// The worker's model registry (evaluation-only entries are hidden by the app).
+  static const models = [
+    {'id': 'whisper-small.en', 'bytes': 0, 'size': 487600000, 'license': 'MIT', 'purpose': 'Transcription (English, fast)', 'role': 'required'},
+    {'id': 'whisper-medium.en', 'bytes': 0, 'size': 1530000000, 'license': 'MIT', 'purpose': 'Transcription (English, more accurate, slower)', 'role': 'optional'},
+    {'id': 'charsiu-en-fc10ms', 'bytes': 0, 'size': 377641832, 'license': 'MIT', 'purpose': 'Word and sound timing (forced alignment)', 'role': 'required'},
+    {'id': 'wespeaker-resnet34', 'bytes': 0, 'size': 26530309, 'license': 'CC-BY-4.0', 'purpose': 'Telling speakers apart', 'role': 'optional'},
+    {'id': 'wav2vec2-base-960h', 'bytes': 0, 'size': 377911891, 'license': 'Apache-2.0', 'purpose': 'Letter timing (alternative aligner, evaluation only)', 'role': 'evaluation'},
+  ];
+  static final installedModels = <String>{'whisper-small.en', 'charsiu-en-fc10ms', 'wespeaker-resnet34'};
+
+  /// What `media.probe` answers.
+  static Map<String, dynamic> probeResult = {
+    'duration': 754.2,
+    'sample_rate': 44100,
+    'channels': 2,
+    'codec': 'aac',
+    'has_video': false,
+    'format': 'mov,mp4,m4a,3gp,3g2,mj2',
+  };
 
   void _emit(Map<String, dynamic> m) {
     if (!_out.isClosed) _out.add(jsonEncode(m));
@@ -137,6 +157,31 @@ class ScriptedWorker implements WorkerTransport {
     if (msg['method'] == 'shutdown') return _die(0);
     if (msg['method'] == 'cancel') {
       return _emit({'id': params['id'], 'error': {'code': 'cancelled', 'message': 'Cancelled.'}});
+    }
+    if (msg['method'] == 'models.list') {
+      return _emit({
+        'id': id,
+        'result': {
+          'models': [
+            for (final m in models) {...m, 'state': installedModels.contains(m['id']) ? 'installed' : 'missing'},
+          ],
+        },
+      });
+    }
+    if (msg['method'] == 'models.download') {
+      final model = params['model'] as String;
+      calls.add('download $model');
+      _emit({'id': id, 'event': 'progress', 'stage': 'download', 'fraction': 0.5});
+      installedModels.add(model);
+      return _emit({'id': id, 'result': {'id': model, 'state': 'installed'}});
+    }
+    if (msg['method'] == 'models.remove') {
+      installedModels.remove(params['model']);
+      return _emit({'id': id, 'result': {}});
+    }
+    if (msg['method'] == 'media.probe') {
+      calls.add('probe');
+      return _emit({'id': id, 'result': probeResult});
     }
     if (msg['method'] != 'lesson.stage') return _emit({'id': id, 'result': {}});
     final stage = params['stage'] as String;

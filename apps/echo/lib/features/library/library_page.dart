@@ -1,70 +1,180 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/clock.dart';
+import '../../data/database_provider.dart';
+import '../../data/db/database.dart';
+import '../../data/jobs/job_runner.dart';
 import '../../design/components/components.dart';
+import '../../design/theme.dart';
 import '../../design/tokens.dart';
+import '../new_lesson/new_lesson_dialog.dart';
+import 'lesson_card.dart';
+import 'library_data.dart';
 
-enum _Filter { all, starter, imported, script, favorites }
+enum LibraryFilter { all, recent, favorites, imported, script, needsReview, failed }
 
-/// Library — empty state until lesson import arrives (D3).
-class LibraryPage extends StatefulWidget {
+extension on LibraryFilter {
+  String get label => switch (this) {
+        LibraryFilter.all => 'All',
+        LibraryFilter.recent => 'Recent',
+        LibraryFilter.favorites => 'Favorites',
+        LibraryFilter.imported => 'Imported',
+        LibraryFilter.script => 'Script',
+        LibraryFilter.needsReview => 'Needs review',
+        LibraryFilter.failed => 'Failed',
+      };
+
+  bool accepts(LessonSummary l, DateTime now) => switch (this) {
+        LibraryFilter.all => true,
+        LibraryFilter.recent => now.difference(l.createdAt).inDays < 7,
+        LibraryFilter.favorites => l.favorite,
+        LibraryFilter.imported => l.sourceType == 'audio' || l.sourceType == 'video',
+        LibraryFilter.script => l.sourceType == 'script',
+        LibraryFilter.needsReview => l.needsReview,
+        LibraryFilter.failed => l.failed,
+      };
+}
+
+String editorPath(String lessonId) => '/library/$lessonId/edit';
+
+class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
   @override
-  State<LibraryPage> createState() => _LibraryPageState();
+  ConsumerState<LibraryPage> createState() => _LibraryPageState();
 }
 
-class _LibraryPageState extends State<LibraryPage> {
-  _Filter _filter = _Filter.all;
+class _LibraryPageState extends ConsumerState<LibraryPage> {
+  LibraryFilter _filter = LibraryFilter.all;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
+    final lessons = ref.watch(lessonSummariesProvider);
+    final jobs = ref.watch(jobRunnerProvider);
+    final byLesson = {for (final j in jobs.values) if (j.lessonId != null) j.lessonId!: j};
+
     return PageScaffold(
       title: 'Library',
       subtitle: 'Your lessons, imports and the starter pack.',
-      actions: const [
+      actions: [
         SizedBox(
           width: 280,
           child: EchoTextField(
             hint: 'Search titles or words',
             icon: LucideIcons.search,
+            onChanged: (q) => setState(() => _query = q),
           ),
         ),
         EchoButton(
           label: 'New lesson',
           icon: LucideIcons.plus,
           variant: EchoButtonVariant.primary,
-          onPressed: null,
-          tooltip: 'Lesson import arrives in milestone D3',
+          shortcut: 'Ctrl N',
+          onPressed: () => showNewLessonDialog(context),
         ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SegmentedControl<_Filter>(
-            segments: _Filter.values,
-            value: _filter,
-            onChanged: (f) => setState(() => _filter = f),
-            labelBuilder: (f) => switch (f) {
-              _Filter.all => 'All',
-              _Filter.starter => 'Starter pack',
-              _Filter.imported => 'Imported',
-              _Filter.script => 'Script',
-              _Filter.favorites => 'Favorites',
-            },
-          ),
-          const SizedBox(height: Space.x5),
-          const Expanded(
-            child: EmptyState(
-              icon: LucideIcons.libraryBig,
-              title: 'No lessons yet',
-              message:
-                  'Import an audio or video clip, paste a script, or record a phrase. '
-                  'Echo transcribes it, finds the speaking groups and maps the melody.',
-            ),
-          ),
-        ],
+      child: lessons.when(
+        loading: () => const SizedBox.shrink(),
+        error: (e, _) => EmptyState(icon: LucideIcons.circleAlert, title: 'The library didn\'t load', message: '$e'),
+        data: (all) {
+          if (all.isEmpty) return _empty(context);
+          final now = ref.watch(clockProvider)();
+          final shown = all.where((l) => _filter.accepts(l, now) && l.matches(_query)).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedControl<LibraryFilter>(
+                segments: [
+                  for (final f in LibraryFilter.values)
+                    if (f == LibraryFilter.all || f == _filter || all.any((l) => f.accepts(l, now))) f,
+                ],
+                value: _filter,
+                onChanged: (f) => setState(() => _filter = f),
+                labelBuilder: (f) => f.label,
+              ),
+              const SizedBox(height: Space.x5),
+              Expanded(
+                child: shown.isEmpty
+                    ? EmptyState(
+                        icon: LucideIcons.searchX,
+                        title: 'Nothing matches',
+                        message: _query.isEmpty ? 'No lessons in "${_filter.label}".' : 'No lesson title or transcript contains "$_query".',
+                      )
+                    : GridView.builder(
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 360,
+                          mainAxisExtent: context.scaled(LessonCard.height - 72) + 72,
+                          crossAxisSpacing: Space.x4,
+                          mainAxisSpacing: Space.x4,
+                        ),
+                        itemCount: shown.length,
+                        itemBuilder: (context, i) {
+                          final l = shown[i];
+                          final job = byLesson[l.id];
+                          final jobId = job?.jobId ?? l.jobId;
+                          final runner = ref.read(jobRunnerProvider.notifier);
+                          return LessonCard(
+                            key: ValueKey(l.id),
+                            lesson: l,
+                            job: job,
+                            onOpen: () => _open(l),
+                            onRetry: jobId == null ? null : () => runner.retry(jobId),
+                            onCancel: jobId == null ? null : () => runner.cancel(jobId),
+                            onRename: () => _rename(l),
+                            onDelete: () => _delete(l),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  Widget _empty(BuildContext context) => EmptyState(
+        icon: LucideIcons.libraryBig,
+        title: 'No lessons yet',
+        message: 'Import an audio or video clip, or drop one anywhere on this window. '
+            'Echo transcribes it, finds the speaking groups and maps the melody.',
+        actions: [
+          EchoButton(
+            label: 'Import a file',
+            icon: LucideIcons.fileAudio,
+            variant: EchoButtonVariant.primary,
+            onPressed: () => showNewLessonDialog(context),
+          ),
+        ],
+      );
+
+  Future<void> _open(LessonSummary l) async {
+    final db = ref.read(databaseProvider);
+    await (db.update(db.lessons)..where((x) => x.id.equals(l.id))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc())));
+    if (mounted) context.go(editorPath(l.id));
+  }
+
+  Future<void> _rename(LessonSummary l) async {
+    final title = await showTextPrompt(context, title: 'Rename lesson', initial: l.title, action: 'Rename');
+    if (title == null || title.trim().isEmpty || title.trim() == l.title) return;
+    final db = ref.read(databaseProvider);
+    await (db.update(db.lessons)..where((x) => x.id.equals(l.id))).write(LessonsCompanion(title: Value(title.trim())));
+  }
+
+  Future<void> _delete(LessonSummary l) async {
+    final ok = await showConfirm(
+      context,
+      title: 'Delete "${l.title}"?',
+      message: 'The transcript, groups and timing are removed. Your original file is not touched.',
+      action: 'Delete',
+    );
+    if (ok != true) return;
+    await ref.read(jobRunnerProvider.notifier).deleteLesson(l.id);
+    if (mounted) EchoToast.show(context, 'Deleted "${l.title}"', icon: LucideIcons.trash2);
   }
 }

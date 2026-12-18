@@ -44,6 +44,9 @@ class ModelSpec:
     files: tuple[ModelFile, ...]
     license: str
     purpose: str
+    # "required": imports need it; "optional": better results when present;
+    # "evaluation": developer comparisons only, hidden in the app.
+    role: str = "optional"
 
     @property
     def size(self) -> int:
@@ -75,6 +78,7 @@ REGISTRY: dict[str, ModelSpec] = {
             ),
             license="MIT",
             purpose="Transcription (English, fast)",
+            role="required",
         ),
         ModelSpec(
             id="whisper-medium.en",
@@ -99,6 +103,7 @@ REGISTRY: dict[str, ModelSpec] = {
             ),
             license="MIT",
             purpose="Word and sound timing (forced alignment)",
+            role="required",
         ),
         ModelSpec(
             id="wespeaker-resnet34",
@@ -119,6 +124,7 @@ REGISTRY: dict[str, ModelSpec] = {
             ),
             license="Apache-2.0",
             purpose="Letter timing (alternative aligner, evaluation only)",
+            role="evaluation",
         ),
         ModelSpec(
             id="wav2vec2-base-960h-int8",
@@ -129,6 +135,7 @@ REGISTRY: dict[str, ModelSpec] = {
             ),
             license="Apache-2.0",
             purpose="Letter timing (alternative aligner, quantized, evaluation only)",
+            role="evaluation",
         ),
     )
 }
@@ -178,6 +185,7 @@ def status(spec: ModelSpec) -> dict[str, Any]:
         "size": spec.size,
         "license": spec.license,
         "purpose": spec.purpose,
+        "role": spec.role,
         "revision": spec.revision,
         "path": str(spec.directory),
     }

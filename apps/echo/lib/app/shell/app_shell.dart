@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/theme.dart';
+import '../../features/new_lesson/file_drop_zone.dart';
+import '../../features/new_lesson/new_lesson_dialog.dart';
 import '../../design/tokens.dart';
 import '../destinations.dart';
 import '../preferences.dart';
@@ -31,6 +33,11 @@ class AppShell extends ConsumerWidget {
 
     void go(Destination d) => context.go(d.path);
 
+    void newLesson([String? file]) {
+      if (current != Destination.library) go(Destination.library);
+      showNewLessonDialog(context, file: file);
+    }
+
     Future<void> openPalette() => showCommandPalette(context, [
       for (final (i, d) in Destination.primary.indexed)
         PaletteCommand(
@@ -40,6 +47,13 @@ class AppShell extends ConsumerWidget {
           shortcut: 'Ctrl ${i + 1}',
           run: () => go(d),
         ),
+      PaletteCommand(
+        title: 'New lesson',
+        subtitle: 'Import an audio or video file',
+        icon: LucideIcons.plus,
+        shortcut: 'Ctrl N',
+        run: newLesson,
+      ),
       PaletteCommand(
         title: 'Settings',
         subtitle: Destination.settings.description,
@@ -69,10 +83,13 @@ class AppShell extends ConsumerWidget {
     ]);
 
     return DeviceWatcher(
+      child: FileDropZone(
+      onFile: newLesson,
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyK, control: true):
               openPalette,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): newLesson,
           const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
               go(Destination.settings),
           for (final (i, d) in Destination.primary.indexed)
@@ -137,6 +154,7 @@ class AppShell extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

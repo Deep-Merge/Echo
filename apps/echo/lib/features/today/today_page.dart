@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/clock.dart';
 import '../../app/destinations.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
@@ -9,7 +11,7 @@ import '../../design/tokens.dart';
 
 /// Today — first-use state. The plan structure is shown from day one so the
 /// routine is clear; steps activate once lessons exist (D6).
-class TodayPage extends StatelessWidget {
+class TodayPage extends ConsumerWidget {
   const TodayPage({super.key});
 
   static String _greeting(DateTime now) => switch (now.hour) {
@@ -44,8 +46,8 @@ class TodayPage extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
     return PageScaffold(
       overline:
           '${_weekdays[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}',

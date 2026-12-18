@@ -1,0 +1,335 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../data/jobs/job_runner.dart';
+import '../../platform/worker/worker_client.dart';
+import '../../design/components/components.dart';
+import '../../design/theme.dart';
+import '../../design/tokens.dart';
+import 'lesson_cover.dart';
+import 'library_data.dart';
+
+/// Library card: cover, title, facts, and the import's state.
+class LessonCard extends ConsumerWidget {
+  const LessonCard({
+    super.key,
+    required this.lesson,
+    this.job,
+    this.onOpen,
+    this.onRetry,
+    this.onCancel,
+    this.onRename,
+    this.onDelete,
+  });
+
+  static const coverHeight = 140.0;
+
+  /// Grid cell height that fits every card state.
+  static const height = 272.0;
+
+  final LessonSummary lesson;
+
+  /// Live progress from the job runner, when this lesson is being prepared.
+  final JobView? job;
+  final VoidCallback? onOpen;
+  final VoidCallback? onRetry;
+  final VoidCallback? onCancel;
+  final VoidCallback? onRename;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final contour = lesson.featuresPath == null
+        ? null
+        : ref.watch(coverContourProvider(lesson.featuresPath!)).value;
+    final menu = _menu(context);
+    Widget card(PressState s) => _card(context, s, contour, menu);
+    return Semantics(
+      container: true,
+      label: '${lesson.title}. ${_statusText()}',
+      // A card still preparing or failed isn't a button, but stays fully
+      // legible (a disabled Pressable would dim it).
+      child: lesson.openable
+          ? Pressable(
+              onPressed: onOpen,
+              borderRadius: Radii.card,
+              pressScale: 0.99,
+              builder: (context, s) => card(s),
+            )
+          : card(
+              const PressState(
+                hovered: false,
+                pressed: false,
+                focused: false,
+                enabled: true,
+              ),
+            ),
+    );
+  }
+
+  Widget _card(
+    BuildContext context,
+    PressState s,
+    Float32List? contour,
+    Widget menu,
+  ) {
+    final echo = context.echo;
+    final p = echo.palette;
+    return AnimatedContainer(
+      duration: echo.motion(Motion.fast),
+      decoration: BoxDecoration(
+        color: s.hovered && lesson.openable ? p.surface2 : p.surface1,
+        borderRadius: Radii.card,
+        border: Border.all(
+          color: s.focused ? p.focusRing : p.lineSubtle,
+          width: s.focused ? 2 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: LessonCard.coverHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LessonCover(seed: lesson.id, contour: contour),
+                Positioned(
+                  top: Space.x2,
+                  left: Space.x2,
+                  child: _badge(context),
+                ),
+                Positioned(top: Space.x1, right: Space.x1, child: menu),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.x4,
+                Space.x3,
+                Space.x4,
+                Space.x3,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lesson.title,
+                    style: echo.text.heading,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: Space.x1),
+                  Text(
+                    _facts(),
+                    style: echo.text.caption.copyWith(color: p.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (lesson.preparing) ...[
+                    const SizedBox(height: Space.x3),
+                    _Progress(
+                      job: job,
+                      fallback: lesson.jobProgress ?? 0,
+                      onCancel: onCancel,
+                    ),
+                  ],
+                  if (lesson.failed) ...[
+                    const SizedBox(height: Space.x3),
+                    _Failure(
+                      error: job?.error ?? lesson.jobError,
+                      onRetry: onRetry,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badge(BuildContext context) => switch (lesson.status) {
+    'needs_review' => const Pill(
+      'Check transcript',
+      tone: Tone.caution,
+      icon: LucideIcons.textSearch,
+    ),
+    'failed' => const Pill(
+      'Import failed',
+      tone: Tone.record,
+      icon: LucideIcons.circleAlert,
+    ),
+    'preparing' => const Pill('Preparing', tone: Tone.reference, dot: true),
+    _ => const SizedBox.shrink(),
+  };
+
+  Widget _menu(BuildContext context) {
+    final p = context.echo.palette;
+    final items = <(String, IconData, VoidCallback?)>[
+      if (lesson.openable) ('Open editor', LucideIcons.squarePen, onOpen),
+      if (lesson.preparing) ('Cancel import', LucideIcons.circleX, onCancel),
+      if (lesson.failed) ('Try again', LucideIcons.rotateCw, onRetry),
+      ('Rename', LucideIcons.pencilLine, onRename),
+      ('Delete', LucideIcons.trash2, onDelete),
+    ];
+    return MenuAnchor(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(p.surface2),
+        side: WidgetStatePropertyAll(BorderSide(color: p.lineStrong)),
+        shape: const WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: Radii.input),
+        ),
+      ),
+      menuChildren: [
+        for (final (label, icon, action) in items)
+          MenuItemButton(
+            leadingIcon: Icon(icon, size: 16, color: p.textSecondary),
+            onPressed: action,
+            child: Text(label, style: context.echo.text.body),
+          ),
+      ],
+      builder: (context, controller, _) => EchoIconButton(
+        icon: LucideIcons.ellipsis,
+        tooltip: 'More',
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+
+  String _facts() {
+    final parts = <String>[];
+    final d = lesson.durationUs;
+    if (d != null && d > 0) {
+      final s = (d / 1e6).round();
+      parts.add(s >= 60 ? '${s ~/ 60} min ${s % 60} s' : '$s s');
+    }
+    if (lesson.speakers > 1) parts.add('${lesson.speakers} speakers');
+    parts.add(switch (lesson.sourceType) {
+      'video' => 'Video',
+      'script' => 'Script',
+      'microphone' => 'Recording',
+      _ => 'Audio',
+    });
+    return parts.join(' · ');
+  }
+
+  String _statusText() => switch (lesson.status) {
+    'preparing' => 'Preparing: ${job?.label ?? 'waiting'}',
+    'needs_review' => 'Some words need checking',
+    'failed' => 'Import failed',
+    _ => 'Ready',
+  };
+}
+
+class _Progress extends StatelessWidget {
+  const _Progress({required this.job, required this.fallback, this.onCancel});
+  final JobView? job;
+  final double fallback;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final value = (job?.progress ?? fallback).clamp(0.0, 1.0);
+    final label = job == null ? 'Waiting to resume' : job!.label;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: echo.text.caption.copyWith(color: p.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              '${(value * 100).round()}%',
+              style: echo.text.mono.copyWith(
+                color: p.textTertiary,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.x2),
+        Semantics(
+          value: '${(value * 100).round()} percent',
+          child: ClipRRect(
+            borderRadius: Radii.pill,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: value),
+              duration: echo.motion(Motion.medium),
+              builder: (context, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 4,
+                backgroundColor: p.surface3,
+                valueColor: AlwaysStoppedAnimation(p.reference),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Failure extends StatelessWidget {
+  const _Failure({required this.error, this.onRetry});
+  final WorkerException? error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final message = error?.message ?? 'Something went wrong.';
+    final hint = error?.hint;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Tooltip(
+            message: hint == null ? message : '$message\n$hint',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: echo.text.caption.copyWith(color: p.textPrimary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (hint != null)
+                  Text(
+                    hint,
+                    style: echo.text.caption.copyWith(color: p.textTertiary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: Space.x2),
+        EchoButton(
+          label: 'Try again',
+          icon: LucideIcons.rotateCw,
+          size: EchoButtonSize.small,
+          onPressed: onRetry,
+        ),
+      ],
+    );
+  }
+}

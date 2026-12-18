@@ -1,4 +1,5 @@
 export 'buttons.dart';
+export 'dialogs.dart';
 export 'indicators.dart';
 export 'inputs.dart';
 export 'pressable.dart';
