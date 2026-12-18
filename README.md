@@ -2,7 +2,7 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: D1 foundation done; D2 audio engine next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
+**Current stage: D2 audio engine done; D3 lesson pipeline next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
@@ -14,7 +14,9 @@ English pronunciation and intonation practice. Specification: [_docs/Echo-Specif
 | `apps/echo/lib/data/db` | Drift (SQLite) schema v1 |
 | `apps/echo/test/goldens` | Screen golden images (dark + light) |
 | `native/analysis` | Flutter FFI plugin `echo_native`: C++ audio engine + pitch analysis |
-| `native/analysis/src/engine.cpp` | miniaudio playback/capture, shared clock, slots, C ABI |
+| `native/analysis/src/engine.cpp` | miniaudio devices, events, armed capture, calibration, C ABI |
+| `native/analysis/src/player.cpp` | Play plans (loop, repeat, gap, alternate), Signalsmith speed 0.5–1.25×, clock |
+| `native/analysis/src/endpoint.cpp`, `quality.cpp`, `prosody.cpp`, `loopback.cpp` | End of speech, take quality gate, intensity/pauses/syllables/prominence, latency measurement |
 | `native/analysis/src/pitch.cpp` | Decimation, YIN pitch with voicing hysteresis, semitone normalization |
 | `native/analysis/src/tests/` | Native unit tests, device smoke test, pitch dump tool |
 | `tools/grade_images.py` | Downloads and grades photography into the Echo palette (`tools/images.json`) |
@@ -44,6 +46,7 @@ cd native/analysis
 cmake -S src -B build-tests -DECHO_BUILD_TESTS=ON
 cmake --build build-tests --config Release
 .\build-tests\Release\echo_pitch_tests.exe                 # synthetic fixtures, no devices
+.\build-tests\Release\echo_dsp_tests.exe                   # player, speed clock, end of speech, quality, prosody, loopback
 .\build-tests\Release\echo_engine_smoke.exe <phrase.wav>   # real speakers + microphone
 .\build-tests\Release\echo_pitch_dump.exe <in.wav> <out.csv>  # compare with Praat offline
 ```
@@ -51,9 +54,12 @@ cmake --build build-tests --config Release
 ## Using the audio lab (Lab → Audio lab)
 
 1. **Reference → Load file** (WAV, MP3, FLAC) or **Record**. Use a 2–6 second phrase.
-2. **Mine → Record** (or press `R`), say the phrase, then stop.
-3. Both pitch curves appear in the Timing view, in semitones relative to each voice's own median. Lavender solid = reference, peach dashed = you. Gaps = no voicing; silence is never bridged.
-4. Click the graph to play from that point. `Space` play/stop, `Esc` stop.
+2. **Mine → Record** (or press `R`) and say the phrase. With **Auto-stop after speech** on, recording ends by itself 0.7 s after you finish; takes keep 300 ms from before you pressed Record.
+3. Both pitch curves appear in the Timing view, in semitones relative to each voice's own median. Lavender solid = reference, peach dashed = you. Dots are syllables; large dots are stressed syllables. Gaps = no voicing; silence is never bridged.
+4. Click the graph to play from that point. **Speed** slows down without changing pitch; **Loop** repeats with a short gap; **Alternate** plays original, then yours. `Space` play/stop, `Esc` stop.
+5. Each slot shows its syllables, pauses, pace and a quality check (clipping, level, room noise).
+
+Choose speakers and microphone, test the microphone and measure latency in **Settings → Audio**. Latency measurement needs speakers: the microphone has to hear the test clicks.
 
 Recordings are saved to `%APPDATA%\dev.echo\echo\takes\`.
 
@@ -80,6 +86,7 @@ Not yet verified / known limitations:
 | Component | License | Use |
 |---|---|---|
 | miniaudio 0.11.22 (`native/analysis/src/third_party`) | Public domain or MIT-0 | Audio I/O, decoding, WAV encoding |
+| Signalsmith Stretch 1.4.0, Signalsmith Linear 0.6.6 | MIT | Speed change without pitch change |
 | Inter, Fraunces, JetBrains Mono | SIL OFL 1.1 | Bundled fonts (`apps/echo/assets/fonts`) |
 | Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
 | Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider | MIT / BSD | App framework packages |
