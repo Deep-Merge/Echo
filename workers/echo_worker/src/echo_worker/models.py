@@ -101,6 +101,16 @@ REGISTRY: dict[str, ModelSpec] = {
             purpose="Word and sound timing (forced alignment)",
         ),
         ModelSpec(
+            id="wespeaker-resnet34",
+            repo="Wespeaker/wespeaker-voxceleb-resnet34-LM",
+            revision="f0c48c298fd835726c27956a5d617bad7115627e",
+            files=(
+                ModelFile("voxceleb_resnet34_LM.onnx", 26530309, sha256="7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"),
+            ),
+            license="CC-BY-4.0",
+            purpose="Telling speakers apart",
+        ),
+        ModelSpec(
             id="wav2vec2-base-960h",
             repo="onnx-community/wav2vec2-base-960h-ONNX",
             revision="729c1a6730fb549c20a1c73a3d3f96f11020225e",

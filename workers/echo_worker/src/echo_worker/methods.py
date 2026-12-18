@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from . import models
+from . import models, pipeline
 from .protocol import ErrorCode, WorkerError
 from .server import JobContext, Server
 
 
-def _param(params: dict[str, Any], name: str, kind: type, default: Any = ...) -> Any:
+def _param(params: dict[str, Any], name: str, kind: type | tuple[type, ...], default: Any = ...) -> Any:
     value = params.get(name, default)
     if value is ...:
         raise WorkerError(ErrorCode.BAD_REQUEST, f"Missing parameter `{name}`.")
     if value is not None and not isinstance(value, kind):
-        raise WorkerError(ErrorCode.BAD_REQUEST, f"`{name}` must be {kind.__name__}.")
+        names = " or ".join(k.__name__ for k in kind) if isinstance(kind, tuple) else kind.__name__
+        raise WorkerError(ErrorCode.BAD_REQUEST, f"`{name}` must be {names}.")
     return value
 
 
@@ -35,7 +37,45 @@ def models_remove(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     return models.remove(models.get(_param(params, "model", str)))
 
 
+def media_probe(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    from .decode import probe
+
+    return probe(Path(_param(params, "path", str)))
+
+
+def lesson_stage(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    """Run one pipeline stage for the job in `job_dir` (see pipeline.py)."""
+    stage = _param(params, "stage", str)
+    job = Path(_param(params, "job_dir", str))
+    if stage not in pipeline.STAGES:
+        raise WorkerError(ErrorCode.BAD_REQUEST, f"Unknown stage `{stage}`; expected one of {', '.join(pipeline.STAGES)}.")
+
+    def progress(fraction: float) -> None:
+        ctx.progress(stage, fraction)
+
+    if stage == "prepare":
+        return pipeline.prepare(job, Path(_param(params, "source", str)), progress, ctx.check)
+    if stage == "transcribe":
+        return pipeline.transcribe(job, _param(params, "model", str, "whisper-small.en"), progress, ctx.check)
+    if stage == "align":
+        return pipeline.align(job, progress, ctx.check)
+    if stage == "speakers":
+        return pipeline.speakers(job, progress, ctx.check)
+    return pipeline.segment(job, progress, ctx.check, source_sha256=_param(params, "source_sha256", str, None))
+
+
+def align_range(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    job = Path(_param(params, "job_dir", str))
+    start = float(_param(params, "start", (int, float)))
+    end = float(_param(params, "end", (int, float)))
+    audio = pipeline.read_wav(job / "audio.wav")
+    return {"words": pipeline.realign(audio, start, end, _param(params, "text", str))}
+
+
 def register_all(server: Server) -> None:
     server.register("models.list", models_list, inline=True)
     server.register("models.download", models_download)
     server.register("models.remove", models_remove)
+    server.register("media.probe", media_probe, inline=True)
+    server.register("lesson.stage", lesson_stage)
+    server.register("align.range", align_range)

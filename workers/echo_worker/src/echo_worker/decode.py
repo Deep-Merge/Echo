@@ -28,8 +28,8 @@ def probe(path: str | Path) -> dict:
                 duration = container.duration / 1_000_000
             return {
                 "duration": duration,
-                "sample_rate": audio.rate,
-                "channels": audio.channels,
+                "sample_rate": audio.codec_context.sample_rate,
+                "channels": audio.codec_context.channels,
                 "codec": audio.codec_context.name,
                 "has_video": any(s.type == "video" for s in container.streams),
                 "format": container.format.name,
@@ -57,7 +57,7 @@ def decode(
             duration = float(stream.duration * stream.time_base) if stream.duration and stream.time_base else None
             if duration is None and container.duration:
                 duration = container.duration / 1_000_000
-            stream.thread_type = "AUTO"
+            stream.codec_context.thread_type = "AUTO"
             resampler = av.AudioResampler(format="flt", layout="mono", rate=sample_rate)
             chunks: list[np.ndarray] = []
             got = 0
