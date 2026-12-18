@@ -1,0 +1,73 @@
+// Renders every top-level screen in dark and light themes with real fonts
+// and icons. Update with: flutter test --update-goldens test/goldens
+@Tags(['golden'])
+library;
+
+import 'package:echo/app/app.dart';
+import 'package:echo/app/destinations.dart';
+import 'package:echo/app/preferences.dart';
+import 'package:echo/platform/engine_provider.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _loadFonts() async {
+  Future<void> family(String name, List<String> assets) async {
+    final loader = FontLoader(name);
+    for (final a in assets) {
+      loader.addFont(rootBundle.load(a));
+    }
+    await loader.load();
+  }
+
+  await family('Inter', [for (final w in [400, 500, 600, 700]) 'assets/fonts/inter-$w.ttf']);
+  await family('Fraunces', ['assets/fonts/fraunces-500.ttf', 'assets/fonts/fraunces-600.ttf']);
+  await family('JetBrains Mono', ['assets/fonts/jetbrains-mono-400.ttf', 'assets/fonts/jetbrains-mono-500.ttf']);
+  await family('packages/lucide_icons_flutter/Lucide', ['packages/lucide_icons_flutter/assets/lucide.ttf']);
+  await family('packages/lucide_icons_flutter/Lucide600',
+      ['packages/lucide_icons_flutter/assets/build_font/LucideVariable-w600.ttf']);
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  const screens = [
+    Destination.today,
+    Destination.library,
+    Destination.studio,
+    Destination.review,
+    Destination.progress,
+    Destination.settings,
+    Destination.gallery,
+  ];
+
+  for (final theme in [ThemePreference.dark, ThemePreference.light]) {
+    for (final d in screens) {
+      testWidgets('${d.name} · ${theme.name}', (tester) async {
+        tester.view.physicalSize = Size(1440, d == Destination.gallery ? 1500 : 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        SharedPreferences.setMockInitialValues({'appearance.theme': theme.name});
+        final prefs = await SharedPreferences.getInstance();
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            // No native engine in widget tests.
+            engineErrorProvider.overrideWithValue('Not available in tests'),
+          ],
+          child: EchoApp(initialLocation: d.path),
+        ));
+        if (d == Destination.gallery) {
+          // Live demos (pulsing dot, level meter) never settle; capture a moment.
+          await tester.pump(const Duration(milliseconds: 600));
+          await tester.pump(const Duration(milliseconds: 100));
+        } else {
+          await tester.pumpAndSettle();
+        }
+        await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_${theme.name}.png'));
+      });
+    }
+  }
+}

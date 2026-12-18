@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 import 'package:echo_native/echo_native.dart';
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
-import '../timeline/time_axis.dart';
+import 'spike_colors.dart';
+import '../../timeline/time_axis.dart';
 
 /// Timing view: both takes on their own elapsed seconds, speaker-relative
 /// semitones on the vertical axis. Unvoiced frames leave gaps; nothing is
@@ -27,8 +27,12 @@ class ContourPainter extends CustomPainter {
 
   static const double gutter = 36; // left space for semitone labels
 
-  TimeAxis axisFor(Size size) =>
-      TimeAxis(startUs: 0, endUs: math.max(spanUs, 1), left: gutter, width: size.width - gutter - 8);
+  TimeAxis axisFor(Size size) => TimeAxis(
+    startUs: 0,
+    endUs: math.max(spanUs, 1),
+    left: gutter,
+    width: size.width - gutter - 8,
+  );
 
   double _range() {
     double r = 6;
@@ -50,12 +54,17 @@ class ContourPainter extends CustomPainter {
     double yOf(double st) => top + (bottom - top) * (range - st) / (2 * range);
 
     // Grid: semitone lines and one-second ticks.
-    final grid = Paint()..color = EchoColors.grid..strokeWidth = 1;
+    final grid = Paint()
+      ..color = EchoColors.grid
+      ..strokeWidth = 1;
     final step = range > 10 ? 6 : 3;
     for (int st = -(range ~/ step) * step; st <= range; st += step) {
       final y = yOf(st.toDouble());
-      canvas.drawLine(Offset(axis.left, y), Offset(axis.left + axis.width, y),
-          grid..strokeWidth = st == 0 ? 1.5 : 1);
+      canvas.drawLine(
+        Offset(axis.left, y),
+        Offset(axis.left + axis.width, y),
+        grid..strokeWidth = st == 0 ? 1.5 : 1,
+      );
       _label(canvas, '${st > 0 ? '+' : ''}$st', Offset(2, y - 7));
     }
     for (int s = 0; s * 1000000 <= spanUs; s++) {
@@ -65,7 +74,14 @@ class ContourPainter extends CustomPainter {
     }
 
     if (reference != null) {
-      _drawTrack(canvas, axis, reference!, yOf, EchoColors.reference, dashed: false);
+      _drawTrack(
+        canvas,
+        axis,
+        reference!,
+        yOf,
+        EchoColors.reference,
+        dashed: false,
+      );
     }
     if (take != null) {
       _drawTrack(canvas, axis, take!, yOf, EchoColors.learner, dashed: true);
@@ -78,14 +94,22 @@ class ContourPainter extends CustomPainter {
         Offset(x, top),
         Offset(x, bottom),
         Paint()
-          ..color = cursorSlot == Slot.take ? EchoColors.learner : EchoColors.reference
+          ..color = cursorSlot == Slot.take
+              ? EchoColors.learner
+              : EchoColors.reference
           ..strokeWidth = 2,
       );
     }
   }
 
-  void _drawTrack(Canvas canvas, TimeAxis axis, PitchTrack t, double Function(double) yOf,
-      Color color, {required bool dashed}) {
+  void _drawTrack(
+    Canvas canvas,
+    TimeAxis axis,
+    PitchTrack t,
+    double Function(double) yOf,
+    Color color, {
+    required bool dashed,
+  }) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -125,7 +149,10 @@ class ContourPainter extends CustomPainter {
 
   void _label(Canvas canvas, String text, Offset at) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: const TextStyle(color: EchoColors.muted, fontSize: 11)),
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(color: EchoColors.muted, fontSize: 11),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, at);

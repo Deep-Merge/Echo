@@ -2,13 +2,17 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: M0 audio spike, Windows desktop only.** Android is deferred.
+**Current stage: D1 foundation in progress** (design system, window chrome, navigation, database). Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `apps/echo` | Flutter desktop app (M0 spike screen) |
+| `apps/echo/lib/app` | Bootstrap, router, window chrome (title bar, nav rail, command palette), preferences |
+| `apps/echo/lib/design` | "Quiet Studio" tokens, typography, theme and components |
+| `apps/echo/lib/features` | Screens: today, library, studio, review, progress, settings, gallery, diagnostics |
+| `apps/echo/lib/data/db` | Drift (SQLite) schema v1 |
+| `apps/echo/test/goldens` | Screen golden images (dark + light) |
 | `native/analysis` | Flutter FFI plugin `echo_native`: C++ audio engine + pitch analysis |
 | `native/analysis/src/engine.cpp` | miniaudio playback/capture, shared clock, slots, C ABI |
 | `native/analysis/src/pitch.cpp` | Decimation, YIN pitch with voicing hysteresis, semitone normalization |
@@ -23,9 +27,13 @@ Requirements: Flutter 3.44+, Visual Studio 2026 with "Desktop development with C
 cd apps/echo
 flutter run -d windows            # debug
 flutter build windows --release   # build\windows\x64\runner\Release\echo.exe
-flutter test                      # Dart unit tests
+flutter test                      # unit, database, contrast and golden tests
+flutter test --update-goldens test/goldens   # after intended visual changes
+dart run build_runner build --delete-conflicting-outputs   # after editing Drift tables
 flutter analyze
 ```
+
+Shortcuts: `Ctrl+K` command palette · `Ctrl+1…5` Today, Library, Studio, Review, Progress · `Ctrl+,` Settings.
 
 Native tests (CMake ships with Visual Studio; use its full path if `cmake` is not on PATH):
 
@@ -38,7 +46,7 @@ cmake --build build-tests --config Release
 .\build-tests\Release\echo_pitch_dump.exe <in.wav> <out.csv>  # compare with Praat offline
 ```
 
-## Using the spike
+## Using the audio lab (Lab → Audio lab)
 
 1. **Reference → Load file** (WAV, MP3, FLAC) or **Record**. Use a 2–6 second phrase.
 2. **Mine → Record** (or press `R`), say the phrase, then stop.
@@ -70,5 +78,7 @@ Not yet verified / known limitations:
 | Component | License | Use |
 |---|---|---|
 | miniaudio 0.11.22 (`native/analysis/src/third_party`) | Public domain or MIT-0 | Audio I/O, decoding, WAV encoding |
-| file_selector, path_provider | BSD-3-Clause | File picker, app data folder |
+| Inter, Fraunces, JetBrains Mono | SIL OFL 1.1 | Bundled fonts (`apps/echo/assets/fonts`) |
+| Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
+| Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider | MIT / BSD | App framework packages |
 | Praat / parselmouth | GPL-3.0 | **Offline evaluation only, never shipped** |

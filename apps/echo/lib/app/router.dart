@@ -1,0 +1,65 @@
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+
+import '../design/theme.dart';
+import '../design/tokens.dart';
+import '../features/diagnostics/diagnostics_page.dart';
+import '../features/gallery/gallery_page.dart';
+import '../features/library/library_page.dart';
+import '../features/progress/progress_page.dart';
+import '../features/review/review_page.dart';
+import '../features/settings/settings_page.dart';
+import '../features/studio/studio_page.dart';
+import '../features/today/today_page.dart';
+import 'destinations.dart';
+import 'shell/app_shell.dart';
+
+/// Fade with a short upward settle between screens.
+Page<void> _page(BuildContext context, GoRouterState state, Widget child) {
+  final echo = context.echo;
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: echo.motion(Motion.slow),
+    reverseTransitionDuration: echo.motion(Motion.fast),
+    child: child,
+    transitionsBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Motion.standard);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.012),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+GoRouter buildRouter({String? initialLocation}) => GoRouter(
+  initialLocation: initialLocation ?? Destination.today.path,
+  routes: [
+    ShellRoute(
+      builder: (context, state, child) =>
+          AppShell(location: state.uri.path, child: child),
+      routes: [
+        for (final d in Destination.values)
+          GoRoute(
+            path: d.path,
+            pageBuilder: (context, state) => _page(context, state, switch (d) {
+              Destination.today => const TodayPage(),
+              Destination.library => const LibraryPage(),
+              Destination.studio => const StudioPage(),
+              Destination.review => const ReviewPage(),
+              Destination.progress => const ProgressPage(),
+              Destination.settings => const SettingsPage(),
+              Destination.gallery => const GalleryPage(),
+              Destination.diagnostics => const DiagnosticsPage(),
+            }),
+          ),
+      ],
+    ),
+  ],
+);
