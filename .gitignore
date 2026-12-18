@@ -21,3 +21,5 @@ __pycache__/
 
 # Original photos (re-downloaded by tools/grade_images.py)
 tools/.image-cache/
+.pytest_cache/
+*.egg-info/
