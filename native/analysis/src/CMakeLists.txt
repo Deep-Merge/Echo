@@ -10,9 +10,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ECHO_BUILD_TESTS "Build native unit tests" OFF)
 
-add_library(echo_analysis STATIC pitch.cpp)
+add_library(echo_analysis STATIC pitch.cpp prosody.cpp quality.cpp endpoint.cpp loopback.cpp player.cpp)
 set_target_properties(echo_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(echo_analysis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(echo_analysis PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
 add_library(echo_native SHARED engine.cpp)
 target_link_libraries(echo_native PRIVATE echo_analysis)
@@ -23,7 +24,7 @@ set_target_properties(echo_native PROPERTIES
 target_compile_definitions(echo_native PUBLIC DART_SHARED_LIB)
 
 if (MSVC)
-  target_compile_options(echo_analysis PRIVATE /W4 /utf-8)
+  target_compile_options(echo_analysis PRIVATE /W4 /utf-8 /bigobj)
   target_compile_options(echo_native PRIVATE /utf-8)
 endif()
 
@@ -42,6 +43,9 @@ if (ECHO_BUILD_TESTS)
   add_executable(echo_pitch_tests tests/pitch_tests.cpp)
   target_link_libraries(echo_pitch_tests PRIVATE echo_analysis)
   add_test(NAME echo_pitch_tests COMMAND echo_pitch_tests)
+  add_executable(echo_dsp_tests tests/dsp_tests.cpp)
+  target_link_libraries(echo_dsp_tests PRIVATE echo_analysis)
+  add_test(NAME echo_dsp_tests COMMAND echo_dsp_tests)
   # Needs real audio devices and a WAV argument; run by hand, not in CI.
   add_executable(echo_engine_smoke tests/engine_smoke.cpp)
   target_link_libraries(echo_engine_smoke PRIVATE echo_native)
