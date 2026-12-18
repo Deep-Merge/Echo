@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,6 +9,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../design/components/components.dart';
+import '../../design/theme.dart';
 import 'spike_colors.dart';
 import 'contour_painter.dart';
 
@@ -15,10 +18,17 @@ import 'contour_painter.dart';
 /// timebase and a pitch prototype. Record, play, extract and plot.
 /// No scores and no placeholder data.
 class SpikePage extends StatefulWidget {
-  const SpikePage({super.key, required this.engineError});
+  const SpikePage({
+    super.key,
+    required this.engineError,
+    this.events = const Stream.empty(),
+  });
 
   /// Non-null when the audio engine failed to start.
   final String? engineError;
+
+  /// Engine events (auto stop, speech start/end, playback finished).
+  final Stream<EngineEvent> events;
 
   @override
   State<SpikePage> createState() => _SpikePageState();
@@ -26,6 +36,9 @@ class SpikePage extends StatefulWidget {
 
 class _SlotState {
   PitchTrack? track;
+  SlotAnalysis? analysis;
+  QualityReport? quality;
+  int prerollUs = 0;
   int durationUs = 0;
   int? analysisMs;
   String? savedPath;
@@ -46,6 +59,13 @@ class _SpikePageState extends State<SpikePage>
   String? _message;
   bool _busy = false;
 
+  // D2 transport.
+  double _speed = 1.0;
+  bool _loop = false;
+  bool _autoStop = true;
+  String? _captureStatus;
+  StreamSubscription<EngineEvent>? _events;
+
   bool get _ready => widget.engineError == null;
 
   @override
@@ -53,12 +73,34 @@ class _SpikePageState extends State<SpikePage>
     super.initState();
     _ticker = createTicker(_onTick);
     _message = widget.engineError;
+    _events = widget.events.listen(_onEvent);
+    if (_ready) _speed = _engine.speed;
   }
 
   @override
   void dispose() {
+    _events?.cancel();
     _ticker.dispose();
+    if (_ready) _engine.speed = 1.0;
     super.dispose();
+  }
+
+  void _onEvent(EngineEvent e) {
+    if (!mounted) return;
+    switch (e.type) {
+      case EngineEventType.speechStart when _recording != null:
+        setState(() => _captureStatus = 'Hearing you');
+      case EngineEventType.speechEnd when _recording != null:
+        setState(() => _captureStatus = 'Finished speaking');
+      case EngineEventType.captureAutoStopped || EngineEventType.captureLimit
+          when _recording != null:
+        _toggleRecord(_recording!);
+      case EngineEventType.deviceLost
+          when e.kind == DeviceKind.input && _recording != null:
+        _toggleRecord(_recording!);
+      default:
+        break;
+    }
   }
 
   // Follows the native clock once per frame while audio is active.
@@ -70,7 +112,8 @@ class _SpikePageState extends State<SpikePage>
       });
       return;
     }
-    final pos = _engine.positionUs;
+    final position = _engine.position();
+    final pos = position.positionUs;
     if (pos == null) {
       _ticker.stop();
       setState(() {
@@ -81,7 +124,7 @@ class _SpikePageState extends State<SpikePage>
     }
     setState(() {
       _cursorUs = pos;
-      _cursorSlot = _engine.playingSlot;
+      _cursorSlot = position.slot;
     });
   }
 
@@ -108,10 +151,13 @@ class _SpikePageState extends State<SpikePage>
   Future<void> _analyze(Slot slot) async {
     final s = _slots[slot]!;
     final sw = Stopwatch()..start();
-    final track = await _engine.analyze(slot);
+    final analysis = await _engine.analyzeFull(slot);
+    final track = analysis.pitch;
     sw.stop();
     setState(() {
       s.track = track;
+      s.analysis = analysis;
+      s.quality = _engine.quality(slot);
       s.durationUs = _engine.durationUs(slot);
       s.analysisMs = sw.elapsedMilliseconds;
       if (track.voicedFraction == 0) {
@@ -139,7 +185,10 @@ class _SpikePageState extends State<SpikePage>
   Future<void> _toggleRecord(Slot slot) => _guard(() async {
     if (_recording == slot) {
       _recording = null;
+      final prerollUs = _engine.capturePrerollUs;
       _engine.stopCapture();
+      _slots[slot]!.prerollUs = prerollUs;
+      setState(() => _captureStatus = null);
       _ticker.stop();
       setState(() => _level = 0);
       final s = _slots[slot]!..source = 'Microphone';
@@ -148,8 +197,9 @@ class _SpikePageState extends State<SpikePage>
       return;
     }
     if (_recording != null) return;
-    _engine.startCapture(slot);
+    _engine.startCapture(slot, autoStop: _autoStop);
     setState(() {
+      _captureStatus = _autoStop ? 'Waiting for speech' : null;
       _recording = slot;
       _recordedUs = 0;
       _cursorUs = null;
@@ -175,7 +225,11 @@ class _SpikePageState extends State<SpikePage>
 
   void _play(Slot slot, {int startUs = 0}) {
     try {
-      _engine.play(slot, startUs: startUs);
+      if (_loop) {
+        _engine.loop(slot, startUs, _slots[slot]!.durationUs, gapUs: 300000);
+      } else {
+        _engine.play(slot, startUs: startUs);
+      }
       _startTicker();
     } on EchoException catch (e) {
       setState(() => _message = e.message);
@@ -220,6 +274,8 @@ class _SpikePageState extends State<SpikePage>
             children: [
               _graphCard(),
               const SizedBox(height: 12),
+              _transport(),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -261,6 +317,8 @@ class _SpikePageState extends State<SpikePage>
       spanUs: _spanUs,
       cursorUs: _cursorUs,
       cursorSlot: _cursorSlot,
+      referenceNuclei: _slots[Slot.reference]!.analysis?.nuclei ?? const [],
+      takeNuclei: _slots[Slot.take]!.analysis?.nuclei ?? const [],
     );
     return Card(
       child: Padding(
@@ -308,7 +366,8 @@ class _SpikePageState extends State<SpikePage>
             Text(
               ref == null && take == null
                   ? 'Load or record a reference phrase (2–6 seconds), then record yourself saying it.'
-                  : 'Click the graph to play from that point · Space play/stop · R record mine · Esc stop',
+                  : 'Dots are syllables (large = stressed) · Click the graph to play from that point · '
+                        'Space play/stop · R record mine · Esc stop',
               style: const TextStyle(color: EchoColors.muted, fontSize: 12),
             ),
           ],
@@ -398,6 +457,8 @@ class _SpikePageState extends State<SpikePage>
                   icon: Icon(isRec ? Icons.stop : Icons.mic, size: 18),
                   label: Text(isRec ? 'Stop  ${fmtUs(_recordedUs)}' : 'Record'),
                 ),
+                if (isRec && _captureStatus != null)
+                  Pill(_captureStatus!, tone: Tone.learner, dot: true),
                 OutlinedButton.icon(
                   onPressed: _ready && _recording == null && s.durationUs > 0
                       ? () => _play(slot)
@@ -446,6 +507,15 @@ class _SpikePageState extends State<SpikePage>
                       '${t.length} frames @ ${t.hopUs ~/ 1000} ms',
                     ),
                     Text('Analysis ${s.analysisMs} ms'),
+                    if (s.analysis != null) Text(_prosodyLine(s.analysis!)),
+                    if (s.prerollUs > 0)
+                      Text(
+                        'Includes ${s.prerollUs ~/ 1000} ms pre-roll before you pressed Record',
+                      ),
+                    if (s.quality != null) ...[
+                      const SizedBox(height: 6),
+                      _qualityLine(s.quality!),
+                    ],
                     if (s.savedPath != null)
                       SelectableText('Saved ${s.savedPath}'),
                   ],
@@ -462,14 +532,116 @@ class _SpikePageState extends State<SpikePage>
     );
   }
 
+  String _prosodyLine(SlotAnalysis a) {
+    final stressed = a.nuclei.where((n) => n.prominent).length;
+    final pauses = a.pauses.isEmpty
+        ? 'no pauses'
+        : '${a.pauses.length} pause${a.pauses.length == 1 ? '' : 's'} '
+              '(${a.pauses.map((p) => '${p.durationUs ~/ 1000} ms').join(', ')})';
+    return '${a.nuclei.length} syllables, $stressed stressed · $pauses · '
+        '${a.speakingRate.toStringAsFixed(1)} syl/s · range ${a.pitchRangeSt.toStringAsFixed(1)} st';
+  }
+
+  Widget _qualityLine(QualityReport q) {
+    final detail =
+        'peak ${q.peakDbfs.toStringAsFixed(0)} dBFS · speech ${q.speechLevelDb.toStringAsFixed(0)} dB · '
+        'room ${q.noiseFloorDb.toStringAsFixed(0)} dB · SNR ${q.snrDb.toStringAsFixed(0)} dB';
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (q.passes)
+          const Pill('Quality OK', tone: Tone.success, dot: true)
+        else
+          for (final f in q.flags) Pill(f.label, tone: Tone.caution, dot: true),
+        Text(detail),
+      ],
+    );
+  }
+
+  Widget _transport() {
+    final hasRef = _slots[Slot.reference]!.durationUs > 0;
+    final hasTake = _slots[Slot.take]!.durationUs > 0;
+    final echo = context.echo;
+    Widget labelled(String label, Widget child) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: echo.text.label),
+        const SizedBox(width: 10),
+        child,
+      ],
+    );
+    return Panel(
+      child: Wrap(
+        spacing: 28,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          labelled(
+            'Speed',
+            SegmentedControl<double>(
+              segments: const [0.5, 0.75, 1.0, 1.25],
+              value: _speed,
+              labelBuilder: (v) => '${v == 1.0 ? '1' : v}×',
+              onChanged: _ready
+                  ? (v) {
+                      _engine.speed = v;
+                      setState(() => _speed = v);
+                    }
+                  : null,
+            ),
+          ),
+          labelled(
+            'Loop',
+            EchoSwitch(
+              label: 'Loop playback',
+              value: _loop,
+              onChanged: (v) => setState(() => _loop = v),
+            ),
+          ),
+          labelled(
+            'Auto-stop after speech',
+            EchoSwitch(
+              label: 'Auto-stop recording',
+              value: _autoStop,
+              onChanged: (v) => setState(() => _autoStop = v),
+            ),
+          ),
+          EchoButton(
+            label: 'Alternate original and mine',
+            icon: Icons.compare_arrows,
+            size: EchoButtonSize.small,
+            onPressed: _ready && hasRef && hasTake && _recording == null
+                ? () {
+                    try {
+                      _engine.playPlan(
+                        [
+                          const PlayItem(Slot.reference),
+                          const PlayItem(Slot.take),
+                        ],
+                        repeats: _loop ? 0 : 2,
+                        gapUs: 400000,
+                      );
+                      _startTicker();
+                    } on EchoException catch (e) {
+                      setState(() => _message = e.message);
+                    }
+                  }
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _diagnostics() {
     final latency = _ready
         ? '${(_engine.outputLatencyUs / 1000).toStringAsFixed(1)} ms'
         : '—';
     return Text(
-      'Engine: 48 kHz mono playback/capture · 16 kHz analysis · output buffer latency '
-      'estimate $latency (compensated in the cursor; true end-to-end latency still needs '
-      'a loopback measurement).',
+      'Engine: 48 kHz mono playback/capture · 16 kHz analysis · 300 ms pre-roll · '
+      'output latency $latency in the cursor (measure it in Settings → Audio).',
       style: const TextStyle(color: EchoColors.muted, fontSize: 12),
     );
   }

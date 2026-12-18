@@ -10,6 +10,7 @@ import '../destinations.dart';
 import '../preferences.dart';
 import '../window_setup.dart';
 import 'command_palette.dart';
+import 'device_watcher.dart';
 import 'nav_rail.dart';
 import 'title_bar.dart';
 
@@ -67,67 +68,72 @@ class AppShell extends ConsumerWidget {
         ),
     ]);
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            openPalette,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
-            go(Destination.settings),
-        for (final (i, d) in Destination.primary.indexed)
-          SingleActivator(
-            LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i),
-            control: true,
-          ): () =>
-              go(d),
-      },
-      child: Focus(
-        autofocus: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: ColoredBox(
-            // Over Mica the base is slightly translucent so the wallpaper tint
-            // shows through; otherwise fully opaque.
-            color: EchoWindow.micaEnabled
-                ? p.bgBase.withValues(alpha: p.isDark ? 0.78 : 0.70)
-                : p.bgBase,
-            child: Column(
-              children: [
-                // Window chrome keeps its geometry: the 40 px title bar scales text
-                // up to 125 %, the nav rail up to 150 %. Page content scales fully.
-                MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.25,
-                  child: EchoTitleBar(current: current, onOpenPalette: openPalette),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.5,
-                        child: NavRail(
-                          current: current,
-                          onSelect: go,
-                          expanded: expanded,
-                        ),
-                      ),
-                      Expanded(
-                        child: Container(
-                          margin: const EdgeInsets.only(
-                            right: Space.x2,
-                            bottom: Space.x2,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            color: p.bgRaised,
-                            borderRadius: Radii.dialog,
-                            border: Border.all(color: p.lineSubtle),
-                          ),
-                          child: child,
-                        ),
-                      ),
-                    ],
+    return DeviceWatcher(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              openPalette,
+          const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+              go(Destination.settings),
+          for (final (i, d) in Destination.primary.indexed)
+            SingleActivator(
+              LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i),
+              control: true,
+            ): () =>
+                go(d),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: ColoredBox(
+              // Over Mica the base is slightly translucent so the wallpaper tint
+              // shows through; otherwise fully opaque.
+              color: EchoWindow.micaEnabled
+                  ? p.bgBase.withValues(alpha: p.isDark ? 0.78 : 0.70)
+                  : p.bgBase,
+              child: Column(
+                children: [
+                  // Window chrome keeps its geometry: the 40 px title bar scales text
+                  // up to 125 %, the nav rail up to 150 %. Page content scales fully.
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.25,
+                    child: EchoTitleBar(
+                      current: current,
+                      onOpenPalette: openPalette,
+                    ),
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.5,
+                          child: NavRail(
+                            current: current,
+                            onSelect: go,
+                            expanded: expanded,
+                          ),
+                        ),
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.only(
+                              right: Space.x2,
+                              bottom: Space.x2,
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: p.bgRaised,
+                              borderRadius: Radii.dialog,
+                              border: Border.all(color: p.lineSubtle),
+                            ),
+                            child: child,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

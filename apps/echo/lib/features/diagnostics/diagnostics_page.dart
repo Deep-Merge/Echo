@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/components/components.dart';
+import '../../design/theme.dart';
+import '../../design/tokens.dart';
+import '../../platform/engine_events.dart';
 import '../../platform/engine_provider.dart';
 import 'spike_page.dart';
 
@@ -16,16 +19,18 @@ class DiagnosticsPage extends ConsumerWidget {
       overline: 'Lab',
       title: 'Audio lab',
       subtitle:
-          'Engine diagnostics: record, play and compare raw pitch. For development.',
+          'Engine diagnostics: record, play, loop, slow down and compare pitch, syllables and quality.',
       maxContentWidth: 1400,
       child: Theme(
-        // The spike UI is dark-only by design.
-        data: ThemeData(
-          brightness: Brightness.dark,
-          useMaterial3: true,
-          fontFamily: 'Inter',
+        // The lab is dark-only by design; keep the Echo theme extension.
+        data: buildEchoThemeData(
+          EchoPalette.dark,
+          reduceMotion: context.echo.reduceMotion,
         ),
-        child: SpikePage(engineError: ref.watch(engineErrorProvider)),
+        child: SpikePage(
+          engineError: ref.watch(engineErrorProvider),
+          events: ref.watch(engineEventsProvider),
+        ),
       ),
     );
   }

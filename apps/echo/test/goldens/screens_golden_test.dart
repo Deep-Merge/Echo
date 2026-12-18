@@ -6,11 +6,14 @@ library;
 import 'package:echo/app/app.dart';
 import 'package:echo/app/destinations.dart';
 import 'package:echo/app/preferences.dart';
+import 'package:echo/platform/audio_backend.dart';
 import 'package:echo/platform/engine_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/fake_audio_backend.dart';
 
 Future<void> _loadFonts() async {
   Future<void> family(String name, List<String> assets) async {
@@ -54,8 +57,9 @@ void main() {
         await tester.pumpWidget(ProviderScope(
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
-            // No native engine in widget tests.
-            engineErrorProvider.overrideWithValue('Not available in tests'),
+            // No native engine in widget tests: devices come from a fake.
+            engineErrorProvider.overrideWithValue(null),
+            audioBackendProvider.overrideWithValue(FakeAudioBackend()),
           ],
           child: EchoApp(initialLocation: d.path),
         ));
@@ -85,7 +89,8 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          engineErrorProvider.overrideWithValue('Not available in tests'),
+          engineErrorProvider.overrideWithValue(null),
+          audioBackendProvider.overrideWithValue(FakeAudioBackend()),
         ],
         child: EchoApp(initialLocation: d.path),
       ));
@@ -93,4 +98,39 @@ void main() {
       await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_dark_text200.png'));
     });
   }
+
+  // Interactive states of the audio settings.
+  Future<void> pumpSettings(WidgetTester tester, {Map<String, Object> prefs = const {}}) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'appearance.theme': 'dark', ...prefs});
+    final sp = await SharedPreferences.getInstance();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(sp),
+        engineErrorProvider.overrideWithValue(null),
+        audioBackendProvider.overrideWithValue(FakeAudioBackend()),
+      ],
+      child: EchoApp(initialLocation: Destination.settings.path),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('settings · device menu open', (tester) async {
+    await pumpSettings(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Microphone: ')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_device_menu_dark.png'));
+  });
+
+  testWidgets('settings · microphone check and Bluetooth hint', (tester) async {
+    await pumpSettings(tester, prefs: {'audio.input': 'in-bt'});
+    await tester.tap(find.text('Test'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 100));
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_mic_check_dark.png'));
+    await tester.tap(find.text('Stop'));
+    await tester.pump(const Duration(milliseconds: 300));
+  });
 }

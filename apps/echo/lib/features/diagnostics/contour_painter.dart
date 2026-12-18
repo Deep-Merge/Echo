@@ -17,6 +17,8 @@ class ContourPainter extends CustomPainter {
     required this.spanUs,
     required this.cursorUs,
     required this.cursorSlot,
+    this.referenceNuclei = const [],
+    this.takeNuclei = const [],
   });
 
   final PitchTrack? reference;
@@ -24,6 +26,10 @@ class ContourPainter extends CustomPainter {
   final int spanUs;
   final int? cursorUs;
   final Slot? cursorSlot;
+
+  /// Syllable nuclei drawn as dots on each contour; prominent ones larger.
+  final List<Nucleus> referenceNuclei;
+  final List<Nucleus> takeNuclei;
 
   static const double gutter = 36; // left space for semitone labels
 
@@ -86,6 +92,8 @@ class ContourPainter extends CustomPainter {
     if (take != null) {
       _drawTrack(canvas, axis, take!, yOf, EchoColors.learner, dashed: true);
     }
+    _drawNuclei(canvas, axis, referenceNuclei, yOf, EchoColors.reference);
+    _drawNuclei(canvas, axis, takeNuclei, yOf, EchoColors.learner);
 
     final c = cursorUs;
     if (c != null) {
@@ -99,6 +107,33 @@ class ContourPainter extends CustomPainter {
               : EchoColors.reference
           ..strokeWidth = 2,
       );
+    }
+  }
+
+  void _drawNuclei(
+    Canvas canvas,
+    TimeAxis axis,
+    List<Nucleus> nuclei,
+    double Function(double) yOf,
+    Color color,
+  ) {
+    final fill = Paint()..color = color;
+    final halo = Paint()..color = color.withValues(alpha: 0.22);
+    final ring = Paint()
+      ..color = EchoColors.background
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final n in nuclei) {
+      if (n.pitchSt.isNaN) continue;
+      final c = Offset(axis.xOf(n.timeUs), yOf(n.pitchSt));
+      if (n.prominent) {
+        canvas.drawCircle(c, 10, halo);
+        canvas.drawCircle(c, 5.5, fill);
+        canvas.drawCircle(c, 5.5, ring);
+      } else {
+        canvas.drawCircle(c, 3, fill);
+        canvas.drawCircle(c, 3, ring);
+      }
     }
   }
 
@@ -164,5 +199,7 @@ class ContourPainter extends CustomPainter {
       old.take != take ||
       old.spanUs != spanUs ||
       old.cursorUs != cursorUs ||
-      old.cursorSlot != cursorSlot;
+      old.cursorSlot != cursorSlot ||
+      old.referenceNuclei != referenceNuclei ||
+      old.takeNuclei != takeNuclei;
 }

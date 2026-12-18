@@ -26,8 +26,9 @@ jobs:
         working-directory: native/analysis
         run: |
           cmake -S src -B build-tests -DECHO_BUILD_TESTS=ON
-          cmake --build build-tests --config Release
+          cmake --build build-tests --config Release --target echo_pitch_tests echo_dsp_tests
           .\build-tests\Release\echo_pitch_tests.exe
+          .\build-tests\Release\echo_dsp_tests.exe
 
       - name: Dependencies
         working-directory: apps/echo
