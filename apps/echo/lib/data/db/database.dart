@@ -30,14 +30,22 @@ class EchoDatabase extends _$EchoDatabase {
         native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
       ));
 
+  /// v2 (D3): segments.uncertain, segments.detail_json.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createIndexes();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(segments, segments.uncertain);
+            await m.addColumn(segments, segments.detailJson);
+            await customStatement('CREATE INDEX IF NOT EXISTS idx_segments_parent ON segments (parent_id)');
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -52,6 +60,7 @@ class EchoDatabase extends _$EchoDatabase {
       'CREATE INDEX idx_review_due ON review_items (due_at)',
       'CREATE INDEX idx_lessons_opened ON lessons (last_opened_at)',
       'CREATE INDEX idx_jobs_stage ON jobs (stage)',
+      'CREATE INDEX idx_segments_parent ON segments (parent_id)',
     ]) {
       await customStatement(sql);
     }

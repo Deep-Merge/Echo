@@ -173,6 +173,17 @@ ECHO_API int32_t echo_prosody(int32_t slot, EchoProsody* out);
 ECHO_API int32_t echo_copy_pauses(int32_t slot, int64_t* start_us, int64_t* end_us, int32_t max);
 ECHO_API int32_t echo_copy_nuclei(int32_t slot, EchoNucleus* out, int32_t max);
 
+// Whole-file features without touching the playback slots (lesson import).
+// Decodes `in_path` exactly like echo_load_file (48 kHz, decimated to 16 kHz),
+// runs pitch and intensity, and writes `out_path`:
+//   "ECHOFT01" | int32 frames | int32 0 | f64 hop_s | f32 median_hz
+//   | f32 pitch_range_st | f32 speech_level_db | f32 0
+//   | f32 hz[frames] | f32 confidence[frames] | f32 semitones[frames] (NaN unvoiced)
+//   | f32 intensity_db[frames]                    (all little-endian)
+// Returns frames (>= 0) or -1 with a message in err. Thread-safe; does not
+// need echo_engine_init.
+ECHO_API int32_t echo_analyze_file_to(const char* in_path, const char* out_path, char* err, int32_t err_cap);
+
 // ---------------------------------------------------------------- Quality --
 #define ECHO_QUALITY_CLIPPING 1
 #define ECHO_QUALITY_TOO_QUIET 2

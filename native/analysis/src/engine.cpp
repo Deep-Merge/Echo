@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -911,6 +912,80 @@ int32_t echo_copy_pauses(int32_t slot, int64_t* start_us, int64_t* end_us, int32
     if (end_us) end_us[i] = std::llround(s.prosody.pauses[i].end_s * 1e6);
   }
   return n;
+}
+
+namespace {
+
+int32_t fail_into(char* err, int32_t cap, const std::string& msg) {
+  if (err && cap > 0) {
+    const auto n = std::min<std::size_t>(msg.size(), static_cast<std::size_t>(cap - 1));
+    std::memcpy(err, msg.data(), n);
+    err[n] = '\0';
+  }
+  return -1;
+}
+
+}  // namespace
+
+int32_t echo_analyze_file_to(const char* in_path, const char* out_path, char* err, int32_t err_cap) {
+  if (in_path == nullptr || out_path == nullptr) return fail_into(err, err_cap, "Invalid argument.");
+  ma_decoder_config dcfg = ma_decoder_config_init(ma_format_f32, 1, kRate);
+  dcfg.resampling.linear.lpfOrder = MA_MAX_FILTER_ORDER;
+  ma_decoder dec;
+#if defined(_WIN32)
+  ma_result r = ma_decoder_init_file_w(widen(in_path).c_str(), &dcfg, &dec);
+#else
+  ma_result r = ma_decoder_init_file(in_path, &dcfg, &dec);
+#endif
+  if (r != MA_SUCCESS) return fail_into(err, err_cap, "Unsupported or corrupt audio file.");
+  std::vector<float> pcm;
+  std::vector<float> chunk(1 << 15);
+  for (;;) {
+    ma_uint64 read = 0;
+    r = ma_decoder_read_pcm_frames(&dec, chunk.data(), chunk.size(), &read);
+    pcm.insert(pcm.end(), chunk.begin(), chunk.begin() + static_cast<long>(read));
+    if (r != MA_SUCCESS || read < chunk.size()) break;
+  }
+  ma_decoder_uninit(&dec);
+  if (pcm.empty()) return fail_into(err, err_cap, "The file contains no audio.");
+
+  const auto x16 = echo::decimate(pcm.data(), pcm.size(), kAnalysisFactor);
+  std::vector<float>().swap(pcm);
+  echo::PitchConfig cfg;
+  cfg.sample_rate = kRate / kAnalysisFactor;
+  const auto pitch = echo::extract_pitch(x16.data(), x16.size(), cfg);
+  const float median = echo::median_voiced_hz(pitch);
+  const auto semitones = echo::to_semitones(pitch, median);
+  const auto prosody = echo::analyze_prosody(x16.data(), x16.size(), cfg.sample_rate, pitch, semitones);
+
+  const auto frames = static_cast<int32_t>(pitch.hz.size());
+  std::vector<float> intensity(prosody.intensity_db);
+  intensity.resize(static_cast<std::size_t>(frames), -120.0f);
+
+FILE* f = nullptr;
+#if defined(_WIN32)
+  if (_wfopen_s(&f, widen(out_path).c_str(), L"wb") != 0) f = nullptr;
+#else
+  f = std::fopen(out_path, "wb");
+#endif
+  if (f == nullptr) return fail_into(err, err_cap, "Can't write the feature file.");
+  const int32_t zero = 0;
+  const float zf = 0.0f;
+  bool ok = std::fwrite("ECHOFT01", 1, 8, f) == 8;
+  ok = ok && std::fwrite(&frames, 4, 1, f) == 1 && std::fwrite(&zero, 4, 1, f) == 1;
+  ok = ok && std::fwrite(&pitch.hop_s, 8, 1, f) == 1;
+  ok = ok && std::fwrite(&median, 4, 1, f) == 1;
+  ok = ok && std::fwrite(&prosody.pitch_range_st, 4, 1, f) == 1;
+  ok = ok && std::fwrite(&prosody.speech_level_db, 4, 1, f) == 1;
+  ok = ok && std::fwrite(&zf, 4, 1, f) == 1;
+  const std::size_t n = static_cast<std::size_t>(frames);
+  ok = ok && std::fwrite(pitch.hz.data(), 4, n, f) == n;
+  ok = ok && std::fwrite(pitch.confidence.data(), 4, n, f) == n;
+  ok = ok && std::fwrite(semitones.data(), 4, n, f) == n;
+  ok = ok && std::fwrite(intensity.data(), 4, n, f) == n;
+  ok = (std::fclose(f) == 0) && ok;
+  if (!ok) return fail_into(err, err_cap, "Writing the feature file failed (disk full?).");
+  return frames;
 }
 
 int32_t echo_copy_nuclei(int32_t slot, EchoNucleus* out, int32_t max) {

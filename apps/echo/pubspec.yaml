@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  crypto: ^3.0.6
   drift: ^2.36.0
   drift_flutter: ^0.3.1
   echo_native:
@@ -43,6 +44,7 @@ dependencies:
   path_provider: ^2.1.6
   screen_retriever: ^0.2.2
   shared_preferences: ^2.5.6
+  uuid: ^4.5.1
   window_manager: ^0.5.2
 
   # The following adds the Cupertino Icons font to your application.
@@ -59,6 +61,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.15.1
+  sqlite3: ^3.5.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

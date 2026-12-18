@@ -3,11 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/preferences.dart';
 import 'app/window_setup.dart';
+import 'data/app_paths.dart';
+import 'data/database_provider.dart';
+import 'data/db/database.dart';
+import 'data/jobs/job_runner.dart';
 import 'platform/engine_provider.dart';
 
 Future<void> main() async {
@@ -24,15 +29,20 @@ Future<void> main() async {
     engineError = e.message;
   }
 
-  runApp(
-    ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        engineErrorProvider.overrideWithValue(engineError),
-      ],
-      child: const EchoApp(),
-    ),
-  );
+  final paths = AppPaths(await getApplicationSupportDirectory());
+  final container = ProviderContainer(overrides: [
+    sharedPreferencesProvider.overrideWithValue(prefs),
+    engineErrorProvider.overrideWithValue(engineError),
+    databaseProvider.overrideWithValue(EchoDatabase.open()),
+    appPathsProvider.overrideWithValue(paths),
+  ]);
+
+  runApp(UncontrolledProviderScope(container: container, child: const EchoApp()));
+
+  // Imports interrupted by a crash or by closing Echo carry on where they stopped.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    container.read(jobRunnerProvider.notifier).resumeAll();
+  });
 }
 
 void _registerFontLicenses() {

@@ -368,6 +368,8 @@ final _currentDeviceName = _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf
     int Function(int, Pointer<Utf8>, int)>('echo_current_device_name');
 final _pollEvent = _lib.lookupFunction<Int32 Function(Pointer<_Event>), int Function(Pointer<_Event>)>('echo_poll_event');
 
+final _analyzeFileTo = _lib.lookupFunction<Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32),
+    int Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int)>('echo_analyze_file_to');
 final _loadFile = _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf8>), int Function(int, Pointer<Utf8>)>('echo_load_file');
 final _saveWav = _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf8>), int Function(int, Pointer<Utf8>)>('echo_save_wav');
 final _durationUs = _lib.lookupFunction<Int64 Function(Int32), int Function(int)>('echo_slot_duration_us');
@@ -589,6 +591,84 @@ class EchoEngine {
 
   /// Speakers-to-microphone latency test (~4 s), off the UI isolate.
   Future<LoopbackResult> measureRoundTrip() => Isolate.run(_loopbackSync);
+}
+
+/// Pitch and intensity of a whole file, as written by `echo_analyze_file_to`.
+class FeatureFile {
+  FeatureFile({
+    required this.hopUs,
+    required this.medianHz,
+    required this.pitchRangeSt,
+    required this.speechLevelDb,
+    required this.hz,
+    required this.confidence,
+    required this.semitones,
+    required this.intensityDb,
+  });
+
+  static const magic = 'ECHOFT01';
+  static const _headerBytes = 8 + 4 + 4 + 8 + 4 * 4;
+
+  final int hopUs;
+  final double medianHz;
+  final double pitchRangeSt;
+  final double speechLevelDb;
+  final Float32List hz;
+  final Float32List confidence;
+
+  /// Relative to [medianHz]; NaN where unvoiced.
+  final Float32List semitones;
+  final Float32List intensityDb;
+
+  int get length => hz.length;
+
+  /// Analyzes [input] into [output] on a background isolate. Doesn't touch the
+  /// playback slots and doesn't need the engine to be initialized.
+  static Future<int> analyze(String input, String output) => Isolate.run(() => analyzeSync(input, output));
+
+  static int analyzeSync(String input, String output) {
+    final inp = input.toNativeUtf8(), out = output.toNativeUtf8();
+    final err = calloc<Uint8>(512).cast<Utf8>();
+    try {
+      final n = _analyzeFileTo(inp, out, err, 512);
+      if (n < 0) throw EchoException(err.toDartString());
+      return n;
+    } finally {
+      calloc.free(inp);
+      calloc.free(out);
+      calloc.free(err);
+    }
+  }
+
+  static FeatureFile parse(Uint8List bytes) {
+    if (bytes.length < _headerBytes || String.fromCharCodes(bytes.sublist(0, 8)) != magic) {
+      throw const FormatException('Not an Echo feature file.');
+    }
+    final data = ByteData.sublistView(bytes);
+    final n = data.getInt32(8, Endian.little);
+    if (n < 0 || bytes.length < _headerBytes + 16 * n) {
+      throw const FormatException('Truncated Echo feature file.');
+    }
+    Float32List floats(int index) {
+      final out = Float32List(n);
+      final base = _headerBytes + 4 * n * index;
+      for (var i = 0; i < n; i++) {
+        out[i] = data.getFloat32(base + 4 * i, Endian.little);
+      }
+      return out;
+    }
+
+    return FeatureFile(
+      hopUs: (data.getFloat64(16, Endian.little) * 1e6).round(),
+      medianHz: data.getFloat32(24, Endian.little),
+      pitchRangeSt: data.getFloat32(28, Endian.little),
+      speechLevelDb: data.getFloat32(32, Endian.little),
+      hz: floats(0),
+      confidence: floats(1),
+      semitones: floats(2),
+      intensityDb: floats(3),
+    );
+  }
 }
 
 PitchTrack _pitchSync(int slot) {

@@ -2973,6 +2973,32 @@ class $SegmentsTable extends Segments with TableInfo<$SegmentsTable, Segment> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _uncertainMeta = const VerificationMeta(
+    'uncertain',
+  );
+  @override
+  late final GeneratedColumn<bool> uncertain = GeneratedColumn<bool>(
+    'uncertain',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("uncertain" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _detailJsonMeta = const VerificationMeta(
+    'detailJson',
+  );
+  @override
+  late final GeneratedColumn<String> detailJson = GeneratedColumn<String>(
+    'detail_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2986,6 +3012,8 @@ class $SegmentsTable extends Segments with TableInfo<$SegmentsTable, Segment> {
     segmentText,
     confidence,
     dictStress,
+    uncertain,
+    detailJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3074,6 +3102,18 @@ class $SegmentsTable extends Segments with TableInfo<$SegmentsTable, Segment> {
         dictStress.isAcceptableOrUnknown(data['dict_stress']!, _dictStressMeta),
       );
     }
+    if (data.containsKey('uncertain')) {
+      context.handle(
+        _uncertainMeta,
+        uncertain.isAcceptableOrUnknown(data['uncertain']!, _uncertainMeta),
+      );
+    }
+    if (data.containsKey('detail_json')) {
+      context.handle(
+        _detailJsonMeta,
+        detailJson.isAcceptableOrUnknown(data['detail_json']!, _detailJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -3127,6 +3167,14 @@ class $SegmentsTable extends Segments with TableInfo<$SegmentsTable, Segment> {
         DriftSqlType.int,
         data['${effectivePrefix}dict_stress'],
       ),
+      uncertain: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}uncertain'],
+      )!,
+      detailJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail_json'],
+      ),
     );
   }
 
@@ -3152,6 +3200,14 @@ class Segment extends DataClass implements Insertable<Segment> {
 
   /// Dictionary stress digit for syllables (0, 1, 2); null otherwise.
   final int? dictStress;
+
+  /// Flagged for the learner to check (schema v2): a word the recogniser was
+  /// unsure of, whose pronunciation was guessed, or that didn't fit the audio.
+  final bool uncertain;
+
+  /// Evidence behind [confidence] and [uncertain] (schema v2), e.g.
+  /// {"asr": 0.97, "align": -0.4, "known": true} for words.
+  final String? detailJson;
   const Segment({
     required this.id,
     required this.revisionId,
@@ -3164,6 +3220,8 @@ class Segment extends DataClass implements Insertable<Segment> {
     required this.segmentText,
     this.confidence,
     this.dictStress,
+    required this.uncertain,
+    this.detailJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3186,6 +3244,10 @@ class Segment extends DataClass implements Insertable<Segment> {
     }
     if (!nullToAbsent || dictStress != null) {
       map['dict_stress'] = Variable<int>(dictStress);
+    }
+    map['uncertain'] = Variable<bool>(uncertain);
+    if (!nullToAbsent || detailJson != null) {
+      map['detail_json'] = Variable<String>(detailJson);
     }
     return map;
   }
@@ -3211,6 +3273,10 @@ class Segment extends DataClass implements Insertable<Segment> {
       dictStress: dictStress == null && nullToAbsent
           ? const Value.absent()
           : Value(dictStress),
+      uncertain: Value(uncertain),
+      detailJson: detailJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(detailJson),
     );
   }
 
@@ -3231,6 +3297,8 @@ class Segment extends DataClass implements Insertable<Segment> {
       segmentText: serializer.fromJson<String>(json['segmentText']),
       confidence: serializer.fromJson<double?>(json['confidence']),
       dictStress: serializer.fromJson<int?>(json['dictStress']),
+      uncertain: serializer.fromJson<bool>(json['uncertain']),
+      detailJson: serializer.fromJson<String?>(json['detailJson']),
     );
   }
   @override
@@ -3248,6 +3316,8 @@ class Segment extends DataClass implements Insertable<Segment> {
       'segmentText': serializer.toJson<String>(segmentText),
       'confidence': serializer.toJson<double?>(confidence),
       'dictStress': serializer.toJson<int?>(dictStress),
+      'uncertain': serializer.toJson<bool>(uncertain),
+      'detailJson': serializer.toJson<String?>(detailJson),
     };
   }
 
@@ -3263,6 +3333,8 @@ class Segment extends DataClass implements Insertable<Segment> {
     String? segmentText,
     Value<double?> confidence = const Value.absent(),
     Value<int?> dictStress = const Value.absent(),
+    bool? uncertain,
+    Value<String?> detailJson = const Value.absent(),
   }) => Segment(
     id: id ?? this.id,
     revisionId: revisionId ?? this.revisionId,
@@ -3275,6 +3347,8 @@ class Segment extends DataClass implements Insertable<Segment> {
     segmentText: segmentText ?? this.segmentText,
     confidence: confidence.present ? confidence.value : this.confidence,
     dictStress: dictStress.present ? dictStress.value : this.dictStress,
+    uncertain: uncertain ?? this.uncertain,
+    detailJson: detailJson.present ? detailJson.value : this.detailJson,
   );
   Segment copyWithCompanion(SegmentsCompanion data) {
     return Segment(
@@ -3297,6 +3371,10 @@ class Segment extends DataClass implements Insertable<Segment> {
       dictStress: data.dictStress.present
           ? data.dictStress.value
           : this.dictStress,
+      uncertain: data.uncertain.present ? data.uncertain.value : this.uncertain,
+      detailJson: data.detailJson.present
+          ? data.detailJson.value
+          : this.detailJson,
     );
   }
 
@@ -3313,7 +3391,9 @@ class Segment extends DataClass implements Insertable<Segment> {
           ..write('endUs: $endUs, ')
           ..write('segmentText: $segmentText, ')
           ..write('confidence: $confidence, ')
-          ..write('dictStress: $dictStress')
+          ..write('dictStress: $dictStress, ')
+          ..write('uncertain: $uncertain, ')
+          ..write('detailJson: $detailJson')
           ..write(')'))
         .toString();
   }
@@ -3331,6 +3411,8 @@ class Segment extends DataClass implements Insertable<Segment> {
     segmentText,
     confidence,
     dictStress,
+    uncertain,
+    detailJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -3346,7 +3428,9 @@ class Segment extends DataClass implements Insertable<Segment> {
           other.endUs == this.endUs &&
           other.segmentText == this.segmentText &&
           other.confidence == this.confidence &&
-          other.dictStress == this.dictStress);
+          other.dictStress == this.dictStress &&
+          other.uncertain == this.uncertain &&
+          other.detailJson == this.detailJson);
 }
 
 class SegmentsCompanion extends UpdateCompanion<Segment> {
@@ -3361,6 +3445,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
   final Value<String> segmentText;
   final Value<double?> confidence;
   final Value<int?> dictStress;
+  final Value<bool> uncertain;
+  final Value<String?> detailJson;
   final Value<int> rowid;
   const SegmentsCompanion({
     this.id = const Value.absent(),
@@ -3374,6 +3460,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
     this.segmentText = const Value.absent(),
     this.confidence = const Value.absent(),
     this.dictStress = const Value.absent(),
+    this.uncertain = const Value.absent(),
+    this.detailJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SegmentsCompanion.insert({
@@ -3388,6 +3476,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
     this.segmentText = const Value.absent(),
     this.confidence = const Value.absent(),
     this.dictStress = const Value.absent(),
+    this.uncertain = const Value.absent(),
+    this.detailJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        revisionId = Value(revisionId),
@@ -3407,6 +3497,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
     Expression<String>? segmentText,
     Expression<double>? confidence,
     Expression<int>? dictStress,
+    Expression<bool>? uncertain,
+    Expression<String>? detailJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3421,6 +3513,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
       if (segmentText != null) 'text': segmentText,
       if (confidence != null) 'confidence': confidence,
       if (dictStress != null) 'dict_stress': dictStress,
+      if (uncertain != null) 'uncertain': uncertain,
+      if (detailJson != null) 'detail_json': detailJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3437,6 +3531,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
     Value<String>? segmentText,
     Value<double?>? confidence,
     Value<int?>? dictStress,
+    Value<bool>? uncertain,
+    Value<String?>? detailJson,
     Value<int>? rowid,
   }) {
     return SegmentsCompanion(
@@ -3451,6 +3547,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
       segmentText: segmentText ?? this.segmentText,
       confidence: confidence ?? this.confidence,
       dictStress: dictStress ?? this.dictStress,
+      uncertain: uncertain ?? this.uncertain,
+      detailJson: detailJson ?? this.detailJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3491,6 +3589,12 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
     if (dictStress.present) {
       map['dict_stress'] = Variable<int>(dictStress.value);
     }
+    if (uncertain.present) {
+      map['uncertain'] = Variable<bool>(uncertain.value);
+    }
+    if (detailJson.present) {
+      map['detail_json'] = Variable<String>(detailJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3511,6 +3615,8 @@ class SegmentsCompanion extends UpdateCompanion<Segment> {
           ..write('segmentText: $segmentText, ')
           ..write('confidence: $confidence, ')
           ..write('dictStress: $dictStress, ')
+          ..write('uncertain: $uncertain, ')
+          ..write('detailJson: $detailJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10107,6 +10213,8 @@ typedef $$SegmentsTableCreateCompanionBuilder =
       Value<String> segmentText,
       Value<double?> confidence,
       Value<int?> dictStress,
+      Value<bool> uncertain,
+      Value<String?> detailJson,
       Value<int> rowid,
     });
 typedef $$SegmentsTableUpdateCompanionBuilder =
@@ -10122,6 +10230,8 @@ typedef $$SegmentsTableUpdateCompanionBuilder =
       Value<String> segmentText,
       Value<double?> confidence,
       Value<int?> dictStress,
+      Value<bool> uncertain,
+      Value<String?> detailJson,
       Value<int> rowid,
     });
 
@@ -10252,6 +10362,16 @@ class $$SegmentsTableFilterComposer
 
   ColumnFilters<int> get dictStress => $composableBuilder(
     column: $table.dictStress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get uncertain => $composableBuilder(
+    column: $table.uncertain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10406,6 +10526,16 @@ class $$SegmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get uncertain => $composableBuilder(
+    column: $table.uncertain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RevisionsTableOrderingComposer get revisionId {
     final $$RevisionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10492,6 +10622,14 @@ class $$SegmentsTableAnnotationComposer
 
   GeneratedColumn<int> get dictStress => $composableBuilder(
     column: $table.dictStress,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get uncertain =>
+      $composableBuilder(column: $table.uncertain, builder: (column) => column);
+
+  GeneratedColumn<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
     builder: (column) => column,
   );
 
@@ -10636,6 +10774,8 @@ class $$SegmentsTableTableManager
                 Value<String> segmentText = const Value.absent(),
                 Value<double?> confidence = const Value.absent(),
                 Value<int?> dictStress = const Value.absent(),
+                Value<bool> uncertain = const Value.absent(),
+                Value<String?> detailJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SegmentsCompanion(
                 id: id,
@@ -10649,6 +10789,8 @@ class $$SegmentsTableTableManager
                 segmentText: segmentText,
                 confidence: confidence,
                 dictStress: dictStress,
+                uncertain: uncertain,
+                detailJson: detailJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10664,6 +10806,8 @@ class $$SegmentsTableTableManager
                 Value<String> segmentText = const Value.absent(),
                 Value<double?> confidence = const Value.absent(),
                 Value<int?> dictStress = const Value.absent(),
+                Value<bool> uncertain = const Value.absent(),
+                Value<String?> detailJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SegmentsCompanion.insert(
                 id: id,
@@ -10677,6 +10821,8 @@ class $$SegmentsTableTableManager
                 segmentText: segmentText,
                 confidence: confidence,
                 dictStress: dictStress,
+                uncertain: uncertain,
+                detailJson: detailJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

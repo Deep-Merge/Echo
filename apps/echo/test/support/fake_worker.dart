@@ -1,0 +1,167 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:echo/platform/worker/worker_client.dart';
+import 'package:path/path.dart' as p;
+
+/// A two-speaker, two-sentence lesson as the worker's `segment` stage writes it.
+Map<String, dynamic> sampleLesson() {
+  Map<String, dynamic> word(String text, double s, double e, {bool uncertain = false, double asr = 0.98}) => {
+        'text': text,
+        'start': s,
+        'end': e,
+        'asr_probability': asr,
+        'align_score': -0.3,
+        'aligned': true,
+        'known': true,
+        'uncertain': uncertain,
+        'phones': [
+          {'phone': 'HH', 'start': s, 'end': (s + e) / 2},
+          {'phone': 'AY1', 'start': (s + e) / 2, 'end': e},
+        ],
+        'syllables': [
+          {'phones': 'HH AY1', 'start': s, 'end': e, 'stress': 1},
+        ],
+      };
+  final words = [
+    word('Good', 0.5, 0.8),
+    word('morning,', 0.8, 1.3),
+    word('everyone.', 1.4, 2.0),
+    word('Shall', 3.0, 3.2),
+    word('we', 3.2, 3.35),
+    word('start?', 3.35, 3.9, uncertain: true, asr: 0.42),
+  ];
+  return {
+    'pipeline_version': 'd3.1',
+    'worker_version': 'test',
+    'asr_model': 'whisper-small.en',
+    'aligner': 'charsiu-en-fc10ms',
+    'source_sha256': 'abc',
+    'duration': 4.5,
+    'speakers': [
+      {'index': 0, 'label': 'Speaker 1'},
+      {'index': 1, 'label': 'Speaker 2'},
+    ],
+    'speaker_method': 'wespeaker-resnet34',
+    'sentences': [
+      {
+        'start': 0.5, 'end': 2.0, 'speaker': 0, 'speaker_confidence': 0.8, 'text': 'Good morning, everyone.',
+        'words': [0, 3], 'needs_review': false,
+        'groups': [
+          {'start': 0.5, 'end': 1.3, 'words': [0, 2]},
+          {'start': 1.4, 'end': 2.0, 'words': [2, 3]},
+        ],
+      },
+      {
+        'start': 3.0, 'end': 3.9, 'speaker': 1, 'speaker_confidence': 0.7, 'text': 'Shall we start?',
+        'words': [3, 6], 'needs_review': true,
+        'groups': [
+          {'start': 3.0, 'end': 3.9, 'words': [3, 6]},
+        ],
+      },
+    ],
+    'words': words,
+    'needs_review': true,
+    'uncertain_words': 1,
+  };
+}
+
+/// Bytes of an "ECHOFT01" feature file: [frames] frames of 10 ms; speaker 1
+/// (0-2.5 s) at 200 Hz, speaker 2 at 110 Hz.
+Uint8List sampleFeatureBytes({int frames = 450}) {
+  final b = BytesBuilder();
+  final head = ByteData(40); // magic, frames, 0, hop, median, range, level, 0
+  for (var i = 0; i < 8; i++) {
+    head.setUint8(i, 'ECHOFT01'.codeUnitAt(i));
+  }
+  head.setInt32(8, frames, Endian.little);
+  head.setFloat64(16, 0.01, Endian.little);
+  head.setFloat32(24, 150, Endian.little);
+  head.setFloat32(28, 6, Endian.little);
+  head.setFloat32(32, -25, Endian.little);
+  b.add(head.buffer.asUint8List());
+  ByteData arr(double Function(int) f) {
+    final d = ByteData(frames * 4);
+    for (var i = 0; i < frames; i++) {
+      d.setFloat32(i * 4, f(i), Endian.little);
+    }
+    return d;
+  }
+
+  b.add(arr((i) => i < 250 ? 200 : 110).buffer.asUint8List());
+  b.add(arr((i) => 0.9).buffer.asUint8List());
+  b.add(arr((i) => 0).buffer.asUint8List());
+  b.add(arr((i) => -20).buffer.asUint8List());
+  return b.toBytes();
+}
+
+/// A worker that runs `lesson.stage` by writing the files the real one does.
+class ScriptedWorker implements WorkerTransport {
+  ScriptedWorker({this.hangOn, this.crashOn}) {
+    _out = StreamController<String>.broadcast(onListen: () => scheduleMicrotask(() => _emit({'event': 'ready'})));
+  }
+
+  /// Never answer this stage (simulates the app being killed mid-step).
+  final String? hangOn;
+
+  /// Exit (as if the process died) when this stage starts.
+  final String? crashOn;
+
+  late final StreamController<String> _out;
+  final _exit = Completer<int>();
+  static final calls = <String>[];
+
+  void _emit(Map<String, dynamic> m) {
+    if (!_out.isClosed) _out.add(jsonEncode(m));
+  }
+
+  @override
+  Stream<String> get lines => _out.stream;
+  @override
+  Future<int> get exitCode => _exit.future;
+  @override
+  void kill() => _die(-1);
+
+  void _die(int code) {
+    if (!_exit.isCompleted) _exit.complete(code);
+    _out.close();
+  }
+
+  @override
+  void send(String line) {
+    final msg = jsonDecode(line) as Map<String, dynamic>;
+    final id = msg['id'];
+    final params = (msg['params'] as Map?)?.cast<String, dynamic>() ?? {};
+    if (msg['method'] == 'shutdown') return _die(0);
+    if (msg['method'] == 'cancel') {
+      return _emit({'id': params['id'], 'error': {'code': 'cancelled', 'message': 'Cancelled.'}});
+    }
+    if (msg['method'] != 'lesson.stage') return _emit({'id': id, 'result': {}});
+    final stage = params['stage'] as String;
+    calls.add(stage);
+    if (stage == crashOn) return _die(1);
+    _emit({'id': id, 'event': 'progress', 'stage': stage, 'fraction': 0.5});
+    if (stage == hangOn) return;
+    final dir = Directory(params['job_dir'] as String)..createSync(recursive: true);
+    void write(String name, Object data) => File(p.join(dir.path, name)).writeAsStringSync(jsonEncode(data));
+    switch (stage) {
+      case 'prepare':
+        File(p.join(dir.path, 'audio.wav')).writeAsBytesSync([0, 1, 2]);
+        _emit({'id': id, 'result': {'decoded_seconds': 4.5, 'channels': 2, 'sample_rate': 44100}});
+      case 'transcribe':
+        write('transcript.json', {'model': 'whisper-small.en', 'segments': []});
+        _emit({'id': id, 'result': {'segments': 2, 'words': 6}});
+      case 'align':
+        write('aligned.json', {'sentences': [], 'words': []});
+        _emit({'id': id, 'result': {'sentences': 2, 'words': 6}});
+      case 'speakers':
+        write('speakers.json', {'count': 2});
+        _emit({'id': id, 'result': {'speakers': 2}});
+      case 'segment':
+        write('lesson.json', sampleLesson());
+        _emit({'id': id, 'result': {'needs_review': true, 'sentences': 2}});
+    }
+  }
+}

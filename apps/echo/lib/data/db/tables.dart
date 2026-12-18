@@ -90,6 +90,14 @@ class Segments extends Table with _Id {
   /// Dictionary stress digit for syllables (0, 1, 2); null otherwise.
   IntColumn get dictStress => integer().nullable()();
 
+  /// Flagged for the learner to check (schema v2): a word the recogniser was
+  /// unsure of, whose pronunciation was guessed, or that didn't fit the audio.
+  BoolColumn get uncertain => boolean().withDefault(const Constant(false))();
+
+  /// Evidence behind [confidence] and [uncertain] (schema v2), e.g.
+  /// {"asr": 0.97, "align": -0.4, "known": true} for words.
+  TextColumn get detailJson => text().nullable()();
+
   @override
   List<String> get customConstraints => ['CHECK (end_us > start_us)'];
 }

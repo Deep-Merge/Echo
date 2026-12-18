@@ -3,6 +3,9 @@
 // Loads and analyzes the file, plays it while sampling the clock (1x, 0.75x,
 // A-B loop), lists and switches devices, arms the microphone (meter, pre-roll),
 // records 1.5 s, saves and reloads the take and runs latency calibration.
+#if defined(_WIN32)
+#define _CRT_SECURE_NO_WARNINGS  // fopen in a test tool
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -38,6 +41,31 @@ int main(int argc, char** argv) {
   std::snprintf(buf, sizeof buf, "%d frames in %lld ms, median %.1f Hz, voiced %.0f%%", frames,
                 (long long)ms, echo_pitch_median_hz(0), echo_pitch_voiced_fraction(0) * 100);
   check("analyze reference", frames > 0 && echo_pitch_median_hz(0) > 50, buf);
+
+  {
+    // Whole-file features without the slots must match the slot analysis.
+    const std::string feat = std::string(argv[1]) + ".features";
+    char err[256] = {0};
+    const int n = echo_analyze_file_to(argv[1], feat.c_str(), err, sizeof err);
+    std::vector<float> slot_hz(static_cast<size_t>(std::max(frames, 0)));
+    echo_copy_pitch(0, slot_hz.data(), nullptr, nullptr, frames);
+    bool same = n == frames;
+    FILE* f = std::fopen(feat.c_str(), "rb");
+    char magic[9] = {0};
+    int32_t header_frames = -1;
+    if (f) {
+      same = same && std::fread(magic, 1, 8, f) == 8 && std::string(magic) == "ECHOFT01";
+      same = same && std::fread(&header_frames, 4, 1, f) == 1 && header_frames == n;
+      std::fseek(f, 8 + 4 + 4 + 8 + 4 * 4, SEEK_SET);
+      std::vector<float> hz(static_cast<size_t>(std::max(n, 0)));
+      same = same && std::fread(hz.data(), 4, hz.size(), f) == hz.size() && hz == slot_hz;
+      std::fclose(f);
+    }
+    std::remove(feat.c_str());
+    std::snprintf(buf, sizeof buf, "%d frames %s", n, err);
+    check("file analysis matches slot analysis", same, buf);
+    check("file analysis reports bad input", echo_analyze_file_to("Z:/no/such.wav", feat.c_str(), err, sizeof err) < 0 && err[0] != 0, err);
+  }
   std::snprintf(buf, sizeof buf, "%lld ms per second of audio", (long long)(ms * 1000000 / dur));
   check("analysis is fast enough for interactive use", ms * 1000000 / dur < 400, buf);
 
