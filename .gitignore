@@ -1,0 +1,20 @@
+# Build outputs
+build/
+**/build/
+native/analysis/build-tests/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+# OS / editor
+.DS_Store
+Thumbs.db
+# Local env and secrets
+.env
+*.local.json
+local.properties
+# Python
+__pycache__/
+*.pyc
+.venv/
