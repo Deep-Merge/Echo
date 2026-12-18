@@ -28,6 +28,9 @@ class EchoTheme extends ThemeExtension<EchoTheme> {
 
 extension EchoThemeContext on BuildContext {
   EchoTheme get echo => Theme.of(this).extension<EchoTheme>()!;
+
+  /// A control height that grows with the Windows text size, so labels never clip.
+  double scaled(double height) => MediaQuery.textScalerOf(this).scale(height);
 }
 
 ThemeData buildEchoThemeData(EchoPalette p, {bool reduceMotion = false}) {

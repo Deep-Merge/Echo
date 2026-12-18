@@ -25,7 +25,7 @@ class SegmentedControl<T> extends StatelessWidget {
     final p = echo.palette;
     final index = segments.indexOf(value);
     return Container(
-      height: 32,
+      height: context.scaled(32),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input),
       child: IntrinsicWidth(
@@ -193,7 +193,7 @@ class EchoTextField extends StatelessWidget {
                 child: trailing,
               ),
         suffixIconConstraints: const BoxConstraints(minHeight: 18),
-        constraints: const BoxConstraints.tightFor(height: 36),
+        constraints: BoxConstraints.tightFor(height: context.scaled(36)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         border: border(p.lineSubtle),
         enabledBorder: border(p.lineSubtle),

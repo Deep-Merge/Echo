@@ -70,4 +70,27 @@ void main() {
       });
     }
   }
+
+  // Windows "Make text bigger" goes up to 200 %. Layouts must not overflow.
+  for (final d in [Destination.today, Destination.library, Destination.settings, Destination.studio]) {
+    testWidgets('${d.name} · dark · text 200%', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      SharedPreferences.setMockInitialValues({'appearance.theme': 'dark'});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          engineErrorProvider.overrideWithValue('Not available in tests'),
+        ],
+        child: EchoApp(initialLocation: d.path),
+      ));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_dark_text200.png'));
+    });
+  }
 }

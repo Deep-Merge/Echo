@@ -229,7 +229,7 @@ class _PaletteRow extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: echo.motion(Motion.fast),
-          height: 44,
+          height: context.scaled(44),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: selected ? p.surface2 : Colors.transparent,

@@ -55,7 +55,8 @@ class TodayPage extends StatelessWidget {
       scrollable: true,
       child: LayoutBuilder(
         builder: (context, c) {
-          final wide = c.maxWidth > 900;
+          // Side-by-side only when the text still fits; large text sizes stack.
+          final wide = c.maxWidth > 900 * MediaQuery.textScalerOf(context).scale(1);
           final hero = const _StartHero();
           final plan = const _PlanCard();
           return Column(
@@ -310,7 +311,7 @@ class _InsightRow extends StatelessWidget {
             'They keep the reference out of your recording.',
           ),
         ];
-        if (c.maxWidth < 900) {
+        if (c.maxWidth < 900 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(
             children: [
               for (final t in tiles)

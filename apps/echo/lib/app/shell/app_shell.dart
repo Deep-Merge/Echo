@@ -92,14 +92,22 @@ class AppShell extends ConsumerWidget {
                 : p.bgBase,
             child: Column(
               children: [
-                EchoTitleBar(current: current, onOpenPalette: openPalette),
+                // Window chrome keeps its geometry: the 40 px title bar scales text
+                // up to 125 %, the nav rail up to 150 %. Page content scales fully.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: EchoTitleBar(current: current, onOpenPalette: openPalette),
+                ),
                 Expanded(
                   child: Row(
                     children: [
-                      NavRail(
-                        current: current,
-                        onSelect: go,
-                        expanded: expanded,
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.5,
+                        child: NavRail(
+                          current: current,
+                          onSelect: go,
+                          expanded: expanded,
+                        ),
                       ),
                       Expanded(
                         child: Container(

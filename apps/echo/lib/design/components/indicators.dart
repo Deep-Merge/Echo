@@ -42,7 +42,7 @@ class Pill extends StatelessWidget {
     final echo = context.echo;
     final (fg, bg) = tone.colors(context);
     return Container(
-      height: 22,
+      height: context.scaled(22),
       padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(color: bg, borderRadius: Radii.pill),
       child: Row(
@@ -167,7 +167,7 @@ class Keycap extends StatelessWidget {
     final fg = onAccent ? p.onAccent.withValues(alpha: 0.75) : p.textSecondary;
     return Container(
       constraints: const BoxConstraints(minWidth: 18),
-      height: 18,
+      height: context.scaled(18),
       padding: const EdgeInsets.symmetric(horizontal: 5),
       alignment: Alignment.center,
       decoration: BoxDecoration(

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: Native unit tests (no audio devices on CI)
+        working-directory: native/analysis
+        run: |
+          cmake -S src -B build-tests -DECHO_BUILD_TESTS=ON
+          cmake --build build-tests --config Release
+          .\build-tests\Release\echo_pitch_tests.exe
+
+      - name: Dependencies
+        working-directory: apps/echo
+        run: flutter pub get
+
+      - name: Generated code is up to date
+        working-directory: apps/echo
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- lib
+
+      - name: Analyze
+        working-directory: apps/echo
+        run: flutter analyze
+
+      - name: Tests
+        working-directory: apps/echo
+        run: flutter test
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: apps/echo/test/goldens/failures/
+          if-no-files-found: ignore
+
+      - name: Release build
+        working-directory: apps/echo
+        run: flutter build windows --release

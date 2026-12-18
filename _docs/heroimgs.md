@@ -4,6 +4,8 @@ Used only on Welcome, onboarding and starter-pack covers. Everywhere else the in
 
 ## Sources and licensing
 
+- **Current set (D1):** 8 CC0 photos from StockSnap, found through the Openverse API (Unsplash and Pexels block scripted access). StockSnap's CDN serves 960 px versions only; the welcome hero should be replaced with a ≥ 2560 px original before release.
+
 - Unsplash (Unsplash License) or Pexels (Pexels License): free to use, no attribution required, but Echo credits every photo anyway.
 - Record each file in `apps/echo/assets/images/ATTRIBUTION.md`: file name, photographer, source URL, license, download date.
 - No recognisable brands, logos or text in frame. No images that imply a real person endorses Echo.

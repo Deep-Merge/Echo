@@ -2,7 +2,7 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: D1 foundation in progress** (design system, window chrome, navigation, database). Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
+**Current stage: D1 foundation done; D2 audio engine next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
@@ -17,6 +17,8 @@ English pronunciation and intonation practice. Specification: [_docs/Echo-Specif
 | `native/analysis/src/engine.cpp` | miniaudio playback/capture, shared clock, slots, C ABI |
 | `native/analysis/src/pitch.cpp` | Decimation, YIN pitch with voicing hysteresis, semitone normalization |
 | `native/analysis/src/tests/` | Native unit tests, device smoke test, pitch dump tool |
+| `tools/grade_images.py` | Downloads and grades photography into the Echo palette (`tools/images.json`) |
+| `.github/workflows/ci.yml` | Windows CI: native tests, analyze, Flutter tests, release build |
 | `_docs/` | Specification and notes |
 
 ## Run
@@ -81,4 +83,5 @@ Not yet verified / known limitations:
 | Inter, Fraunces, JetBrains Mono | SIL OFL 1.1 | Bundled fonts (`apps/echo/assets/fonts`) |
 | Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
 | Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider | MIT / BSD | App framework packages |
+| Photography (`apps/echo/assets/images`) | CC0 (StockSnap) | Onboarding and starter-pack images; credits in `ATTRIBUTION.md` |
 | Praat / parselmouth | GPL-3.0 | **Offline evaluation only, never shipped** |

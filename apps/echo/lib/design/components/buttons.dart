@@ -98,7 +98,7 @@ class EchoButton extends StatelessWidget {
         return AnimatedContainer(
           duration: echo.motion(Motion.fast),
           curve: Motion.standard,
-          height: height,
+          height: context.scaled(height),
           padding: EdgeInsets.symmetric(horizontal: hPad),
           decoration: BoxDecoration(
             color: bg,
