@@ -248,7 +248,7 @@ class PracticeProgress extends StatelessWidget {
 
   static String text(LessonSummary l) {
     if (l.practised == 0) return '${l.sentences} ${l.sentences == 1 ? 'sentence' : 'sentences'} · not started';
-    final done = l.practised >= l.sentences ? 'All ${l.sentences} sentences practised' : '${l.practised} of ${l.sentences} sentences practised';
+    final done = l.practised >= l.sentences ? 'All ${l.sentences} practised' : '${l.practised} of ${l.sentences} practised';
     return l.matched > 0 ? '$done · ${l.matched} matched' : done;
   }
 
@@ -259,6 +259,8 @@ class PracticeProgress extends StatelessWidget {
     final n = lesson.sentences;
     final practised = (lesson.practised / n).clamp(0.0, 1.0);
     final matched = (lesson.matched / n).clamp(0.0, practised);
+    // A few sentences of a long lesson would be a sliver: show at least a dot.
+    double w(double maxWidth, double f, int count) => count == 0 ? 0 : (maxWidth * f).clamp(6.0, maxWidth);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -277,8 +279,8 @@ class PracticeProgress extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, c) => Stack(children: [
                   Positioned.fill(child: ColoredBox(color: p.surface3)),
-                  Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * practised, child: ColoredBox(color: p.learner)),
-                  Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * matched, child: ColoredBox(color: p.reference)),
+                  Positioned(left: 0, top: 0, bottom: 0, width: w(c.maxWidth, practised, lesson.practised), child: ColoredBox(color: p.learner)),
+                  Positioned(left: 0, top: 0, bottom: 0, width: w(c.maxWidth, matched, lesson.matched), child: ColoredBox(color: p.reference)),
                 ]),
               ),
             ),

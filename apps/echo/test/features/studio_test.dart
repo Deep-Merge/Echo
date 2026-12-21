@@ -145,11 +145,11 @@ void main() {
     await settleRound(tester);
     l = await summary();
     expect((l.practised, l.matched), (1, 0), reason: 'the take missed the melody');
-    expect(PracticeProgress.text(l), '1 of 2 sentences practised');
+    expect(PracticeProgress.text(l), '1 of 2 practised');
 
     await data.db.customStatement("UPDATE comparisons SET metrics_json = '{\"cue\":\"match.melody\"}'");
     l = await summary();
-    expect(PracticeProgress.text(l), '1 of 2 sentences practised · 1 matched');
+    expect(PracticeProgress.text(l), '1 of 2 practised · 1 matched');
     await unmountApp(tester);
   });
 

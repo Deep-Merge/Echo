@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:echo/app/app.dart';
+import 'package:echo/app/shell/app_shell.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
 import 'package:echo/data/lessons/lesson_document.dart';
@@ -20,11 +21,13 @@ import 'package:echo/features/library/library_data.dart';
 import 'package:echo/features/library/library_page.dart';
 import 'package:echo/features/new_lesson/new_lesson_dialog.dart';
 import 'package:echo/features/studio/studio_page.dart';
+import 'package:echo/features/today/today_page.dart';
 import 'package:echo/platform/worker/worker_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 
 import '../support/fake_worker.dart';
@@ -36,6 +39,14 @@ class _PresetRunner extends JobRunner {
   final Map<String, JobView> preset;
   @override
   Map<String, JobView> build() => preset;
+
+  /// Imports started from the dialog: recorded, not run.
+  static final started = <String>[];
+  @override
+  Future<String> startImport(String source, {String? title, String sourceType = 'audio'}) async {
+    started.add(source);
+    return 'L-new';
+  }
 }
 
 Future<void> _media(EchoDatabase db, String id, int durationUs) => db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
@@ -250,6 +261,63 @@ void main() {
     await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/new_lesson_dark.png'));
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  Future<void> openDialog(WidgetTester tester, Type page, String file) async {
+    final context = tester.element(find.byType(page));
+    await tester.runAsync(() async {
+      showNewLessonDialog(context, file: file);
+      for (var i = 0; i < 50 && find.text('Storage needed').evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+
+  String location(WidgetTester tester) =>
+      GoRouter.of(tester.element(find.byType(AppShell))).routerDelegate.currentConfiguration.uri.path;
+
+  testWidgets('new lesson · started from another page, it goes to the Library to show the progress', (tester) async {
+    await pumpApp(tester, '/today');
+    final dir = Directory.systemTemp.createTempSync('echo_lab_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File(p.join(dir.path, 'standup.mp4'))..writeAsBytesSync(Uint8List(1024));
+    _PresetRunner.started.clear();
+    await openDialog(tester, TodayPage, file.path);
+    await tester.tap(find.text('Prepare lesson'));
+    await tester.pumpAndSettle();
+    expect(_PresetRunner.started, [file.path]);
+    expect(location(tester), '/library');
+    expect(find.byType(LibraryPage), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('new lesson · a file already imported offers to open that lesson', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('echo_again_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File(p.join(dir.path, 'Morning.m4a'))..writeAsBytesSync(Uint8List(1024));
+    await pumpApp(tester, '/library', seed: (d) async {
+      await seedLibrary(d.db);
+      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
+            id: 'J1',
+            operation: 'import',
+            inputHash: '',
+            pipelineVersion: 'd3.1',
+            stage: 'ready',
+            lessonId: const Value('L1'),
+            // Another spelling of the same Windows path.
+            checkpointJson: Value(jsonEncode({'source': file.path.toUpperCase()})),
+            updatedAt: DateTime.utc(2026, 12, 17),
+          ));
+    });
+    await openDialog(tester, LibraryPage, file.path);
+    expect(find.text('This file is already in your Library as “Morning stand-up”.'), findsOneWidget);
+    expect(find.text('Import again'), findsOneWidget);
+    await tester.tap(find.text('Open it'));
+    await tester.pumpAndSettle();
+    expect(location(tester), studioPath('L1'));
     await unmountApp(tester);
   });
 

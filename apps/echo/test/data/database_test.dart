@@ -34,7 +34,7 @@ void main() {
         ));
   }
 
-  test('schema v2 creates all tables and indexes', () async {
+  test('schema v3 creates all tables and indexes', () async {
     final tables = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
         .map((r) => r.read<String>('name'))
@@ -46,7 +46,7 @@ void main() {
     final indexes = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'")
         .get();
-    expect(indexes, hasLength(6)); // v2 adds idx_segments_parent
+    expect(indexes, hasLength(7)); // v2 adds idx_segments_parent, v3 idx_feature_tracks_media
   });
 
   test('round-trips a lesson with segments in microseconds', () async {

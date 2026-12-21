@@ -5,15 +5,20 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as paths;
 
+import '../../app/destinations.dart';
+import '../../data/database_provider.dart';
 import '../../data/jobs/job_runner.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../platform/worker/worker_client.dart';
 import '../../platform/worker/worker_provider.dart';
+import '../library/library_page.dart' show editorPath;
+import '../studio/studio_page.dart' show studioPath;
 
 /// Extensions the importer accepts (anything FFmpeg decodes with an audio track).
 const importExtensions = <String>['wav', 'mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wma', 'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'];
@@ -97,6 +102,9 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
   String? _path;
   ProbedFile? _probe;
   WorkerException? _error;
+
+  /// A lesson already made from the chosen file.
+  ({String id, String title, bool needsReview})? _existing;
   bool _probing = false;
   bool _starting = false;
   int _probeToken = 0;
@@ -126,6 +134,7 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
       _path = path;
       _probe = null;
       _error = null;
+      _existing = null;
       _probing = true;
       if (_title.text.trim().isEmpty || _title.text == _defaultTitle(_previousPath)) _title.text = _defaultTitle(path);
       _previousPath = path;
@@ -142,7 +151,12 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
       }
       final info = await worker.call('media.probe', {'path': path});
       if (!mounted || token != _probeToken) return;
-      setState(() => _probe = ProbedFile.fromJson(path, bytes, info));
+      final existing = await lessonFromSource(ref.read(databaseProvider), path);
+      if (!mounted || token != _probeToken) return;
+      setState(() {
+        _probe = ProbedFile.fromJson(path, bytes, info);
+        _existing = existing;
+      });
     } on WorkerException catch (e) {
       if (mounted && token == _probeToken) setState(() => _error = e);
     } on FileSystemException catch (e) {
@@ -166,7 +180,20 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
     setState(() => _starting = true);
     final title = _title.text.trim().isEmpty ? _defaultTitle(probe.path) : _title.text.trim();
     final id = await ref.read(jobRunnerProvider.notifier).startImport(probe.path, title: title, sourceType: probe.hasVideo ? 'video' : 'audio');
-    if (mounted) Navigator.of(context).pop(id);
+    if (!mounted) return;
+    // The import's progress is on its Library card: go there, from wherever
+    // the dialog was opened (the Audio lab, a file dropped on the window...).
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop(id);
+    if (router.routerDelegate.currentConfiguration.uri.path != Destination.library.path) router.go(Destination.library.path);
+  }
+
+  void _openExisting() {
+    final e = _existing;
+    if (e == null) return;
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.go(e.needsReview ? editorPath(e.id) : studioPath(e.id));
   }
 
   @override
@@ -298,6 +325,10 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
           else if (_error != null)
             _ErrorNote(error: _error!)
           else if (_probe != null) ...[
+            if (_existing != null) ...[
+              _AlreadyImported(title: _existing!.title, onOpen: _openExisting),
+              const SizedBox(height: Space.x3),
+            ],
             _Facts(probe: _probe!, speed: speed),
             const SizedBox(height: Space.x4),
             EchoTextField(controller: _title, hint: 'Lesson title', icon: LucideIcons.type),
@@ -310,7 +341,7 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
             EchoButton(label: 'Cancel', variant: EchoButtonVariant.ghost, onPressed: () => Navigator.of(context).maybePop()),
             const SizedBox(width: Space.x2),
             EchoButton(
-              label: 'Prepare lesson',
+              label: _existing != null ? 'Import again' : 'Prepare lesson',
               icon: LucideIcons.sparkles,
               variant: EchoButtonVariant.primary,
               shortcut: 'Ctrl Enter',
@@ -438,4 +469,35 @@ class _Later extends StatelessWidget {
         height: 220,
         child: EmptyState(icon: icon, title: title, message: message),
       );
+}
+
+/// The chosen file already made a lesson: open that one instead.
+class _AlreadyImported extends StatelessWidget {
+  const _AlreadyImported({required this.title, required this.onOpen});
+  final String title;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.x3, vertical: Space.x2),
+      decoration: BoxDecoration(
+        color: p.caution.withValues(alpha: 0.12),
+        borderRadius: Radii.input,
+        border: Border.all(color: p.caution.withValues(alpha: 0.4)),
+      ),
+      child: Row(children: [
+        Icon(LucideIcons.copy, size: 16, color: p.caution),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Text('This file is already in your Library as \u201c$title\u201d.',
+              style: echo.text.body.copyWith(color: p.textPrimary)),
+        ),
+        const SizedBox(width: Space.x2),
+        EchoButton(label: 'Open it', onPressed: onOpen),
+      ]),
+    );
+  }
 }

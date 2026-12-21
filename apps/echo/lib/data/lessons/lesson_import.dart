@@ -167,6 +167,8 @@ Future<String> importLessonJson(
     await db.batch((b) => b.insertAll(db.segments, rows));
 
     if (features != null && featuresPath != null) {
+      // One track per media: the same file imported again reuses it.
+      await (db.delete(db.featureTracks)..where((f) => f.mediaId.equals(mediaId) & f.kind.equals('pitch'))).go();
       await db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(
             id: _uuid.v4(),
             mediaId: mediaId,

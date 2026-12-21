@@ -31,8 +31,10 @@ class EchoDatabase extends _$EchoDatabase {
       ));
 
   /// v2 (D3): segments.uncertain, segments.detail_json.
+  /// v3: one feature track per media and kind (re-importing a file used to
+  /// add another, and the Library then listed its lesson once per track).
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -46,12 +48,20 @@ class EchoDatabase extends _$EchoDatabase {
             await m.addColumn(segments, segments.detailJson);
             await customStatement('CREATE INDEX IF NOT EXISTS idx_segments_parent ON segments (parent_id)');
           }
+          if (from < 3) {
+            await customStatement(
+              'DELETE FROM feature_tracks WHERE rowid NOT IN (SELECT MAX(rowid) FROM feature_tracks GROUP BY media_id, kind)',
+            );
+            await customStatement(_trackIndex);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
           await customStatement('PRAGMA journal_mode = WAL');
         },
       );
+
+  static const _trackIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_feature_tracks_media ON feature_tracks (media_id, kind)';
 
   Future<void> _createIndexes() async {
     for (final sql in const [
@@ -61,6 +71,7 @@ class EchoDatabase extends _$EchoDatabase {
       'CREATE INDEX idx_lessons_opened ON lessons (last_opened_at)',
       'CREATE INDEX idx_jobs_stage ON jobs (stage)',
       'CREATE INDEX idx_segments_parent ON segments (parent_id)',
+      _trackIndex,
     ]) {
       await customStatement(sql);
     }

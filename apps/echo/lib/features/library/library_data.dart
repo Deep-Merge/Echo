@@ -79,7 +79,7 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
       '''
         SELECT l.id, l.title, l.status, l.source_type, l.favorite, l.created_at,
                (SELECT COUNT(*) FROM speakers s WHERE s.lesson_id = l.id) AS speakers,
-               m.duration_us, ft.cache_path AS features, r.spoken_text,
+               m.duration_us, (SELECT ft.cache_path FROM feature_tracks ft WHERE ft.media_id = m.id AND ft.kind = 'pitch' LIMIT 1) AS features, r.spoken_text,
                j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
                (SELECT COUNT(*) FROM segments s
                  WHERE s.revision_id = l.active_revision_id AND s.type = 'sentence') AS sentences,
@@ -93,8 +93,8 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         FROM lessons l
         LEFT JOIN revisions r ON r.id = l.active_revision_id
         LEFT JOIN media_items m ON m.id = r.media_id
-        LEFT JOIN feature_tracks ft ON ft.media_id = m.id AND ft.kind = 'pitch'
-        LEFT JOIN jobs j ON j.lesson_id = l.id AND j.operation = 'import'
+        LEFT JOIN jobs j ON j.id = (SELECT j2.id FROM jobs j2 WHERE j2.lesson_id = l.id AND j2.operation = 'import'
+                                    ORDER BY j2.updated_at DESC LIMIT 1)
         WHERE l.status != 'archived'
         ORDER BY COALESCE(l.last_opened_at, l.created_at) DESC
         ''',

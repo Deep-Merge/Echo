@@ -6,6 +6,7 @@ import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/database_provider.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
+import 'package:echo/features/library/library_data.dart';
 import 'package:echo/platform/worker/worker_client.dart';
 import 'package:echo/platform/worker/worker_provider.dart';
 import 'package:echo_native/echo_native.dart' show FeatureFile;
@@ -103,6 +104,22 @@ void main() {
     final job = await db.select(db.jobs).getSingle();
     expect(job.stage, 'needs_review');
     expect(job.inputHash, media.checksum);
+  });
+
+  test('the same file imported twice: two lessons, each listed once, deleted on its own', () async {
+    final c = app();
+    final a = await c.read(jobRunnerProvider.notifier).startImport(source.path);
+    await settle(c, a);
+    final b = await c.read(jobRunnerProvider.notifier).startImport(source.path);
+    await settle(c, b);
+
+    expect(await db.select(db.featureTracks).get(), hasLength(1), reason: 'one pitch track for the one stored file');
+    expect((await lessonSummaries(db).get()).map((l) => l.id), unorderedEquals([a, b]), reason: 'each lesson once');
+    expect((await lessonFromSource(db, source.path))?.id, b, reason: 'the newest lesson from that file');
+
+    await c.read(jobRunnerProvider.notifier).deleteLesson(b);
+    expect((await lessonSummaries(db).get()).map((l) => l.id), [a], reason: 'the other lesson stays');
+    expect((await lessonFromSource(db, source.path))?.id, a);
   });
 
   test('from a video, only the audio track is stored', () async {

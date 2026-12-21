@@ -42,6 +42,21 @@ enum ImportStep {
 const pipelineVersion = 'd3.1';
 const importOperation = 'import';
 
+/// A lesson already imported from [source] (the same file path), newest
+/// first; null if none.
+Future<({String id, String title, bool needsReview})?> lessonFromSource(EchoDatabase db, String source) async {
+  final row = await db.customSelect(
+    "SELECT l.id, l.title, l.status FROM jobs j JOIN lessons l ON l.id = j.lesson_id "
+    "WHERE j.operation = 'import' AND l.status IN ('ready', 'needs_review', 'preparing') "
+    "AND lower(json_extract(j.checkpoint_json, '\$.source')) = lower(?) "
+    'ORDER BY l.created_at DESC, j.rowid DESC LIMIT 1',
+    variables: [Variable.withString(source)],
+    readsFrom: {db.jobs, db.lessons},
+  ).getSingleOrNull();
+  if (row == null) return null;
+  return (id: row.read<String>('id'), title: row.read<String>('title'), needsReview: row.read<String>('status') != 'ready');
+}
+
 /// Files whose picture Echo leaves out, keeping only the sound.
 const videoExtensions = {'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'};
 

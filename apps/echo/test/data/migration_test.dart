@@ -37,8 +37,40 @@ void main() {
     expect(s.uncertain, isTrue);
     expect(s.detailJson, '{"asr":0.4}');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 2);
+    expect(version.data.values.single, 3);
     final index = await db.customSelect("SELECT name FROM sqlite_master WHERE name = 'idx_segments_parent'").get();
     expect(index, hasLength(1));
+  });
+
+  test('a v2 database keeps one feature track per file', () async {
+    final dir = Directory.systemTemp.createTempSync('echo_migrate_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File(p.join(dir.path, 'echo.sqlite'));
+    final fresh = EchoDatabase(NativeDatabase(file));
+    final now = DateTime.utc(2026, 12, 17);
+    await fresh.into(fresh.mediaItems).insert(MediaItemsCompanion.insert(
+          id: 'm', relativePath: 'media/m.mka', checksum: 'm', durationUs: 1, channels: 1, sampleRate: 16000, origin: 'import', createdAt: now,
+        ));
+    await fresh.close();
+
+    // v2 had no unique index, and re-imports added a track each.
+    final raw = sqlite3.open(file.path);
+    raw.execute('DROP INDEX idx_feature_tracks_media');
+    for (final id in ['a', 'b', 'c', 'd']) {
+      raw.execute("INSERT INTO feature_tracks (id, media_id, kind, extractor_version, hop_us, cache_path) VALUES ('$id', 'm', 'pitch', 'x', 10000, 'features/m.ecft')");
+    }
+    raw.execute('PRAGMA user_version = 2');
+    raw.close();
+
+    final db = EchoDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect((await db.select(db.featureTracks).get()).map((t) => t.id), ['d'], reason: 'the newest kept');
+    expect(
+      () => db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(
+            id: 'e', mediaId: 'm', kind: 'pitch', extractorVersion: 'x', hopUs: 10000, cachePath: 'features/m.ecft',
+          )),
+      throwsA(isA<SqliteException>()),
+      reason: 'a second track for the same file is refused',
+    );
   });
 }
