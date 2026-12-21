@@ -686,7 +686,7 @@ class _SpeakerChip extends StatelessWidget {
     final p = context.echo.palette;
     final label = labels[current] ?? 'Speaker';
     if (labels.length <= 1 && current != null) {
-      return Tooltip(message: 'Rename speaker', child: GestureDetector(onTap: () => onRename(current!), child: Pill(label, tone: tone, dot: true)));
+      return Tooltip(message: '$label · Rename speaker', child: GestureDetector(onTap: () => onRename(current!), child: Pill(label, tone: tone, dot: true)));
     }
     return MenuAnchor(
       style: MenuStyle(
@@ -709,9 +709,12 @@ class _SpeakerChip extends StatelessWidget {
       ],
       builder: (context, controller, _) => MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: () => controller.isOpen ? controller.close() : controller.open(),
-          child: Pill(label, tone: tone, dot: true),
+        child: Tooltip(
+          message: label,
+          child: GestureDetector(
+            onTap: () => controller.isOpen ? controller.close() : controller.open(),
+            child: Pill(label, tone: tone, dot: true),
+          ),
         ),
       ),
     );

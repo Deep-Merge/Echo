@@ -53,11 +53,16 @@ class Pill extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: echo.text.caption.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w600,
+          // A long label ends in "…" when the pill has to fit a column.
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: echo.text.caption.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
