@@ -17,6 +17,7 @@ import 'link_api.dart';
 
 const _enabledKey = 'link.enabled';
 const _phonesKey = 'link.phones';
+const _addressKey = 'link.pcAddress';
 
 class PcLinkState {
   const PcLinkState({
@@ -24,6 +25,7 @@ class PcLinkState {
     this.running = false,
     this.code = '',
     this.addresses = const [],
+    this.address,
     this.phones = const [],
     this.activity = const [],
     this.error,
@@ -35,6 +37,9 @@ class PcLinkState {
 
   /// This PC on the local network, e.g. 192.168.1.20.
   final List<String> addresses;
+
+  /// The address to type on the phone: what you saved, else the one found.
+  final String? address;
   final List<PairedPhone> phones;
 
   /// Newest first: (when, phone, what).
@@ -46,6 +51,7 @@ class PcLinkState {
     bool? running,
     String? code,
     List<String>? addresses,
+    Object? address = _keep,
     List<PairedPhone>? phones,
     List<(DateTime, String, String)>? activity,
     Object? error = _keep,
@@ -55,6 +61,7 @@ class PcLinkState {
         running: running ?? this.running,
         code: code ?? this.code,
         addresses: addresses ?? this.addresses,
+        address: identical(address, _keep) ? this.address : address as String?,
         phones: phones ?? this.phones,
         activity: activity ?? this.activity,
         error: identical(error, _keep) ? this.error : error as String?,
@@ -83,7 +90,7 @@ class PcLink extends Notifier<PcLinkState> {
     ref.onDispose(_close);
     final enabled = prefs.getBool(_enabledKey) ?? false;
     if (enabled) Future.microtask(_open);
-    return PcLinkState(enabled: enabled, code: _pairing.code, phones: phones);
+    return PcLinkState(enabled: enabled, code: _pairing.code, phones: phones, address: prefs.getString(_addressKey));
   }
 
   void _changed() {
@@ -110,6 +117,20 @@ class PcLink extends Notifier<PcLinkState> {
   }
 
   void forget(PairedPhone phone) => _pairing.forget(phone);
+
+  /// The address shown for the phone, as you typed it; kept for next time.
+  /// Empty goes back to the one Echo found.
+  void setAddress(String address) {
+    final a = address.trim();
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (a.isEmpty) {
+      prefs.remove(_addressKey);
+      state = state.copyWith(address: state.addresses.firstOrNull);
+    } else {
+      prefs.setString(_addressKey, a);
+      state = state.copyWith(address: a);
+    }
+  }
 
   Future<void> _open() async {
     if (_server != null) return;
@@ -139,12 +160,21 @@ class PcLink extends Notifier<PcLinkState> {
       } on SocketException {
         // Phones can still connect by address.
       }
-      final addresses = [
+      final interfaces = [
         for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4))
           for (final a in i.addresses)
-            if (!a.isLoopback && !a.isLinkLocal) a.address,
+            if (!a.isLoopback) (i.name, a.address),
       ];
-      if (ref.mounted) state = state.copyWith(running: true, addresses: addresses, error: null);
+      final found = lanAddress(interfaces);
+      final saved = ref.read(sharedPreferencesProvider).getString(_addressKey);
+      if (ref.mounted) {
+        state = state.copyWith(
+          running: true,
+          addresses: [?found],
+          address: saved ?? found,
+          error: null,
+        );
+      }
     } on SocketException catch (e) {
       await _close();
       if (ref.mounted) {

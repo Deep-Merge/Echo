@@ -14,6 +14,7 @@ import '../platform/device.dart';
 import 'link_client.dart';
 
 const _pcKey = 'link.pc';
+const _addressKey = 'link.lastAddress';
 
 /// Where a PC lesson stands on this phone.
 enum LocalState { missing, current, outdated }
@@ -135,8 +136,24 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     }
   }
 
+  /// The PC address typed last (kept between runs), for the address box.
+  String get savedAddress => ref.read(sharedPreferencesProvider).getString(_addressKey) ?? state.pc?.host ?? '';
+
+  void saveAddress(String address) => ref.read(sharedPreferencesProvider).setString(_addressKey, address.trim());
+
+  /// Points the paired PC at a new address (the router gave it another).
+  Future<void> setAddress(String address) async {
+    final pc = state.pc;
+    final parts = address.trim().split(':');
+    if (pc == null || parts.first.isEmpty) return;
+    saveAddress(address);
+    _setPc(pc.at(parts.first, parts.length > 1 ? int.tryParse(parts[1]) ?? pc.port : pc.port));
+    await refresh();
+  }
+
   /// The PC at [address] ("192.168.1.20" or "192.168.1.20:47821").
   Future<FoundPc?> lookUp(String address) async {
+    saveAddress(address);
     final parts = address.trim().split(':');
     final port = parts.length > 1 ? int.tryParse(parts[1]) : null;
     try {
@@ -154,6 +171,7 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     try {
       final linked = await pairPc(pc, code, await deviceName());
       if (!ref.mounted) return null;
+      saveAddress(pc.port == 47821 ? pc.host : '${pc.host}:${pc.port}');
       _setPc(linked);
       unawaited(refresh());
       return null;

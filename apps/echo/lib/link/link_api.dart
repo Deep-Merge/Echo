@@ -261,6 +261,31 @@ class LinkApi {
       _json(res, {'error': code, 'message': message}, status);
 }
 
+/// The address a phone on the same Wi-Fi can reach this PC at: a private
+/// LAN address (192.168.x, then 10.x, then 172.16–31.x) on a real network
+/// card. VPNs (Astrill's 198.18.x and the like), virtual switches (Hyper-V,
+/// WSL, Docker, VirtualBox), Bluetooth and self-assigned 169.254.x addresses
+/// are skipped. Null when there is none.
+String? lanAddress(List<(String, String)> interfaces) {
+  final skip = RegExp(r'vEthernet|Hyper-V|VirtualBox|VMware|WSL|Docker|Bluetooth|Loopback|Astrill|VPN|TAP|TUN|WireGuard|Tailscale|ZeroTier|Npcap',
+      caseSensitive: false);
+  int? rank(String ip) {
+    final o = ip.split('.').map(int.tryParse).toList();
+    if (o.length != 4 || o.contains(null)) return null;
+    final (a, b) = (o[0]!, o[1]!);
+    if (a == 192 && b == 168) return 0;
+    if (a == 10) return 1;
+    if (a == 172 && b >= 16 && b <= 31) return 2;
+    return null; // 169.254 (no DHCP), 198.18 (VPNs), 100.64 (carrier/VPN), public
+  }
+
+  final candidates = [
+    for (final (name, ip) in interfaces)
+      if (!skip.hasMatch(name) && rank(ip) != null) (rank(ip)!, name, ip),
+  ]..sort((x, y) => x.$1.compareTo(y.$1));
+  return candidates.isEmpty ? null : candidates.first.$3;
+}
+
 /// Answers phones looking for Echo on the local network.
 Future<RawDatagramSocket> listenForDiscovery(String pcName, {int port = discoveryPort, int httpPort = linkPort}) async {
   final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, port, reuseAddress: true);

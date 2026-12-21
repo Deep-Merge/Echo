@@ -37,6 +37,7 @@ class MelodyGraph extends StatefulWidget {
     required this.take,
     required this.playhead,
     this.header,
+    this.plotScale = 1.0,
   });
 
   final StudioLesson lesson;
@@ -48,6 +49,9 @@ class MelodyGraph extends StatefulWidget {
 
   /// Shown at the right of the title (legend).
   final Widget? header;
+
+  /// The plot's height against the desktop's (a phone draws it shorter).
+  final double plotScale;
 
   @override
   State<MelodyGraph> createState() => _MelodyGraphState();
@@ -94,7 +98,7 @@ class _MelodyGraphState extends State<MelodyGraph> {
         inset: 8,
       );
       final plotTop = scaler.scale(22);
-      final plotH = rowPlotHeight(layout.rows.length) * zoom;
+      final plotH = rowPlotHeight(layout.rows.length) * zoom * widget.plotScale;
       final rowH = plotTop + plotH + labelH + 10;
       const rowGap = Space.x4;
       final overlay = st.concealed ? null : TakeOverlay.of(widget.take, widget.controller.wordsOf(widget.unit));

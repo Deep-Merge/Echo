@@ -23,6 +23,7 @@ class _RunningPcLink extends PcLink {
         running: true,
         code: '482913',
         addresses: const ['192.168.1.20'],
+        address: '192.168.1.20',
         phones: [PairedPhone(name: 'Google Pixel 8', tokenHash: 'x', pairedAt: goldenNow.subtract(const Duration(days: 2)), lastSeen: goldenNow)],
         activity: [(DateTime.now(), 'Google Pixel 8', 'checked a take')],
       );

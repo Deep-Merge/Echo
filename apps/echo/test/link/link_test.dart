@@ -79,6 +79,20 @@ void main() {
     stranger.close();
   });
 
+  test('the address to show: the Wi-Fi one, not the VPN, virtual switch or self-assigned ones', () {
+    // This PC's adapters on 2026-12-21, with Astrill connected.
+    const interfaces = [
+      ('vEthernet (Default Switch)', '172.29.160.1'),
+      ('Ethernet', '169.254.160.125'),
+      ('Wi-Fi', '192.168.1.45'),
+      ('Astrill VPN', '198.18.64.5'),
+      ('Bluetooth Network Connection', '169.254.4.109'),
+    ];
+    expect(lanAddress(interfaces), '192.168.1.45');
+    expect(lanAddress(const [('Ethernet 2', '10.0.0.7'), ('Wi-Fi', '172.20.1.3')]), '10.0.0.7');
+    expect(lanAddress(const [('Astrill VPN', '198.18.64.5'), ('Ethernet', '169.254.1.1')]), isNull);
+  });
+
   test('five wrong codes in a row replace the code', () {
     final pairing = LinkPairing();
     final code = pairing.code;

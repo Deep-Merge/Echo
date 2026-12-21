@@ -2,12 +2,14 @@ import 'package:echo/app/app.dart';
 import 'package:echo/app/shell/mobile_nav.dart';
 import 'package:echo/app/shell/nav_rail.dart';
 import 'package:echo/features/studio/coach_panel.dart';
+import 'package:echo/features/studio/melody_graph.dart';
 import 'package:echo/features/studio/studio_mobile.dart';
 import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/platform/device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/golden_support.dart';
 import 'studio_test.dart' show fallingMorning, pumpStudio, settleRound;
@@ -43,12 +45,12 @@ void main() {
     expect(find.byType(MobileStudio), findsOneWidget);
     expect(find.byType(MobileNavBar), findsOneWidget, reason: 'the tabs stay in the Studio');
 
-    await tester.tap(find.text('Listen & speak'));
+    await tester.tap(find.byTooltip('Listen & speak'));
     await settleRound(tester);
-    expect(find.text('FIX FIRST'), findsOneWidget);
-    expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
+    final fix = find.textContaining("On ‘morning’ the speaker's voice rose. Yours fell.", findRichText: true);
+    expect(fix, findsOneWidget);
 
-    await tester.tap(find.text('All details'));
+    await tester.tap(fix);
     await tester.pumpAndSettle();
     expect(find.byType(AssessmentPanel), findsOneWidget);
     expect(find.byType(ScoreBreakdown), findsOneWidget);
@@ -94,6 +96,33 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(exits, ['SystemNavigator.pop'], reason: 'the second press within two seconds leaves');
+    await unmountApp(tester);
+  });
+
+  testWidgets('phone Studio: the next sentence shows dimmed; tap it to go there', (tester) async {
+    await pumpStudio(tester, take: fallingMorning, size: _phone, extra: [isPhoneProvider.overrideWithValue(true)]);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Next sentence: ')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 2 of 2', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Previous sentence: ')), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('phone Studio: two fingers zoom the graph and text, and it is kept', (tester) async {
+    final (data, _, _) = await pumpStudio(tester, take: fallingMorning, size: _phone, extra: [isPhoneProvider.overrideWithValue(true)]);
+    final center = tester.getCenter(find.byType(MelodyGraph));
+    final a = await tester.startGesture(center - const Offset(40, 0), pointer: 1);
+    final b = await tester.startGesture(center + const Offset(40, 0), pointer: 2);
+    await tester.pump();
+    await a.moveBy(const Offset(-20, 0));
+    await b.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getDouble('studio.graphZoom'), 1.5, reason: 'spread to 1.5×: the nearest step, saved');
+    expect(data, isNotNull);
     await unmountApp(tester);
   });
 

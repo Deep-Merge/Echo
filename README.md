@@ -93,18 +93,19 @@ flutter build apk --release   # build\app\outputs\flutter-apk\app-release.apk
 
 The phone plays, records, draws the melody and scores intonation, stress and rhythm by itself. It asks for the microphone the first time you record. It has no speech worker, so it gets lessons and the word check from Echo on your PC over the same Wi-Fi:
 
-1. On the PC: **Phone & PC** (nav rail, above Settings) › turn on *Let my phone connect*. If Windows asks, allow Echo on private networks. The page shows a six-digit pairing code and this PC's address.
-2. On the phone: **Phone & PC** › *Find my PC* (or *Enter its address*), choose the PC, type the code.
+1. On the PC: **Phone & PC** (nav rail, above Settings) › turn on *Let my phone connect*. If Windows asks, allow Echo on private networks. The page shows a six-digit pairing code and this PC's Wi-Fi address (VPN, virtual and self-assigned adapters are skipped). If it shows the wrong one, type the right address in the box: Echo keeps it, and clearing the box goes back to the one it found.
+2. On the phone: **Phone & PC** › *Find my PC*, or type the PC's address in the box and tap *Connect*; then type the code. The phone keeps the address for next time. If a VPN on the phone hides the PC from *Find my PC*, typing the address still works. Once paired, the PC card has the same box, for when the router gives the PC a new address.
 3. *Get* copies a lesson to the phone. *Choose a file* sends audio or video to the PC; it prepares the lesson and the phone fetches it when ready.
 
 While the PC is reachable, each take goes to it for the word check (Clarity); otherwise the comparison is approximate and Clarity is not judged.
 
 On a phone (any window narrower than 600 dp) Echo has its own layout:
 - Tabs at the bottom: Today, Library, Studio, Review, and More for Progress, Phone & PC and Settings.
-- The Studio keeps the tabs. One sentence is shown at a time; swipe it or use the arrows to move. The melody spans the full width.
+- The Studio keeps the tabs. A one-line header holds the lesson, the sentence number (tap it for every sentence) and the practice mode as a chip (tap it for the four modes, each with what it is for). The sentence before and after the current one show dimmed; tap one to go there, or swipe the sentence. The melody spans the full width.
+- Pinch with two fingers to zoom the sentence and the melody together. Echo keeps the zoom.
 - Android's back button closes an open sheet first, then steps back: a lesson to the Library, any other place to Today. On Today, press back twice within two seconds to leave Echo.
-- One big button runs the round: listen, then speak. Original and Mine sit on either side of it.
-- After a take, a card shows the match, the aspect percentages and the one thing to fix. Tap it for the whole assessment in a sheet. Speed, repeats, countdown, gap, hints and text size are in the sliders sheet.
+- A slim bar at the bottom: the record button runs the round (listen, then speak), with Original and Mine on either side.
+- After a take, one strip shows the match and the one thing to fix, with a button to hear that spot in the original. Tap the strip for the whole assessment in a sheet. Speed, repeats, countdown, gap, hints and text size are in the sliders sheet.
 
 How it works (`apps/echo/lib/link/`): the PC runs an HTTP API on port 47821 and answers discovery broadcasts on UDP 47822. Pairing exchanges the code for a random token; the PC keeps only its hash, and every request but `/hello` and `/pair` needs it. Five wrong codes in a row replace the code. A lesson travels as its database rows plus two files (the job's `audio.wav` and the pitch track); downloading again updates the lesson and keeps the phone's own position, favourite and attempts. Traffic is plain HTTP on the local network.
 
@@ -173,7 +174,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 234 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 239 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

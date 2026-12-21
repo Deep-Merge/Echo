@@ -59,7 +59,7 @@ void main() {
       await key(tester, LogicalKeyboardKey.enter);
       await settleRound(tester);
       await expectLater(find.byType(EchoApp), matchesGoldenFile('mobile/studio_take_$theme.png'));
-      await tester.tap(find.text('All details'));
+      await tester.tap(find.textContaining("the speaker's voice rose", findRichText: true));
       await tester.pumpAndSettle();
       await expectLater(find.byType(EchoApp), matchesGoldenFile('mobile/studio_assessment_$theme.png'));
       await unmountApp(tester);

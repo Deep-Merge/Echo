@@ -83,13 +83,29 @@ class _PcSide extends ConsumerWidget {
                         style: echo.text.mono.copyWith(fontSize: 44, height: 1.1, letterSpacing: 3, color: p.textPrimary, fontWeight: FontWeight.w600)),
                   ),
                 ),
-                const SizedBox(height: Space.x3),
+                const SizedBox(height: Space.x2),
                 EchoButton(label: 'New code', icon: LucideIcons.refreshCw, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: link.newCode),
+                const SizedBox(height: Space.x4),
+                Text('ADDRESS', style: echo.text.overline),
+                const SizedBox(height: Space.x2),
+                _AddressField(
+                  key: const ValueKey('pc-address'),
+                  initial: s.address ?? '',
+                  hint: 'e.g. 192.168.1.45',
+                  onChanged: link.setAddress,
+                ),
+                const SizedBox(height: Space.x1),
+                Text(
+                  s.addresses.isNotEmpty && s.address != s.addresses.first
+                      ? 'Echo found ${s.addresses.first}. Clear the box to use it.'
+                      : 'Type this on your phone if it doesn’t find the PC.',
+                  style: echo.text.caption.copyWith(color: p.textTertiary),
+                ),
               ]);
               final steps = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final (i, t) in [
                   'Open Echo on your phone, on the same Wi-Fi as this PC.',
-                  'Go to Phone & PC and tap Find my PC.',
+                  'Go to Phone & PC and tap Find my PC, or type the address.',
                   'Choose this PC and type the code.',
                 ].indexed)
                   Padding(
@@ -106,11 +122,6 @@ class _PcSide extends ConsumerWidget {
                       Expanded(child: Text(t, style: echo.text.body)),
                     ]),
                   ),
-                Text(
-                  'This PC: ${s.addresses.isEmpty ? 'no network' : s.addresses.join(' · ')}',
-                  style: echo.text.caption.copyWith(color: p.textSecondary),
-                ),
-                const SizedBox(height: Space.x1),
                 Text('If Windows asks, allow Echo on private networks.', style: echo.text.caption.copyWith(color: p.textTertiary)),
               ]);
               return c.maxWidth < 560
@@ -265,18 +276,24 @@ class _Pairing extends ConsumerWidget {
               variant: EchoButtonVariant.primary,
               onPressed: state.searching ? null : link.search,
             ),
-            EchoButton(
-              label: 'Enter its address',
-              icon: LucideIcons.keyboard,
-              variant: EchoButtonVariant.ghost,
-              onPressed: () async {
-                final address = await showTextPrompt(context, title: "Your PC's address (shown on its Phone & PC page)", initial: '', action: 'Connect');
-                if (address == null || address.trim().isEmpty) return;
-                final pc = await link.lookUp(address);
-                if (pc != null && context.mounted) await _pair(context, ref, pc);
-              },
-            ),
           ]),
+          const SizedBox(height: Space.x5),
+          Text("OR TYPE YOUR PC'S ADDRESS", style: echo.text.overline),
+          const SizedBox(height: Space.x2),
+          _AddressField(
+            key: const ValueKey('phone-address'),
+            initial: link.savedAddress,
+            hint: 'e.g. 192.168.1.45',
+            onChanged: link.saveAddress,
+            action: 'Connect',
+            onAction: (address) async {
+              if (address.trim().isEmpty) return;
+              final pc = await link.lookUp(address);
+              if (pc != null && context.mounted) await _pair(context, ref, pc);
+            },
+          ),
+          const SizedBox(height: Space.x1),
+          Text('Shown on the PC’s Phone & PC page. Kept for next time.', style: echo.text.caption.copyWith(color: p.textTertiary)),
         ]),
       ),
       if (state.error != null) ...[
@@ -287,7 +304,7 @@ class _Pairing extends ConsumerWidget {
         const SizedBox(height: Space.x6),
         SectionHeader(found.isEmpty ? 'No PC found' : 'Found on this Wi-Fi'),
         if (found.isEmpty)
-          Text('Make sure Echo is open on your PC with “Let my phone connect” on, then search again. Or enter its address.',
+          Text('Make sure Echo is open on your PC with “Let my phone connect” on, then search again. Or type its address above.',
               style: echo.text.bodySecondary)
         else
           for (final pc in found)
@@ -333,7 +350,8 @@ class _Linked extends ConsumerWidget {
     final toGet = [for (final l in lessons ?? const <RemoteLesson>[]) if (l.ready && state.localState(l) != LocalState.current) l];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Panel(
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
           Icon(LucideIcons.monitor, size: 22, color: p.textSecondary),
           const SizedBox(width: Space.x3),
           Expanded(
@@ -364,6 +382,18 @@ class _Linked extends ConsumerWidget {
               if (ok ?? false) link.forget();
             },
           ),
+        ]),
+        const SizedBox(height: Space.x4),
+        Text('ADDRESS', style: echo.text.overline),
+        const SizedBox(height: Space.x2),
+        _AddressField(
+          key: ValueKey('linked-${pc.host}:${pc.port}'),
+          initial: pc.port == 47821 ? pc.host : '${pc.host}:${pc.port}',
+          hint: 'e.g. 192.168.1.45',
+          onChanged: link.saveAddress,
+          action: 'Save',
+          onAction: link.setAddress,
+        ),
         ]),
       ),
       if (state.error != null) ...[
@@ -477,6 +507,59 @@ class _LessonRow extends ConsumerWidget {
         ]),
       ),
     );
+  }
+}
+
+/// An address box that keeps what you type ([onChanged] saves it), with an
+/// optional button.
+class _AddressField extends StatefulWidget {
+  const _AddressField({super.key, required this.initial, required this.hint, required this.onChanged, this.action, this.onAction});
+  final String initial;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final String? action;
+  final Future<void> Function(String)? onAction;
+
+  @override
+  State<_AddressField> createState() => _AddressFieldState();
+}
+
+class _AddressFieldState extends State<_AddressField> {
+  late final _controller = TextEditingController(text: widget.initial);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _act() async {
+    final f = widget.onAction;
+    if (f == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await f(_controller.text);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = EchoTextField(
+      controller: _controller,
+      hint: widget.hint,
+      icon: LucideIcons.wifi,
+      onChanged: widget.onChanged,
+      onSubmitted: (_) => _act(),
+    );
+    if (widget.action == null) return field;
+    return Row(children: [
+      Expanded(child: field),
+      const SizedBox(width: Space.x2),
+      EchoButton(label: _busy ? '…' : widget.action!, variant: EchoButtonVariant.primary, onPressed: _busy ? null : _act),
+    ]);
   }
 }
 
