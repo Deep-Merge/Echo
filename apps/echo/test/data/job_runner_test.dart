@@ -6,6 +6,8 @@ import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/database_provider.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
+import 'package:echo/data/lessons/idiom_set.dart';
+import 'package:echo/features/studio/studio_data.dart';
 import 'package:echo/features/library/library_data.dart';
 import 'package:echo/platform/worker/worker_client.dart';
 import 'package:echo/platform/worker/worker_provider.dart';
@@ -26,6 +28,7 @@ void main() {
     db = EchoDatabase(NativeDatabase.memory());
     source = File(p.join(root.path, 'my_meeting-clip.m4a'))..writeAsBytesSync(List.generate(4096, (i) => i % 256));
     ScriptedWorker.calls.clear();
+    ScriptedWorker.lastScript = null;
     ScriptedWorker.extractFails = false;
   });
   tearDown(() async {
@@ -104,6 +107,45 @@ void main() {
     final job = await db.select(db.jobs).getSingle();
     expect(job.stage, 'needs_review');
     expect(job.inputHash, media.checksum);
+  });
+
+  test('an idiom set is voiced, then becomes a lesson whose sentences know their idiom', () async {
+    final c = app();
+    const set = IdiomSet(title: ' Interview: greetings ', voice: 'am_michael', speed: 0.9, idioms: [
+      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.', '']),
+      Idiom(phrase: ''),
+    ]);
+    final lessonId = await c.read(jobRunnerProvider.notifier).startScript(set);
+    final view = await settle(c, lessonId);
+    expect(view.state, JobState.done);
+    expect(ScriptedWorker.calls, ['synthesize', 'prepare', 'transcribe', 'align', 'speakers', 'segment']);
+    expect(ScriptedWorker.lastScript, {
+      'kind': 'idioms',
+      'title': 'Interview: greetings',
+      'voice': 'am_michael',
+      'speed': 0.9,
+      'idioms': [
+        {'phrase': 'good morning', 'meaning': 'a greeting', 'examples': ['Good morning, everyone.']},
+      ],
+    }, reason: 'tidied: no empty cards or blank lines');
+
+    final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
+    expect((lesson.title, lesson.sourceType, lesson.status, lesson.tagsJson), ('Interview: greetings', 'script', 'ready', '["Idioms"]'));
+    final speaker = await db.select(db.speakers).getSingle();
+    expect((speaker.label, speaker.isSynthetic, speaker.voiceId), ('Heart (synthetic)', true, 'af_heart'));
+    final revision = await db.select(db.revisions).getSingle();
+    expect(revision.voice, 'af_heart');
+    expect(revision.originalText, 'good morning = a greeting\nGood morning, everyone.');
+    final media = await db.select(db.mediaItems).getSingle();
+    expect(media.origin, 'tts');
+    final job = await db.select(db.jobs).getSingle();
+    expect(File(p.join(root.path, 'data', 'jobs', job.id, 'synth.wav')).existsSync(), isFalse, reason: 'stored as media, then tidied away');
+
+    final studio = await loadStudioLesson(db, AppPaths(Directory(p.join(root.path, 'data'))), lessonId);
+    expect(studio.sentences.map((s) => (s.note?.idiom, s.note?.isPhrase, s.note?.meaning)), [(0, false, 'a greeting'), (1, false, 'suggests doing something together')]);
+
+    // Imports of recordings still estimate from recordings only.
+    expect(await c.read(importSpeedProvider.future), defaultImportSpeed);
   });
 
   test('the same file imported twice: two lessons, each listed once, deleted on its own', () async {

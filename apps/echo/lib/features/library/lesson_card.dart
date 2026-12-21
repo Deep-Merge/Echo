@@ -225,7 +225,7 @@ class LessonCard extends ConsumerWidget {
     if (lesson.speakers > 1) parts.add('${lesson.speakers} speakers');
     parts.add(switch (lesson.sourceType) {
       'video' => 'Video',
-      'script' => 'Script',
+      'script' => 'Idioms · Synthetic voice',
       'microphone' => 'Recording',
       _ => 'Audio',
     });

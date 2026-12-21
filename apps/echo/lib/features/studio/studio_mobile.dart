@@ -17,6 +17,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/score.dart';
 import 'coach_panel.dart';
+import 'idiom_heading.dart';
 import 'melody_graph.dart';
 import 'sentences_column.dart';
 import 'studio_controller.dart';
@@ -130,6 +131,7 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                 if (st.sentence > 0)
                   _Neighbour(text: textOf(st.sentence - 1), up: true, onTap: st.busy ? null : () => ctl.stepSentence(-1)),
                 const SizedBox(height: Space.x2),
+                IdiomHeading(lesson: lesson, sentence: st.sentence, compact: true),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragEnd: swipe,

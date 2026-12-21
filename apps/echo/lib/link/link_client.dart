@@ -233,5 +233,16 @@ class LinkClient {
         return j['lessonId'] as String;
       });
 
+  /// Sends an idiom set for the PC to voice; the new lesson's id.
+  Future<String> sendScript(Map<String, dynamic> set) => _guard(() async {
+        final req = await _open('POST', '/scripts');
+        final body = utf8.encode(jsonEncode(set));
+        req.headers.contentType = ContentType.json;
+        req.contentLength = body.length;
+        req.add(body);
+        final j = await _readJson(await req.close().timeout(const Duration(seconds: 30)));
+        return j['lessonId'] as String;
+      });
+
   void close() => _http.close(force: true);
 }

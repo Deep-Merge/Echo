@@ -14,12 +14,15 @@ import '../../platform/worker/worker_provider.dart';
 import '../app_paths.dart';
 import '../database_provider.dart';
 import '../db/database.dart';
+import '../lessons/idiom_set.dart';
 import '../lessons/lesson_import.dart';
 import '../media_store.dart';
 
 /// The steps of a lesson import, in order. Worker steps run in the Python
-/// worker; the others run here.
+/// worker; the others run here. Only a script lesson is synthesized; a
+/// recording starts at [copy].
 enum ImportStep {
+  synthesize('synthesizing', 0.30, 'Voicing the lines'),
   copy('decoding', 0.03, 'Copying the file'),
   prepare('decoding', 0.05, 'Reading the audio'),
   transcribe('transcribing', 0.50, 'Transcribing'),
@@ -36,7 +39,19 @@ enum ImportStep {
   final double weight;
   final String label;
 
-  bool get inWorker => const {prepare, transcribe, align, speakers, segment}.contains(this);
+  bool get inWorker => const {synthesize, prepare, transcribe, align, speakers, segment}.contains(this);
+}
+
+/// The steps a job runs: a script is voiced, then handled like a recording
+/// whose words are already known (so transcribing it is instant).
+List<ImportStep> _stepsOf(Map<String, dynamic> checkpoint) =>
+    checkpoint['script'] != null ? ImportStep.values : [for (final s in ImportStep.values) if (s != ImportStep.synthesize) s];
+
+/// Share of a job's work [step] stands for.
+double _weightOf(ImportStep step, List<ImportStep> steps) {
+  final script = steps.contains(ImportStep.synthesize);
+  double w(ImportStep s) => script && s == ImportStep.transcribe ? 0.01 : s.weight;
+  return w(step) / steps.fold<double>(0, (sum, s) => sum + w(s));
 }
 
 const pipelineVersion = 'd3.1';
@@ -159,6 +174,37 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     return lessonId;
   }
 
+  /// Creates a lesson that [set] is spoken into, and its job; returns the
+  /// lesson id. The worker voices it, then it is timed like a recording.
+  Future<String> startScript(IdiomSet set) async {
+    final tidy = set.tidy();
+    final now = DateTime.now().toUtc();
+    final lessonId = const Uuid().v4();
+    final jobId = const Uuid().v4();
+    final name = tidy.title.isEmpty ? 'Idioms: ${tidy.idioms.map((i) => i.phrase).take(2).join(', ')}' : tidy.title;
+    await _db.transaction(() async {
+      await _db.into(_db.lessons).insert(LessonsCompanion.insert(
+            id: lessonId,
+            title: name,
+            sourceType: 'script',
+            tagsJson: const Value('["Idioms"]'),
+            createdAt: now,
+          ));
+      await _db.into(_db.jobs).insert(JobsCompanion.insert(
+            id: jobId,
+            operation: importOperation,
+            inputHash: '',
+            pipelineVersion: pipelineVersion,
+            stage: 'queued',
+            checkpointJson: Value(_Checkpoint({'script': tidy.toJson(), 'title': name, 'done': <String>[]}).encode()),
+            lessonId: Value(lessonId),
+            updatedAt: now,
+          ));
+    });
+    _enqueue(jobId, lessonId);
+    return lessonId;
+  }
+
   /// Picks up every job that didn't finish (call once at startup).
   Future<void> resumeAll() async {
     if (_resumed) return;
@@ -252,18 +298,20 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     final jobDir = _paths.jobDir(jobId);
     await jobDir.create(recursive: true);
 
+    final steps = _stepsOf(cp.data);
     double base = 0;
-    for (final step in ImportStep.values) {
+    for (final step in steps) {
+      final weight = _weightOf(step, steps);
       if (_disposed) return;
       if (_cancelRequested.contains(jobId)) break;
       if (cp.done.contains(step.name)) {
-        base += step.weight;
+        base += weight;
         continue;
       }
       await _record(jobId, stage: step.jobStage, progress: base);
       _set(JobView(jobId: jobId, lessonId: lessonId, step: step, progress: base));
       void onFraction(double f) {
-        _set(JobView(jobId: jobId, lessonId: lessonId, step: step, progress: base + step.weight * f.clamp(0, 1)));
+        _set(JobView(jobId: jobId, lessonId: lessonId, step: step, progress: base + weight * f.clamp(0, 1)));
       }
 
       final clock = Stopwatch()..start();
@@ -297,7 +345,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       cp.markDone(step);
       // Work time on this PC, for the next import's estimate.
       cp.data['elapsedMs'] = ((cp.data['elapsedMs'] as num?) ?? 0) + clock.elapsedMilliseconds;
-      base += step.weight;
+      base += weight;
       await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
         checkpointJson: Value(cp.encode()),
         progress: Value(base),
@@ -310,16 +358,17 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       await _discard(jobId);
       return;
     }
-    if (!ImportStep.values.every((s) => cp.done.contains(s.name))) return;
-    final status = cp.data['needsReview'] == true ? 'needs_review' : 'ready';
-    await _record(jobId, stage: status, progress: 1);
-    _set(JobView(jobId: jobId, lessonId: lessonId, step: null, progress: 1, state: JobState.done));
-    // The worker's intermediate files are no longer needed; the lesson keeps
+    if (!steps.every((s) => cp.done.contains(s.name))) return;
+    // The worker's intermediate files are no longer needed (a script's
+    // recording is stored as the lesson's media); the lesson keeps
     // audio.wav for editing and re-timing.
-    for (final name in ['transcript.partial.jsonl', 'probe.json']) {
+    for (final name in ['transcript.partial.jsonl', 'probe.json', 'synth.wav']) {
       final f = File(p.join(jobDir.path, name));
       if (await f.exists()) await f.delete();
     }
+    final status = cp.data['needsReview'] == true ? 'needs_review' : 'ready';
+    await _record(jobId, stage: status, progress: 1);
+    _set(JobView(jobId: jobId, lessonId: lessonId, step: null, progress: 1, state: JobState.done));
   }
 
   /// For a video file, its audio track copied into a file of its own (in
@@ -353,8 +402,19 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     void Function(double) onFraction,
   ) async {
     switch (step) {
+      case ImportStep.synthesize:
+        final worker = _worker();
+        final call = worker.start('lesson.stage', {'stage': step.name, 'job_dir': jobDir.path, 'script': cp.data['script']});
+        _call = call;
+        final sub = call.progress.listen((pr) => onFraction(pr.fraction ?? 0));
+        try {
+          await call.result;
+        } finally {
+          unawaited(sub.cancel());
+        }
       case ImportStep.copy:
-        final source = File(cp.data['source'] as String);
+        // A script's source is the recording the voice just made.
+        final source = File(cp.data['source'] as String? ?? p.join(jobDir.path, 'synth.wav'));
         if (!await source.exists()) {
           throw WorkerException('decode_failed', 'The file is no longer at ${source.path}.', 'Move it back, or import it again.');
         }
@@ -370,14 +430,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       case ImportStep.align:
       case ImportStep.speakers:
       case ImportStep.segment:
-        final worker = ref.read(workerClientProvider);
-        if (worker == null) {
-          throw const WorkerException(
-            'worker_unavailable',
-            'Echo\'s speech worker isn\'t installed.',
-            'Reinstall Echo. For development, create workers/echo_worker/.venv (see README).',
-          );
-        }
+        final worker = _worker();
         final media = (cp.data['media'] as Map).cast<String, dynamic>();
         final call = worker.start('lesson.stage', {
           'stage': step.name,
@@ -411,6 +464,18 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     }
   }
 
+  WorkerClient _worker() {
+    final worker = ref.read(workerClientProvider);
+    if (worker == null) {
+      throw const WorkerException(
+        'worker_unavailable',
+        'Echo\'s speech worker isn\'t installed.',
+        'Reinstall Echo. For development, create workers/echo_worker/.venv (see README).',
+      );
+    }
+    return worker;
+  }
+
   Future<void> _save(String jobId, String lessonId, _Checkpoint cp, Directory jobDir) async {
     final lesson = (jsonDecode(await File(p.join(jobDir.path, 'lesson.json')).readAsString()) as Map).cast<String, dynamic>();
     final media = (cp.data['media'] as Map).cast<String, dynamic>();
@@ -438,7 +503,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
             durationUs: (((probe['decoded_seconds'] ?? probe['duration'] ?? 0) as num) * 1e6).round(),
             channels: (probe['channels'] as num?)?.toInt() ?? 1,
             sampleRate: (probe['sample_rate'] as num?)?.toInt() ?? 16000,
-            origin: 'import',
+            origin: cp.data['script'] != null ? 'tts' : 'import',
             createdAt: DateTime.now().toUtc(),
           ),
           mode: InsertMode.insertOrIgnore,
@@ -450,6 +515,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       lesson: lesson,
       features: features,
       featuresPath: featuresRel,
+      script: cp.data['script'] == null ? null : IdiomSet.fromJson((cp.data['script'] as Map).cast<String, dynamic>()),
     );
   }
 
@@ -517,6 +583,7 @@ final importSpeedProvider = FutureProvider<double>((ref) async {
   final ratios = <double>[];
   for (final j in jobs) {
     final cp = _Checkpoint.parse(j.checkpointJson).data;
+    if (cp['script'] != null) continue; // voiced, not transcribed: says nothing about recordings
     final elapsed = (cp['elapsedMs'] as num?)?.toDouble();
     final probe = (cp['probe'] as Map?)?.cast<String, dynamic>();
     final seconds = ((probe?['decoded_seconds'] ?? probe?['duration']) as num?)?.toDouble();

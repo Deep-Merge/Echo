@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/db/database.dart';
+import 'package:echo/data/lessons/idiom_set.dart';
 import 'package:echo/features/studio/studio_data.dart';
 import 'package:echo/link/link_api.dart';
 import 'package:echo/link/link_client.dart';
@@ -15,12 +16,13 @@ import '../support/studio_support.dart';
 
 /// A PC (database, folder, link API on a free port) for the phone to talk to.
 class _Pc {
-  _Pc._(this.data, this.server, this.pairing, this.analyzed, this.imported);
+  _Pc._(this.data, this.server, this.pairing, this.analyzed, this.imported, this.scripts);
   final TestData data;
   final HttpServer server;
   final LinkPairing pairing;
   final List<(String, String)> analyzed;
   final List<(String, String, String)> imported;
+  final List<IdiomSet> scripts;
 
   FoundPc get found => FoundPc('Desk', '127.0.0.1', server.port);
 
@@ -30,6 +32,7 @@ class _Pc {
     final pairing = LinkPairing();
     final analyzed = <(String, String)>[];
     final imported = <(String, String, String)>[];
+    final scripts = <IdiomSet>[];
     final api = LinkApi(
       db: data.db,
       paths: data.paths,
@@ -43,11 +46,15 @@ class _Pc {
         imported.add((File(path).readAsStringSync(), title, type));
         return 'L-new';
       },
+      startScript: (set) async {
+        scripts.add(set);
+        return 'L-idioms';
+      },
     );
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen(api.handle);
     addTearDown(() => server.close(force: true));
-    return _Pc._(data, server, pairing, analyzed, imported);
+    return _Pc._(data, server, pairing, analyzed, imported, scripts);
   }
 }
 
@@ -157,6 +164,23 @@ void main() {
     final id = await client.upload(Stream.value(bytes), bytes.length, r'..\Interview.mp4');
     expect(id, 'L-new');
     expect(pc.imported.single, ('MP4-bytes', 'Interview', 'video'));
+  });
+
+  test('an idiom set goes to the PC to be voiced; a set with a problem is refused with it', () async {
+    final pc = await _Pc.start();
+    final client = LinkClient(await pairPc(pc.found, pc.pairing.code, 'Pixel'));
+    addTearDown(client.close);
+    const set = IdiomSet(title: 'Teamwork', voice: 'am_puck', idioms: [
+      Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
+    ]);
+    expect(await client.sendScript(set.toJson()), 'L-idioms');
+    expect(pc.scripts.single.toJson(), set.toJson());
+
+    await expectLater(
+      client.sendScript(const IdiomSet(title: 'Empty', idioms: [Idiom(phrase: '', meaning: 'x')]).toJson()),
+      throwsA(isA<LinkException>().having((e) => e.message, 'message', 'Idiom 1 has no phrase.')),
+    );
+    expect(pc.scripts, hasLength(1));
   });
 
   test('without the PC the phone gets a clear offline error', () async {

@@ -7,6 +7,7 @@
 //   GET  /lessons/<id>/audio|pitch its two files
 //   POST /analyze?text=...         a take (WAV body) -> the word check
 //   POST /imports?name=...         a file to make into a lesson -> its id
+//   POST /scripts   {idiom set}    idioms for the PC to voice -> the lesson id
 //
 // Everything but /hello and /pair needs `Authorization: Bearer <token>`.
 // Only a hash of each token is kept on the PC.
@@ -22,6 +23,7 @@ import 'package:uuid/uuid.dart';
 
 import '../data/app_paths.dart';
 import '../data/db/database.dart';
+import '../data/lessons/idiom_set.dart';
 import 'link_pack.dart';
 
 const linkProtocol = 1;
@@ -31,6 +33,7 @@ const discoverMessage = 'ECHO-DISCOVER 1';
 
 const _maxTakeBytes = 64 << 20;
 const _maxImportBytes = 4 << 30;
+const _maxScriptBytes = 256 << 10;
 
 /// A phone allowed to use this PC.
 class PairedPhone {
@@ -114,6 +117,9 @@ typedef LinkAnalyze = Future<Map<String, dynamic>> Function(String path, String 
 /// Starts an import of [path] on this PC; returns the new lesson's id.
 typedef LinkImport = Future<String> Function(String path, String title, String sourceType);
 
+/// Starts voicing an idiom set on this PC; returns the new lesson's id.
+typedef LinkScript = Future<String> Function(IdiomSet set);
+
 class LinkApi {
   LinkApi({
     required this.db,
@@ -122,6 +128,7 @@ class LinkApi {
     required this.pairing,
     required this.analyze,
     required this.startImport,
+    this.startScript,
     this.onActivity,
   });
 
@@ -131,6 +138,7 @@ class LinkApi {
   final LinkPairing pairing;
   final LinkAnalyze analyze;
   final LinkImport startImport;
+  final LinkScript? startScript;
 
   /// What a phone just did, for the PC's page: (phone, what).
   final void Function(String phone, String what)? onActivity;
@@ -196,6 +204,16 @@ class LinkApi {
           const video = {'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'};
           final id = await startImport(file.path, p.basenameWithoutExtension(name), video.contains(ext) ? 'video' : 'audio');
           onActivity?.call(phone.name, 'sent “$name” to import');
+          return _json(res, {'lessonId': id});
+        case ('POST', ['scripts']) when startScript != null:
+          if ((req.contentLength) > _maxScriptBytes) return _error(res, 413, 'too_large', 'That idiom set is too long.');
+          final body = await utf8.decodeStream(req);
+          if (body.length > _maxScriptBytes) return _error(res, 413, 'too_large', 'That idiom set is too long.');
+          final set = IdiomSet.fromJson((jsonDecode(body) as Map).cast<String, dynamic>());
+          final problem = set.problem;
+          if (problem != null) return _error(res, 400, 'bad_script', problem);
+          final id = await startScript!(set);
+          onActivity?.call(phone.name, 'sent ${set.tidy().idioms.length} idioms to voice');
           return _json(res, {'lessonId': id});
       }
       return _error(res, 404, 'not_found', 'Unknown request.');

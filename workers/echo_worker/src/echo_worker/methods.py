@@ -62,6 +62,9 @@ def lesson_stage(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     def progress(fraction: float) -> None:
         ctx.progress(stage, fraction)
 
+    if stage == "synthesize":
+        script = _param(params, "script", dict)
+        return pipeline.synthesize(job, script, progress, ctx.check, cancelled=lambda: ctx.cancelled)
     if stage == "prepare":
         return pipeline.prepare(job, Path(_param(params, "source", str)), progress, ctx.check)
     if stage == "transcribe":

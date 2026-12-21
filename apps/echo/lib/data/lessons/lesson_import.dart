@@ -6,6 +6,7 @@ import 'package:echo_native/echo_native.dart' show FeatureFile;
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import 'idiom_set.dart';
 
 const _uuid = Uuid();
 
@@ -32,6 +33,7 @@ Future<String> importLessonJson(
   String? featuresPath,
   String extractorVersion = 'echo-pitch-1',
   DateTime? now,
+  IdiomSet? script,
 }) async {
   final created = (now ?? DateTime.now()).toUtc();
   final revisionId = _uuid.v4();
@@ -59,6 +61,8 @@ Future<String> importLessonJson(
             lessonId: lessonId,
             label: s['label'] as String,
             baselineHz: Value(baseline),
+            isSynthetic: Value(s['synthetic'] == true),
+            voiceId: Value(s['voice'] as String?),
           ));
     }
 
@@ -66,6 +70,8 @@ Future<String> importLessonJson(
           id: revisionId,
           lessonId: lessonId,
           spokenText: Value(sentences.map((s) => s['text'] as String).join(' ')),
+          originalText: Value(script?.toText()),
+          voice: Value((lesson['script'] as Map?)?['voice'] as String?),
           mediaId: Value(mediaId),
           pipelineVersion: '${lesson['pipeline_version']}+${lesson['asr_model']}+${lesson['aligner']}',
           createdAt: created,
@@ -89,6 +95,8 @@ Future<String> importLessonJson(
         segmentText: Value(sent['text'] as String),
         confidence: Value((sent['speaker_confidence'] as num?)?.toDouble()),
         uncertain: Value(sent['needs_review'] == true),
+        // A script lesson's sentence: which idiom it belongs to (SentenceNote).
+        detailJson: Value(sent['note'] == null ? null : jsonEncode(sent['note'])),
       ));
       for (final g in (sent['groups'] as List).cast<Map<String, dynamic>>()) {
         final groupId = _uuid.v4();

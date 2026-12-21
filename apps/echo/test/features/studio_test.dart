@@ -56,12 +56,13 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   String theme = 'dark',
   Map<String, Object> prefs = const {},
   List<Override> extra = const [],
+  bool idioms = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = TestData();
-  await seedStudioLesson(data);
+  await seedStudioLesson(data, idioms: idioms);
   final audio = FakeStudioAudio(take: take);
   final analyzed = <(String, String)>[];
   await tester.pumpWidget(ProviderScope(

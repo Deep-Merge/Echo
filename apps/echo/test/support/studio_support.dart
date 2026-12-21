@@ -57,7 +57,9 @@ Uint8List studioFeatureBytes({int frames = 450}) {
 }
 
 /// Lesson L1 ("Good morning, everyone." / "Shall we start?") ready to practice.
-Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up'}) async {
+/// With [idioms], the same audio as an idiom lesson ("good morning" and its
+/// example, spoken by a synthetic voice).
+Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up', bool idioms = false}) async {
   final db = d.db;
   final now = DateTime.utc(2026, 12, 17);
   await db.into(db.lessons).insert(LessonsCompanion.insert(id: id, title: title, sourceType: 'audio', status: const Value('preparing'), createdAt: now));
@@ -79,7 +81,7 @@ Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Mor
     db,
     lessonId: id,
     mediaId: 'M$id',
-    lesson: sampleLesson()..['needs_review'] = false,
+    lesson: idioms ? sampleScriptLesson() : (sampleLesson()..['needs_review'] = false),
     features: FeatureFile.parse(bytes),
     featuresPath: 'features/$id.ecft',
     now: now,

@@ -1,7 +1,10 @@
 """The lesson pipeline as resumable stages over a job directory.
 
+    synthesize  script       -> synth.wav + script.json (script lessons only;
+                                the host stores synth.wav as the source file)
     prepare     source file  -> audio.wav (16 kHz mono) + probe.json
-    transcribe  audio.wav    -> transcript.json   (resumes mid-file via transcript.partial.jsonl)
+    transcribe  audio.wav    -> transcript.json   (resumes mid-file via transcript.partial.jsonl;
+                                for a script, the known lines where they were spoken)
     align       transcript   -> aligned.json      (sentences, words, phones, syllables)
     speakers    aligned      -> speakers.json     (who says each sentence)
     segment     all of it    -> lesson.json       (sentences, thought groups, review flags)
@@ -28,7 +31,7 @@ from .protocol import ErrorCode, WorkerError
 
 SAMPLE_RATE = 16000
 PIPELINE_VERSION = "d3.1"
-STAGES = ("prepare", "transcribe", "align", "speakers", "segment")
+STAGES = ("synthesize", "prepare", "transcribe", "align", "speakers", "segment")
 
 # A word is flagged for review when any of these hold.
 LOW_ASR_PROBABILITY = 0.5
@@ -88,6 +91,54 @@ def file_sha256(path: Path, check: Check = lambda: None) -> str:
 # -- stages ----------------------------------------------------------------------
 
 
+def synthesize(
+    job: Path,
+    script: dict,
+    progress: Progress,
+    check: Check,
+    *,
+    cancelled: Callable[[], bool] = lambda: False,
+    say: Callable[[str, str, float], np.ndarray] | None = None,
+) -> dict:
+    """Speaks a script's lines (tts.py); downloads the voice the first time."""
+    from . import models, tts
+
+    out_wav, out_script = job / "synth.wav", job / "script.json"
+    if out_wav.exists() and out_script.exists():
+        return _script_summary(_read_json(out_script))
+    job.mkdir(parents=True, exist_ok=True)
+    lines = tts.script_lines(script)
+    voice = str(script.get("voice") or tts.DEFAULT_VOICE)
+    speed = float(script.get("speed") or 1.0)
+    base = 0.0
+    spec = models.get(tts.MODEL_ID)
+    if say is None and not models.is_installed(spec):
+        base = 0.7
+        models.download(spec, progress=lambda done, total: progress(base * done / max(total, 1)), cancelled=cancelled)
+    audio, spans = tts.render(lines, voice, speed, say=say, progress=lambda f: progress(base + (1 - base) * f), check=check)
+    tts.write_wav(out_wav, audio)
+    data = {
+        "voice": voice,
+        "voice_name": tts.VOICES[voice],
+        "speed": speed,
+        "model": tts.MODEL_ID,
+        "lines": [{**line, "start": a, "end": b} for line, (a, b) in zip(lines, spans)],
+    }
+    _write_json(out_script, data)
+    progress(1.0)
+    return _script_summary(data)
+
+
+def _script_summary(data: dict) -> dict:
+    return {"lines": len(data["lines"]), "voice": data["voice"], "seconds": data["lines"][-1]["end"] if data["lines"] else 0}
+
+
+def _script(job: Path) -> dict | None:
+    """The spoken script of a script lesson; None for a recording."""
+    path = job / "script.json"
+    return _read_json(path) if path.exists() else None
+
+
 def prepare(job: Path, source: Path, progress: Progress, check: Check) -> dict:
     from .decode import decode, probe
 
@@ -114,6 +165,9 @@ def transcribe(job: Path, model_id: str, progress: Progress, check: Check) -> di
     if out.exists():
         data = _read_json(out)
         return {"segments": len(data["segments"]), "words": sum(len(s["words"]) for s in data["segments"]), "model": data["model"]}
+    script = _script(job)
+    if script is not None:
+        return _script_transcript(out, script, progress)
     audio = read_wav(job / "audio.wav")
     progress(0.0)
     transcriber = Transcriber(model_id)
@@ -125,6 +179,32 @@ def transcribe(job: Path, model_id: str, progress: Progress, check: Check) -> di
     _write_json(out, {"model": model_id, "segments": [asdict(s) for s in segments]})
     (job / "transcript.partial.jsonl").unlink(missing_ok=True)
     return {"segments": len(segments), "words": words, "model": model_id}
+
+
+def _script_transcript(out: Path, script: dict, progress: Progress) -> dict:
+    """The words are known and so is each line's span: no recognition needed.
+    Words are spread evenly over their line; the aligner finds the real times."""
+    from .text import split_words
+
+    segments = []
+    for line in script["lines"]:
+        words = split_words(line["text"])
+        start, end = line["start"], line["end"]
+        step = (end - start) / max(len(words), 1)
+        segments.append(
+            {
+                "start": start,
+                "end": end,
+                "text": line["text"],
+                "words": [
+                    {"text": w, "start": round(start + i * step, 3), "end": round(start + (i + 1) * step, 3), "probability": 1.0}
+                    for i, w in enumerate(words)
+                ],
+            }
+        )
+    _write_json(out, {"model": "script", "script": True, "segments": segments})
+    progress(1.0)
+    return {"segments": len(segments), "words": sum(len(s["words"]) for s in segments), "model": "script"}
 
 
 def align(job: Path, progress: Progress, check: Check) -> dict:
@@ -141,7 +221,14 @@ def align(job: Path, progress: Progress, check: Check) -> dict:
     transcript = _read_json(job / "transcript.json")
     asr_words = [w for s in transcript["segments"] for w in s["words"]]
     timed = [TimedWord(w["text"], w["start"], w["end"]) for w in asr_words]
-    sentences = split_sentences(timed)
+    if transcript.get("script"):
+        # One sentence per script line, whatever its punctuation.
+        sentences, i = [], 0
+        for seg in transcript["segments"]:
+            sentences.append((i, i + len(seg["words"])))
+            i += len(seg["words"])
+    else:
+        sentences = split_sentences(timed)
     aligner = PhoneAligner.installed()
 
     words_out: list[dict] = []
@@ -220,6 +307,10 @@ def speakers(job: Path, progress: Progress, check: Check) -> dict:
     words = aligned["words"]
     spans = [(words[a]["start"], words[b - 1]["end"]) for a, b in (s["words"] for s in aligned["sentences"])]
     n = len(spans)
+    if _script(job) is not None:
+        data = {"count": 1, "method": "script", "sentences": [0] * n, "confidence": [None] * n}
+        _write_json(out, data)
+        return {"speakers": 1, "method": "script"}
     if not models.is_installed(models.get(MODEL_ID)):
         data = {"count": 1, "method": "single", "sentences": [0] * n, "confidence": [None] * n}
         _write_json(out, data)
@@ -288,6 +379,12 @@ def segment(job: Path, progress: Progress, check: Check, *, source_sha256: str |
                 "needs_review": any(w["uncertain"] for w in words[a:b]),
             }
         )
+    script = _script(job)
+    speakers_out = [{"index": i, "label": f"Speaker {i + 1}"} for i in range(spk["count"])]
+    if script is not None:
+        for sent, line in zip(sentences, script["lines"]):
+            sent["note"] = {"idiom": line["idiom"], "role": line["role"], "phrase": line["phrase"], "meaning": line["meaning"]}
+        speakers_out = [{"index": 0, "label": f"{script['voice_name']} (synthetic)", "synthetic": True, "voice": script["voice"]}]
     uncertain = sum(w["uncertain"] for w in words)
     data = {
         "pipeline_version": PIPELINE_VERSION,
@@ -296,13 +393,15 @@ def segment(job: Path, progress: Progress, check: Check, *, source_sha256: str |
         "aligner": "charsiu-en-fc10ms",
         "source_sha256": source_sha256,
         "duration": probe.get("decoded_seconds"),
-        "speakers": [{"index": i, "label": f"Speaker {i + 1}"} for i in range(spk["count"])],
+        "speakers": speakers_out,
         "speaker_method": spk["method"],
         "sentences": sentences,
         "words": words,
         "needs_review": uncertain > 0,
         "uncertain_words": uncertain,
     }
+    if script is not None:
+        data["script"] = {"voice": script["voice"], "speed": script["speed"], "model": script["model"]}
     _write_json(out, data)
     progress(1.0)
     return _summary(data)

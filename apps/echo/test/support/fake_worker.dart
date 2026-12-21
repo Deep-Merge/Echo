@@ -68,6 +68,32 @@ Map<String, dynamic> sampleLesson() {
   };
 }
 
+/// What the worker makes of a script: the sample lesson's two sentences as
+/// examples of two idioms, spoken by one synthetic voice.
+Map<String, dynamic> sampleScriptLesson() {
+  final l = sampleLesson();
+  final sentences = (l['sentences'] as List).cast<Map<String, dynamic>>();
+  for (final (k, s) in sentences.indexed) {
+    s['speaker'] = 0;
+    s['needs_review'] = false;
+    s['note'] = k == 0
+        ? {'idiom': 0, 'role': 'example', 'phrase': 'good morning', 'meaning': 'a greeting'}
+        : {'idiom': 1, 'role': 'example', 'phrase': 'shall we', 'meaning': 'suggests doing something together'};
+  }
+  for (final w in (l['words'] as List).cast<Map<String, dynamic>>()) {
+    w['uncertain'] = false;
+  }
+  return {
+    ...l,
+    'asr_model': 'script',
+    'speakers': [{'index': 0, 'label': 'Heart (synthetic)', 'synthetic': true, 'voice': 'af_heart'}],
+    'speaker_method': 'script',
+    'needs_review': false,
+    'uncertain_words': 0,
+    'script': {'voice': 'af_heart', 'speed': 1.0, 'model': 'kokoro-82m-v1.0'},
+  };
+}
+
 /// Bytes of an "ECHOFT01" feature file: [frames] frames of 10 ms; speaker 1
 /// (0-2.5 s) at 200 Hz, speaker 2 at 110 Hz.
 Uint8List sampleFeatureBytes({int frames = 450, double Function(int frame)? semitones}) {
@@ -112,6 +138,9 @@ class ScriptedWorker implements WorkerTransport {
   late final StreamController<String> _out;
   final _exit = Completer<int>();
   static final calls = <String>[];
+
+  /// The script the last `synthesize` stage was given.
+  static Map<String, dynamic>? lastScript;
 
   /// The worker's model registry (evaluation-only entries are hidden by the app).
   static const models = [
@@ -202,7 +231,13 @@ class ScriptedWorker implements WorkerTransport {
     if (stage == hangOn) return;
     final dir = Directory(params['job_dir'] as String)..createSync(recursive: true);
     void write(String name, Object data) => File(p.join(dir.path, name)).writeAsStringSync(jsonEncode(data));
+    final script = File(p.join(dir.path, 'script.json')).existsSync();
     switch (stage) {
+      case 'synthesize':
+        lastScript = (params['script'] as Map).cast<String, dynamic>();
+        File(p.join(dir.path, 'synth.wav')).writeAsBytesSync(List.generate(2048, (i) => (i * 7) % 256));
+        write('script.json', {'voice': lastScript!['voice'], 'lines': []});
+        _emit({'id': id, 'result': {'lines': 2, 'voice': lastScript!['voice']}});
       case 'prepare':
         File(p.join(dir.path, 'audio.wav')).writeAsBytesSync([0, 1, 2]);
         _emit({'id': id, 'result': {'decoded_seconds': 4.5, 'channels': 2, 'sample_rate': 44100}});
@@ -216,7 +251,7 @@ class ScriptedWorker implements WorkerTransport {
         write('speakers.json', {'count': 2});
         _emit({'id': id, 'result': {'speakers': 2}});
       case 'segment':
-        write('lesson.json', sampleLesson());
+        write('lesson.json', script ? sampleScriptLesson() : sampleLesson());
         _emit({'id': id, 'result': {'needs_review': true, 'sentences': 2}});
     }
   }

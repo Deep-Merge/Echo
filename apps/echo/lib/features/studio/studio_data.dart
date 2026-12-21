@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
+import '../../data/lessons/idiom_set.dart';
 import '../../practice/prosody.dart';
 
 /// A thought group: words [first, end) of its sentence.
@@ -20,11 +21,14 @@ class StudioGroup {
 }
 
 class StudioSentence {
-  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups});
+  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups, this.note});
   final String id;
   final String? speakerId;
   final List<SpokenWord> words;
   final List<StudioGroup> groups;
+
+  /// In an idiom lesson: the idiom this sentence belongs to.
+  final SentenceNote? note;
 
   int get startUs => words.first.startUs;
   int get endUs => words.last.endUs;
@@ -146,7 +150,9 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
       }
       if (words.length > first) groups.add(StudioGroup(g.id, first, words.length));
     }
-    if (words.isNotEmpty) sentences.add(StudioSentence(id: s.id, speakerId: s.speakerId, words: words, groups: groups));
+    if (words.isNotEmpty) {
+      sentences.add(StudioSentence(id: s.id, speakerId: s.speakerId, words: words, groups: groups, note: _note(s.detailJson)));
+    }
   }
   if (sentences.isEmpty) throw const StudioLoadError('This lesson has no sentences yet. Open it in the editor to add some.');
 
@@ -166,6 +172,15 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
     speakerLabels: {for (final sp in speakers) sp.id: sp.label},
     resumeSentence: resumeIndex(lesson.lastPositionJson, sentences),
   );
+}
+
+SentenceNote? _note(String? json) {
+  if (json == null) return null;
+  try {
+    return SentenceNote.fromJson(jsonDecode(json));
+  } on FormatException {
+    return null;
+  }
 }
 
 /// Where to reopen a lesson, from what [positionJson] recorded: the same

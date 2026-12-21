@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../data/lessons/idiom_set.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import 'sentence_marks.dart';
@@ -39,6 +40,9 @@ class StudioScript extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = lesson.sentences[state.sentence];
     final marks = SentenceMarks.of(lesson, state.sentence);
+    // In an example sentence, the idiom it is there to show.
+    final note = s.note;
+    final phrase = note == null || note.isPhrase ? const <int>{} : phraseSpan([for (final w in s.words) w.text], note.phrase);
     return ValueListenableBuilder<int?>(
       valueListenable: playhead,
       builder: (context, t, _) {
@@ -49,7 +53,8 @@ class StudioScript extends StatelessWidget {
         var run = <Widget>[];
         for (var i = 0; i < s.words.length; i++) {
           final join = i + 1 < s.words.length && (s.words[i + 1].text.startsWith('-') || s.words[i].text.endsWith('-'));
-          run.addAll(_word(context, s, marks, i, now, joinNext: join));
+          run.addAll(_word(context, s, marks, i, now,
+              joinNext: join, inPhrase: phrase.contains(i), phrasePrev: phrase.contains(i - 1), phraseNext: phrase.contains(i + 1)));
           if (!join) {
             pieces.add(Row(mainAxisSize: MainAxisSize.min, children: run));
             run = [];
@@ -75,7 +80,17 @@ class StudioScript extends StatelessWidget {
     return k;
   }
 
-  List<Widget> _word(BuildContext context, StudioSentence s, SentenceMarks marks, int i, int? now, {bool joinNext = false}) {
+  List<Widget> _word(
+    BuildContext context,
+    StudioSentence s,
+    SentenceMarks marks,
+    int i,
+    int? now, {
+    bool joinNext = false,
+    bool inPhrase = false,
+    bool phrasePrev = false,
+    bool phraseNext = false,
+  }) {
     final p = context.echo.palette;
     final concealed = state.concealed;
     final inUnit = i >= unit.first && i < unit.end;
@@ -92,6 +107,10 @@ class StudioScript extends StatelessWidget {
         upcoming: inUnit && now != null && i > now,
         current: now == i,
         stressed: stressed,
+        inPhrase: inPhrase && !concealed,
+        // The highlight is one shape across the idiom: round only its ends.
+        phraseOpenLeft: phrasePrev,
+        phraseOpenRight: phraseNext && ending == null && !pause,
         flagged: !concealed && flagged.contains(i),
         concealed: concealed,
         ending: ending,
@@ -125,7 +144,14 @@ class StudioScript extends StatelessWidget {
           ),
         )
       else if (!joinNext)
-        SizedBox(width: MediaQuery.textScalerOf(context).scale(4)),
+        // Inside the idiom the highlight runs on across the space.
+        inPhrase && phraseNext && !concealed && ending == null
+            ? Container(
+                width: MediaQuery.textScalerOf(context).scale(4),
+                height: MediaQuery.textScalerOf(context).scale(34) * 1.45,
+                color: p.reference.withValues(alpha: 0.10),
+              )
+            : SizedBox(width: MediaQuery.textScalerOf(context).scale(4)),
     ];
   }
 }
@@ -139,6 +165,9 @@ class _ScriptWord extends StatefulWidget {
     required this.stressed,
     required this.flagged,
     required this.concealed,
+    this.inPhrase = false,
+    this.phraseOpenLeft = false,
+    this.phraseOpenRight = false,
     required this.ending,
     required this.onTap,
     required this.onDoubleTap,
@@ -153,6 +182,10 @@ class _ScriptWord extends StatefulWidget {
   final bool upcoming;
   final bool current;
   final bool stressed;
+
+  /// Part of the idiom the example sentence shows.
+  final bool inPhrase;
+  final bool phraseOpenLeft, phraseOpenRight;
   final bool flagged;
   final bool concealed;
   final String? ending;
@@ -192,6 +225,7 @@ class _ScriptWordState extends State<_ScriptWord> {
     }
     final semantic = [
       widget.text,
+      if (widget.inPhrase) 'idiom',
       if (widget.stressed) 'stressed',
       if (widget.ending != null) widget.ending == 'rise' ? 'voice rises' : 'voice falls',
       if (widget.flagged) 'see coach',
@@ -215,8 +249,8 @@ class _ScriptWordState extends State<_ScriptWord> {
             decoration: BoxDecoration(
               color: widget.current
                   ? p.reference.withValues(alpha: 0.22)
-                  : (_hover && !widget.concealed ? p.surface2 : null),
-              borderRadius: BorderRadius.circular(8),
+                  : (_hover && !widget.concealed ? p.surface2 : (widget.inPhrase ? p.reference.withValues(alpha: 0.10) : null)),
+              borderRadius: widget.inPhrase ? BorderRadius.horizontal(left: Radius.circular(widget.phraseOpenLeft ? 0 : 8), right: Radius.circular(widget.phraseOpenRight ? 0 : 8)) : BorderRadius.circular(8),
             ),
             child: widget.concealed
                 ? Stack(alignment: Alignment.center, children: [

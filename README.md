@@ -82,6 +82,29 @@ cmake --build build-tests --config Release
 .\build-tests\Release\echo_pitch_dump.exe <in.wav> <out.csv>  # compare with Praat offline
 ```
 
+## Idiom sets (script lessons)
+
+**Library → Idiom set** (or New lesson → Script). Each idiom has a phrase, its meaning and example sentences, one per line. **Paste text** fills the cards from this format (a blank line between idioms; the meaning after `=`, `:` or ` - `; bullets and numbers are ignored):
+
+```text
+touch base = make brief contact
+I just wanted to touch base and see if you had a chance to review the latest version.
+Let's touch base next week.
+
+hit the ground running = start fast and well
+I'm ready to hit the ground running on day one.
+```
+
+Choose a voice (Heart, Bella and Nicole are women; Michael, Puck and Fenrir are men; all American English) and a speed (Natural, Relaxed, Slow), then **Make lesson**. The draft is kept if you leave the page before that.
+
+On the PC, the worker speaks every line with Kokoro, offline. The first time, it downloads the voice model (326 MB, Apache-2.0). Each line becomes its own sentence: the phrase alone, then each example. The lines are then timed and their melody measured like a recording, with no speech recognition needed because the text is known. A five-idiom set is ready in well under a minute. Lessons made this way are labelled *Idioms · Synthetic voice*, and the voice shows as, for example, "Heart (synthetic)".
+
+In the Studio, an idiom lesson shows above the sentence which idiom it is, its meaning, and whether you are saying the phrase or an example ("IDIOM 2 OF 5 · EXAMPLE 1 OF 2"). In an example the idiom's words are highlighted, including forms like "touched base". The sentence list groups the lines under each idiom.
+
+On the phone, **Library → Idiom set** works the same way, but the PC voices the set: the phone sends it over the phone link, and downloads the lesson when it is ready.
+
+A synthetic voice is natural but is a model's reading: each line gets one neutral delivery. Use it alongside recordings of real speakers.
+
 ## Android and the phone link
 
 Build the APK on a PC with Flutter, the Android SDK, NDK and CMake (from Android Studio's SDK Manager):
@@ -174,7 +197,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 239 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 259 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
 
 Not yet verified:
 
@@ -195,7 +218,7 @@ Open:
 
 - **Gate D3-A accepted with a waiver.** The charsiu phone aligner reaches p90 45.2 ms on held-out TIMIT against the 40 ms target (p50 14.3 ms); every alternative tried was worse, and boundaries can be adjusted in the Editor. ADR-0005 is Accepted. The plan's 30-phrase set from your own material is still to be built and measured.
 - The worker is not yet bundled into a release build (`<exe>\worker\python.exe` is where the app will look).
-- Script lessons (D5), recording a reference (D4) and `.echo` packs (D8) show as "arrives in …" tabs in New lesson.
+- Recording a reference (D4) and `.echo` packs (D8) show as "arrives in …" tabs in New lesson. Script lessons (D5) are built as idiom sets; plain paragraphs, spoken-form review and re-voicing a lesson are not.
 
 ## Third-party licenses
 
@@ -207,6 +230,9 @@ Open:
 | Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
 | Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider, desktop_drop, crypto, uuid | MIT / BSD | App framework packages |
 | faster-whisper, CTranslate2, PyAV, NumPy, ONNX Runtime | MIT / BSD / BSD / BSD / MIT | Speech worker |
+| kokoro-onnx | MIT | Speaking script lessons |
+| Kokoro-82M v1.0 (`onnx-community/Kokoro-82M-v1.0-ONNX`) | Apache-2.0 | Voice model and six American English voices |
+| phonemizer, espeak-ng (via `espeakng-loader`) | GPL-3.0 | Letters to sounds for Kokoro. **Check before shipping a release**: bundling them makes the worker GPL-3.0 |
 | Whisper small.en / medium.en weights (Systran conversions) | MIT | Transcription |
 | charsiu `en_w2v2_fc_10ms` | MIT | Forced alignment (phone frames) |
 | WeSpeaker ResNet34 (VoxCeleb) | CC-BY-4.0 | Speaker separation |

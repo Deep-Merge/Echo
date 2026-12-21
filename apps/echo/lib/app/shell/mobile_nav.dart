@@ -43,7 +43,7 @@ class _MobileShellState extends State<MobileShell> {
       }
     }
     final loc = widget.location;
-    final inLesson = loc.endsWith('/edit') || RegExp(r'^/studio/[^/]+').hasMatch(loc);
+    final inLesson = loc.startsWith('${Destination.library.path}/') || RegExp(r'^/studio/[^/]+').hasMatch(loc);
     if (inLesson) {
       router.go(Destination.library.path);
       return true;

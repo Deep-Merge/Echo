@@ -145,6 +145,7 @@ class PcLink extends Notifier<PcLinkState> {
         return worker.call('take.analyze', {'path': path, 'text': text});
       },
       startImport: (path, title, type) => ref.read(jobRunnerProvider.notifier).startImport(path, title: title, sourceType: type),
+      startScript: (set) => ref.read(jobRunnerProvider.notifier).startScript(set),
       onActivity: (phone, what) {
         if (!ref.mounted) return;
         _changed(); // keeps "last seen"

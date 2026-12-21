@@ -91,7 +91,10 @@ class _SentencesColumnState extends State<SentencesColumn> {
           final s = lesson.sentences[si];
           final selected = si == widget.state.sentence;
           final speaker = lesson.speakerLabels.length > 1 ? lesson.speakerLabels[s.speakerId] : null;
-          return Padding(
+          // An idiom lesson: each idiom's lines under its number and meaning.
+          final note = s.note;
+          final startsIdiom = note != null && (si == 0 || lesson.sentences[si - 1].note?.idiom != note.idiom);
+          final item = Padding(
             key: selected ? _current : null,
             padding: const EdgeInsets.only(bottom: Space.x1),
             child: _Item(
@@ -106,6 +109,22 @@ class _SentencesColumnState extends State<SentencesColumn> {
               },
             ),
           );
+          if (!startsIdiom) return item;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(Space.x2, si == 0 ? 0 : Space.x3, Space.x2, Space.x1),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'IDIOM ${note.idiom + 1}', style: echo.text.overline.copyWith(color: p.reference)),
+                  if (note.meaning != null && note.meaning!.isNotEmpty)
+                    TextSpan(text: '   ${note.meaning}', style: echo.text.caption.copyWith(color: p.textTertiary)),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            item,
+          ]);
         },
       ),
     );

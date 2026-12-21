@@ -19,6 +19,7 @@ import '../../platform/worker/worker_client.dart';
 import '../../platform/worker/worker_provider.dart';
 import '../library/library_page.dart' show editorPath;
 import '../studio/studio_page.dart' show studioPath;
+import 'idiom_set_page.dart' show idiomSetPath;
 
 /// Extensions the importer accepts (anything FFmpeg decodes with an audio track).
 const importExtensions = <String>['wav', 'mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wma', 'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'];
@@ -248,10 +249,7 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
                       key: ValueKey(_tab),
                       child: switch (_tab) {
                         NewLessonTab.file => _fileTab(context),
-                        NewLessonTab.script => const _Later(
-                            icon: LucideIcons.fileText,
-                            title: 'Script lessons arrive in D5',
-                            message: 'Paste a paragraph and Echo will voice it with an offline American English voice.'),
+                        NewLessonTab.script => _scriptTab(context),
                         NewLessonTab.record => const _Later(
                             icon: LucideIcons.mic,
                             title: 'Recording a reference arrives in D4',
@@ -271,6 +269,28 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
       ),
     );
   }
+
+  Widget _scriptTab(BuildContext context) => SizedBox(
+        height: 240,
+        child: EmptyState(
+          icon: LucideIcons.quote,
+          title: 'Idiom set',
+          message: 'Type or paste phrases with their meaning and example sentences. '
+              'Echo voices them in an offline American English voice and makes them a lesson.',
+          actions: [
+            EchoButton(
+              label: 'Make an idiom set',
+              icon: LucideIcons.arrowRight,
+              variant: EchoButtonVariant.primary,
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.go(idiomSetPath);
+              },
+            ),
+          ],
+        ),
+      );
 
   Widget _fileTab(BuildContext context) {
     final echo = context.echo;

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/preferences.dart';
 import '../data/app_paths.dart';
 import '../data/database_provider.dart';
+import '../data/lessons/idiom_set.dart';
 import '../platform/device.dart';
 import 'link_client.dart';
 
@@ -263,6 +264,16 @@ class PhoneLink extends Notifier<PhoneLinkState> {
 
   /// Sends an audio or video file to the PC to become a lesson; it comes back
   /// here by itself once the PC has prepared it.
+  /// Sends [set] to the PC, which voices it and makes it a lesson; the
+  /// phone downloads the lesson when it is ready. Throws [LinkException].
+  Future<void> sendScript(IdiomSet set) async {
+    final c = _client;
+    if (c == null) throw const LinkException('not_paired', 'Pair with Echo on your PC first.');
+    final id = await c.sendScript(set.toJson());
+    _awaiting.add(id);
+    if (ref.mounted) await refresh();
+  }
+
   Future<void> upload(XFile file) async {
     final c = _client;
     if (c == null || state.upload != null) return;

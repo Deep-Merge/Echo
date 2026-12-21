@@ -19,6 +19,7 @@ import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
 import '../new_lesson/new_lesson_dialog.dart' show showNewLessonDialog;
 import 'coach_panel.dart';
+import 'idiom_heading.dart';
 import 'sentences_column.dart';
 import 'melody_graph.dart';
 import 'take_overlay.dart';
@@ -301,6 +302,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         // Wide: the assessment gets its own column beside the graph.
                         final wide = box.maxWidth >= context.scaled(1080);
                         final main = <Widget>[
+                          IdiomHeading(lesson: lesson, sentence: st.sentence),
                           // The sentence follows the graph's zoom: smaller to see more at once.
                           MediaQuery(
                             data: MediaQuery.of(context).copyWith(

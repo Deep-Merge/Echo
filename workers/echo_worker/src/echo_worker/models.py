@@ -116,6 +116,23 @@ REGISTRY: dict[str, ModelSpec] = {
             purpose="Telling speakers apart",
         ),
         ModelSpec(
+            id="kokoro-82m-v1.0",
+            repo="onnx-community/Kokoro-82M-v1.0-ONNX",
+            revision="1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+            files=(
+                ModelFile("onnx/model.onnx", 325532232, sha256="8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb"),
+                # The voices Echo offers (tts.VOICES), 510 style rows each.
+                ModelFile("voices/af_heart.bin", 522240, sha256="d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b"),
+                ModelFile("voices/af_bella.bin", 522240, sha256="f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b"),
+                ModelFile("voices/af_nicole.bin", 522240, sha256="cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a"),
+                ModelFile("voices/am_michael.bin", 522240, sha256="1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1"),
+                ModelFile("voices/am_puck.bin", 522240, sha256="fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0"),
+                ModelFile("voices/am_fenrir.bin", 522240, sha256="c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43"),
+            ),
+            license="Apache-2.0",
+            purpose="Speaking script lessons in an American English voice",
+        ),
+        ModelSpec(
             id="wav2vec2-base-960h",
             repo="onnx-community/wav2vec2-base-960h-ONNX",
             revision="729c1a6730fb549c20a1c73a3d3f96f11020225e",

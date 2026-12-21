@@ -14,6 +14,7 @@ import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../studio/studio_page.dart' show studioPath;
+import '../new_lesson/idiom_set_page.dart' show idiomSetPath;
 import '../new_lesson/new_lesson_dialog.dart';
 import 'lesson_card.dart';
 import 'library_data.dart';
@@ -74,6 +75,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             icon: LucideIcons.search,
             onChanged: (q) => setState(() => _query = q),
           ),
+        ),
+        EchoButton(
+          label: 'Idiom set',
+          icon: LucideIcons.quote,
+          onPressed: () => context.go(idiomSetPath),
         ),
         if (phone)
           EchoButton(
@@ -178,6 +184,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             variant: EchoButtonVariant.primary,
             onPressed: () => showNewLessonDialog(context),
           ),
+          EchoButton(label: 'Make an idiom set', icon: LucideIcons.quote, onPressed: () => context.go(idiomSetPath)),
         ],
       );
 
