@@ -92,6 +92,9 @@ REGISTRY: dict[str, ModelSpec] = {
             ),
             license="MIT",
             purpose="Transcription (English, more accurate, slower)",
+            # Nothing in the app asks for it (imports use small.en): kept for
+            # comparing transcripts offline, and out of Settings.
+            role="evaluation",
         ),
         ModelSpec(
             id="charsiu-en-fc10ms",

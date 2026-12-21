@@ -145,7 +145,7 @@ class ScriptedWorker implements WorkerTransport {
   /// The worker's model registry (evaluation-only entries are hidden by the app).
   static const models = [
     {'id': 'whisper-small.en', 'bytes': 0, 'size': 487600000, 'license': 'MIT', 'purpose': 'Transcription (English, fast)', 'role': 'required'},
-    {'id': 'whisper-medium.en', 'bytes': 0, 'size': 1530000000, 'license': 'MIT', 'purpose': 'Transcription (English, more accurate, slower)', 'role': 'optional'},
+    {'id': 'whisper-medium.en', 'bytes': 0, 'size': 1530000000, 'license': 'MIT', 'purpose': 'Transcription (English, more accurate, slower)', 'role': 'evaluation'},
     {'id': 'charsiu-en-fc10ms', 'bytes': 0, 'size': 377641832, 'license': 'MIT', 'purpose': 'Word and sound timing (forced alignment)', 'role': 'required'},
     {'id': 'wespeaker-resnet34', 'bytes': 0, 'size': 26530309, 'license': 'CC-BY-4.0', 'purpose': 'Telling speakers apart', 'role': 'optional'},
     {'id': 'wav2vec2-base-960h', 'bytes': 0, 'size': 377911891, 'license': 'Apache-2.0', 'purpose': 'Letter timing (alternative aligner, evaluation only)', 'role': 'evaluation'},

@@ -239,7 +239,7 @@ Open:
 | kokoro-onnx | MIT | Speaking script lessons |
 | Kokoro-82M v1.0 (`onnx-community/Kokoro-82M-v1.0-ONNX`) | Apache-2.0 | Voice model and six American English voices |
 | phonemizer, espeak-ng (via `espeakng-loader`) | GPL-3.0 | Letters to sounds for Kokoro. **Check before shipping a release**: bundling them makes the worker GPL-3.0 |
-| Whisper small.en / medium.en weights (Systran conversions) | MIT | Transcription |
+| Whisper small.en weights (Systran conversion); medium.en for offline evaluation only | MIT | Transcription |
 | charsiu `en_w2v2_fc_10ms` | MIT | Forced alignment (phone frames) |
 | WeSpeaker ResNet34 (VoxCeleb) | CC-BY-4.0 | Speaker separation |
 | CMUdict | BSD-2-Clause | Pronunciations (`workers/echo_worker/src/echo_worker/data`) |
