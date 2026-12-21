@@ -245,6 +245,22 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('a take that ends by itself is closed and compared; a failure never leaves it stuck on Comparing', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    audio.analyzeError = StateError('engine hiccup');
+    await key(tester, LogicalKeyboardKey.keyR);
+    await settleRound(tester);
+    expect(find.textContaining("This take couldn't be compared"), findsOneWidget);
+    expect(find.text('Comparing'), findsNothing);
+
+    // The next take works: the failed one was closed.
+    await key(tester, LogicalKeyboardKey.keyR);
+    await settleRound(tester);
+    expect(audio.captures, 2);
+    expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('countdown: 1 s by default, can be switched off, remembered', (tester) async {
     final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
     await key(tester, LogicalKeyboardKey.keyR);

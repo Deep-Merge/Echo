@@ -246,6 +246,8 @@ class FakeStudioAudio implements StudioAudio {
     stop();
     captures++;
     this.expectedSpeechUs = expectedSpeechUs;
+    if (_takeOpen) throw StateError('Already recording.');
+    _takeOpen = true;
     _capturing = true;
     _timer = Timer(Duration(microseconds: (take?.durationUs ?? 1000000) + trailingSilenceUs), () => _capturing = false);
   }
@@ -255,8 +257,17 @@ class FakeStudioAudio implements StudioAudio {
 
   @override
   void stopCapture() {
+    if (!_takeOpen) return;
     _timer?.cancel();
     _capturing = false;
+    _takeOpen = false;
+  }
+
+  /// Like the engine: after it stops by itself (the timer above), the take
+  /// stays open, and can't be read, until [stopCapture].
+  bool _takeOpen = false;
+  void _readable() {
+    if (_takeOpen) throw StateError('Stop recording first.');
   }
 
   @override
@@ -267,21 +278,35 @@ class FakeStudioAudio implements StudioAudio {
   int get captureElapsedUs => 0;
 
   @override
-  QualityReport takeQuality() => QualityReport(
-        peakDbfs: -6,
-        clipFraction: 0,
-        noiseFloorDb: -60,
-        speechLevelDb: -22,
-        snrDb: 38,
-        dropouts: 0,
-        flags: take?.flags ?? {QualityFlag.noSpeech},
-      );
+  QualityReport takeQuality() {
+    _readable();
+    return QualityReport(
+      peakDbfs: -6,
+      clipFraction: 0,
+      noiseFloorDb: -60,
+      speechLevelDb: -22,
+      snrDb: 38,
+      dropouts: 0,
+      flags: take?.flags ?? {QualityFlag.noSpeech},
+    );
+  }
 
   @override
-  Future<SlotAnalysis> analyzeTake() async => take!.analysis();
+  /// Thrown by the next [analyzeTake], once.
+  Object? analyzeError;
+
+  @override
+  Future<SlotAnalysis> analyzeTake() async {
+    _readable();
+    final e = analyzeError;
+    analyzeError = null;
+    if (e != null) throw e;
+    return take!.analysis();
+  }
 
   @override
   void saveTake(String path) {
+    _readable();
     File(path).writeAsBytesSync(silentWav(take?.durationUs ?? 1000000));
     loadedTake = path;
   }

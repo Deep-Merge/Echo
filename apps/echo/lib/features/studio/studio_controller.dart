@@ -284,7 +284,7 @@ class StudioController extends Notifier<StudioState> {
       _playWatch?.cancel();
       final a = _audio;
       if (a != null) {
-        if (a.isCapturing) a.stopCapture();
+        _closeTake(a);
         a.stop();
       }
     });
@@ -379,11 +379,18 @@ class StudioController extends Notifier<StudioState> {
 
   // --- selection ----------------------------------------------------------------
 
+  /// Closes an open take whatever state it is in; nothing recorded is fine.
+  static void _closeTake(StudioAudio a) {
+    try {
+      a.stopCapture();
+    } catch (_) {}
+  }
+
   void _reset({String? notice}) {
     _token++;
     final a = _audio;
     if (a != null) {
-      if (a.isCapturing) a.stopCapture();
+      _closeTake(a);
       a.stop();
     }
     _playWatch?.cancel();
@@ -699,12 +706,33 @@ class StudioController extends Notifier<StudioState> {
     }
     state = state.copyWith(phase: Phase.capture, countdown: 0, notice: 'Speak now');
     final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
-    if (a.isCapturing) a.stopCapture();
+    // Close the take, also when the engine stopped it at the end of speech:
+    // until then it can't be read.
+    try {
+      a.stopCapture();
+    } catch (e) {
+      if (finished) state = state.copyWith(phase: Phase.ready, notice: "Nothing was recorded. Check the microphone in Settings, then try again.");
+      return;
+    }
     if (!finished) return;
     await _analyse(token, target);
   }
 
+  /// Never leaves the Studio stuck on "Comparing": any failure ends the round
+  /// with a note.
   Future<void> _analyse(int token, PracticeUnit target) async {
+    try {
+      await _compareTake(token, target);
+    } catch (e, stack) {
+      debugPrint('Studio: comparing a take failed: $e');
+      debugPrintStack(stackTrace: stack);
+      if (token == _token && ref.mounted && state.phase == Phase.checking) {
+        state = state.copyWith(phase: Phase.ready, notice: "This take couldn't be compared ($e). Try again.");
+      }
+    }
+  }
+
+  Future<void> _compareTake(int token, PracticeUnit target) async {
     final a = _audio!;
     state = state.copyWith(phase: Phase.checking, notice: 'Comparing…');
     final db = ref.read(databaseProvider);
@@ -739,8 +767,9 @@ class StudioController extends Notifier<StudioState> {
         baselineHz: _profile!.baselineHz ?? (pitch.medianHz > 0 ? pitch.medianHz : 150),
       );
       try {
-        content = await ref.read(takeAnalyzerProvider)(path, texts.join(' '));
-      } on WorkerException {
+        content = await ref.read(takeAnalyzerProvider)(path, texts.join(' ')).timeout(const Duration(seconds: 60));
+      } on Exception catch (e) {
+        if (e is! WorkerException && e is! TimeoutException) rethrow;
         final s0 = analysis.speechStartUs, s1 = analysis.speechEndUs;
         content = s0 == null || s1 == null || s1 <= s0 ? null : TakeAnalysis.approximate(words, s0, s1);
       }

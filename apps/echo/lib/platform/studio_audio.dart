@@ -28,7 +28,13 @@ abstract class StudioAudio {
   /// [trailingSilenceUs] of silence, or [stopCapture]. Until
   /// [expectedSpeechUs] of speech is heard, only a 2.5 s pause ends it.
   void startCapture({int trailingSilenceUs = 700000, int expectedSpeechUs = 0});
+  /// Ends the take and puts it in the take slot, also after the engine
+  /// stopped it by itself (end of speech, length limit): until then the take
+  /// can't be read. Does nothing when no take is open; throws when nothing
+  /// was recorded.
   void stopCapture();
+
+  /// Samples are being appended (false again once the engine stops by itself).
   bool get isCapturing;
 
   /// Peak input level (0–1) since the last call.
@@ -84,10 +90,17 @@ class EngineStudioAudio implements StudioAudio {
     _take = null;
     _takeLoad = null;
     _e.startCapture(Slot.take, autoStop: true, trailingSilenceUs: trailingSilenceUs, expectedSpeechUs: expectedSpeechUs);
+    _takeOpen = true;
   }
 
+  bool _takeOpen = false;
+
   @override
-  void stopCapture() => _e.stopCapture();
+  void stopCapture() {
+    if (!_takeOpen) return;
+    _takeOpen = false;
+    _e.stopCapture();
+  }
   @override
   bool get isCapturing => _e.isCapturing;
   @override
