@@ -175,7 +175,7 @@ class _SpikePageState extends State<SpikePage>
     );
     final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null) return;
-    _engine.loadFile(Slot.reference, file.path);
+    await _engine.loadFileAsync(Slot.reference, file.path);
     _slots[Slot.reference]!
       ..source = file.name
       ..savedPath = null;

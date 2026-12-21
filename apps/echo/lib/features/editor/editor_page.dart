@@ -82,7 +82,7 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
     setState(() => _playheadUs = pos);
   }
 
-  void _play(int startUs, int endUs) {
+  Future<void> _play(int startUs, int endUs) async {
     final st = ref.read(editorProvider(widget.lessonId)).value;
     final pl = _player;
     if (st?.audioPath == null || pl == null) {
@@ -90,7 +90,8 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
       return;
     }
     try {
-      pl.load(st!.audioPath!);
+      await pl.load(st!.audioPath!);
+      if (!mounted) return;
       pl.play(math.max(0, startUs), endUs);
       final t = _ticker ??= createTicker((_) => _tick());
       if (!t.isActive) t.start();

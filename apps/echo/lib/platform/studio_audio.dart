@@ -8,7 +8,8 @@ import 'engine_provider.dart';
 /// without audio hardware.
 abstract class StudioAudio {
   /// Loads [path] into the reference slot unless it is already there.
-  void loadReference(String path);
+  /// Decoding runs off the UI thread; a long lesson takes seconds.
+  Future<void> loadReference(String path);
 
   /// Plays [items] in order, [repeats] times (0 = until stopped), with
   /// [gapUs] of silence between repeats.
@@ -38,7 +39,7 @@ abstract class StudioAudio {
   void saveTake(String path);
 
   /// Loads an earlier take back into the take slot.
-  void loadTake(String path);
+  Future<void> loadTake(String path);
   int get takeDurationUs;
 }
 
@@ -46,14 +47,20 @@ class EngineStudioAudio implements StudioAudio {
   EngineStudioAudio(this._e);
   final EchoEngine _e;
   String? _reference;
+  Future<void>? _referenceLoad;
   String? _take;
+  Future<void>? _takeLoad;
 
   @override
-  void loadReference(String path) {
-    if (_reference == path) return;
+  Future<void> loadReference(String path) {
+    if (_reference == path && _referenceLoad != null) return _referenceLoad!;
     _e.stop();
-    _e.loadFile(Slot.reference, path);
     _reference = path;
+    return _referenceLoad = _e.loadFileAsync(Slot.reference, path).catchError((Object e) {
+      _reference = null;
+      _referenceLoad = null;
+      throw e;
+    });
   }
 
   @override
@@ -74,6 +81,7 @@ class EngineStudioAudio implements StudioAudio {
     _e.stop();
     if (!_e.isInputOpen) _e.openInput();
     _take = null;
+    _takeLoad = null;
     _e.startCapture(Slot.take, autoStop: true, trailingSilenceUs: trailingSilenceUs);
   }
 
@@ -94,14 +102,19 @@ class EngineStudioAudio implements StudioAudio {
   void saveTake(String path) {
     _e.saveWav(Slot.take, path);
     _take = path;
+    _takeLoad = Future.value();
   }
 
   @override
-  void loadTake(String path) {
-    if (_take == path) return;
+  Future<void> loadTake(String path) {
+    if (_take == path && _takeLoad != null) return _takeLoad!;
     _e.stop();
-    _e.loadFile(Slot.take, path);
     _take = path;
+    return _takeLoad = _e.loadFileAsync(Slot.take, path).catchError((Object e) {
+      _take = null;
+      _takeLoad = null;
+      throw e;
+    });
   }
 
   @override

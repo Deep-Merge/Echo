@@ -124,6 +124,7 @@ class StudioState {
     this.countdown = 0,
     this.notice,
     this.playing = false,
+    this.loadingAudio = false,
   });
 
   final int sentence;
@@ -159,6 +160,9 @@ class StudioState {
   final String? notice;
   final bool playing;
 
+  /// The lesson audio is still being decoded (seconds for a long lesson).
+  final bool loadingAudio;
+
   StudioState copyWith({
     int? sentence,
     Object? group = _keep,
@@ -176,6 +180,7 @@ class StudioState {
     int? countdown,
     Object? notice = _keep,
     bool? playing,
+    bool? loadingAudio,
   }) =>
       StudioState(
         sentence: sentence ?? this.sentence,
@@ -194,6 +199,7 @@ class StudioState {
         countdown: countdown ?? this.countdown,
         notice: identical(notice, _keep) ? this.notice : notice as String?,
         playing: playing ?? this.playing,
+        loadingAudio: loadingAudio ?? this.loadingAudio,
       );
 
   bool get busy => phase == Phase.preview || phase == Phase.countdown || phase == Phase.capture || phase == Phase.checking;
@@ -235,6 +241,9 @@ class StudioController extends Notifier<StudioState> {
   StudioLesson get lesson => ref.read(studioLessonProvider(lessonId)).requireValue;
   StudioAudio? _audio;
 
+  /// Completes when the lesson audio is in the reference slot.
+  Future<void> _ready = Future.value();
+
   @override
   StudioState build() {
     _audio = ref.watch(studioAudioProvider);
@@ -248,8 +257,18 @@ class StudioController extends Notifier<StudioState> {
       }
     });
     final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
-    _audio?.loadReference(l.audioPath);
-    return const StudioState();
+    final load = _audio?.loadReference(l.audioPath);
+    if (load == null) return const StudioState();
+    _ready = load;
+    load.then(
+      (_) {
+        if (ref.mounted) state = state.copyWith(loadingAudio: false);
+      },
+      onError: (Object e) {
+        if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
+      },
+    );
+    return const StudioState(loadingAudio: true);
   }
 
   // --- units ------------------------------------------------------------------
@@ -392,9 +411,19 @@ class StudioController extends Notifier<StudioState> {
     });
   }
 
-  void _play(List<PlayItem> items, {int repeats = 1}) {
+  /// Plays once the lesson audio (and [takePath], if given) is loaded;
+  /// dropped if the learner moved on meanwhile.
+  Future<void> _play(List<PlayItem> items, {int repeats = 1, String? takePath}) async {
     final a = _audio;
     if (a == null || items.isEmpty) return;
+    final token = _token;
+    try {
+      await _ready;
+      if (takePath != null) await a.loadTake(takePath);
+    } catch (_) {
+      return; // the load error is already shown
+    }
+    if (token != _token || !ref.mounted) return;
     a.playPlan(items, repeats: repeats, gapUs: state.gapMs * 1000);
     _watchPlayback();
   }
@@ -412,7 +441,6 @@ class StudioController extends Notifier<StudioState> {
     final (s, e) = state.loop ?? spanOf(unit);
     final take = latestTake;
     final original = PlayItem(Slot.reference, startUs: s, endUs: e);
-    if (take != null && state.source != PlaySource.original) a.loadTake(take.path);
     const mine = PlayItem(Slot.take);
     final items = take == null
         ? [original]
@@ -421,7 +449,7 @@ class StudioController extends Notifier<StudioState> {
             PlaySource.mine => [mine],
             PlaySource.both => [original, mine],
           };
-    _play(items, repeats: state.repeats);
+    _play(items, repeats: state.repeats, takePath: take != null && state.source != PlaySource.original ? take.path : null);
   }
 
   void stop() {
@@ -456,13 +484,12 @@ class StudioController extends Notifier<StudioState> {
     final take = latestTake;
     final a = _audio;
     if (take == null || a == null) return;
-    a.loadTake(take.path);
     final s = cue.takeStartUs, e = cue.takeEndUs;
     _play([
       s == null || e == null
           ? const PlayItem(Slot.take)
           : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
-    ]);
+    ], takePath: take.path);
   }
 
   /// Original then mine, for timing and pace cues.
@@ -470,14 +497,13 @@ class StudioController extends Notifier<StudioState> {
     final take = latestTake;
     final a = _audio;
     if (take == null || a == null) return hearOriginal(cue);
-    a.loadTake(take.path);
     final s = cue.takeStartUs, e = cue.takeEndUs;
     _play([
       PlayItem(Slot.reference, startUs: math.max(0, cue.refStartUs - contextUs), endUs: cue.refEndUs + contextUs),
       s == null || e == null
           ? const PlayItem(Slot.take)
           : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
-    ]);
+    ], takePath: take.path);
   }
 
   // --- practice flow ------------------------------------------------------------
@@ -546,6 +572,13 @@ class StudioController extends Notifier<StudioState> {
     final a = _audio!;
     final (s, e) = spanOf(unit);
     state = state.copyWith(phase: Phase.preview, notice: 'Listen');
+    try {
+      await _ready;
+    } catch (_) {
+      state = state.copyWith(phase: Phase.ready);
+      return false;
+    }
+    if (token != _token || !ref.mounted) return false;
     a.playPlan([PlayItem(Slot.reference, startUs: s, endUs: e)], repeats: listens, gapUs: state.gapMs * 1000);
     state = state.copyWith(playing: true);
     if (!await _waitUntil(token, () => !a.isPlaying)) return false;

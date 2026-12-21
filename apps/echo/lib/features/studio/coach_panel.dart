@@ -58,6 +58,7 @@ class CoachPanel extends StatelessWidget {
         Phase.countdown => Pill('Get ready · ${state.countdown}', tone: Tone.learner, dot: true),
         Phase.capture => const Pill('Recording', tone: Tone.record, dot: true),
         Phase.checking => const Pill('Comparing', tone: Tone.learner, dot: true),
+        _ when state.loadingAudio => const Pill('Loading audio', tone: Tone.reference, dot: true),
         _ when take?.comparison.verdict == Verdict.insufficientEvidence => const Pill('Not enough to compare', tone: Tone.caution),
         _ when state.mode == PracticeMode.listen => const Pill('Listening only'),
         _ => const SizedBox.shrink(),

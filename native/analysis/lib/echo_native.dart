@@ -490,6 +490,15 @@ class EchoEngine {
   // ------------------------------------------------------------------ media
 
   void loadFile(Slot slot, String path) => _check(_withString(path, (p) => _loadFile(slot.id, p)));
+
+  /// Like [loadFile], but decodes on a background isolate: a long file takes
+  /// seconds, which would freeze the window. Playback and polling stay live.
+  Future<void> loadFileAsync(Slot slot, String path) {
+    final id = slot.id;
+    return Isolate.run(() {
+      _check(_withString(path, (p) => _loadFile(id, p)));
+    });
+  }
   void saveWav(Slot slot, String path) => _check(_withString(path, (p) => _saveWav(slot.id, p)));
   int durationUs(Slot slot) => _durationUs(slot.id);
 

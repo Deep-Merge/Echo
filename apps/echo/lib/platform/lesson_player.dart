@@ -6,8 +6,9 @@ import 'engine_provider.dart';
 /// Plays stretches of a lesson's audio. A seam over the native engine's
 /// reference slot so the Editor can be tested without audio hardware.
 abstract class LessonPlayer {
-  /// Loads [path] unless it is already loaded.
-  void load(String path);
+  /// Loads [path] unless it is already loaded. Decoding runs off the UI
+  /// thread; a long lesson takes seconds.
+  Future<void> load(String path);
   void play(int startUs, int endUs);
   void stop();
   bool get isPlaying;
@@ -19,14 +20,19 @@ abstract class LessonPlayer {
 class EngineLessonPlayer implements LessonPlayer {
   EngineLessonPlayer(this._e);
   final EchoEngine _e;
-  String? _loaded;
+  String? _path;
+  Future<void>? _loading;
 
   @override
-  void load(String path) {
-    if (_loaded == path) return;
+  Future<void> load(String path) {
+    if (_path == path && _loading != null) return _loading!;
     _e.stop();
-    _e.loadFile(Slot.reference, path);
-    _loaded = path;
+    _path = path;
+    return _loading = _e.loadFileAsync(Slot.reference, path).catchError((Object e) {
+      _path = null;
+      _loading = null;
+      throw e;
+    });
   }
 
   @override

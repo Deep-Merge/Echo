@@ -99,7 +99,7 @@ class FakeLessonPlayer implements LessonPlayer {
   final played = <(int, int)>[];
   String? loaded;
   @override
-  void load(String path) => loaded = path;
+  Future<void> load(String path) async => loaded = path;
   @override
   void play(int startUs, int endUs) => played.add((startUs, endUs));
   @override

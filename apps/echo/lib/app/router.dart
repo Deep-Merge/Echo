@@ -15,24 +15,41 @@ import '../features/today/today_page.dart';
 import 'destinations.dart';
 import 'shell/app_shell.dart';
 
-/// Fade with a short upward settle between screens.
+/// Screen change: the old page clears at once, the new one fades in with a
+/// short upward settle.
 Page<void> _page(BuildContext context, GoRouterState state, Widget child) {
   final echo = context.echo;
   return CustomTransitionPage<void>(
     key: state.pageKey,
     transitionDuration: echo.motion(Motion.slow),
-    reverseTransitionDuration: echo.motion(Motion.fast),
+    reverseTransitionDuration: echo.motion(Motion.medium),
     child: child,
-    transitionsBuilder: (context, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Motion.standard);
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      // The page being left clears almost at once, so two pages never show
+      // on top of each other; the new one then fades in and settles. Going
+      // back runs the same order: the closing page clears, then the one
+      // beneath fades back in.
+      final leaving = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: const Interval(0, 0.15),
+        reverseCurve: const Interval(0, 0.6, curve: Motion.standard),
+      );
+      final arriving = CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0.12, 1, curve: Motion.standard),
+        reverseCurve: const Interval(0.6, 1),
+      );
       return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween(
-            begin: const Offset(0, 0.012),
-            end: Offset.zero,
-          ).animate(curved),
-          child: child,
+        opacity: ReverseAnimation(leaving),
+        child: FadeTransition(
+          opacity: arriving,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.012),
+              end: Offset.zero,
+            ).animate(arriving),
+            child: child,
+          ),
         ),
       );
     },

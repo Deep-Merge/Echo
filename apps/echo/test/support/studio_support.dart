@@ -200,7 +200,7 @@ class FakeStudioAudio implements StudioAudio {
       _position = PlayPosition(PlayState.item, item: 0, repeat: 0, slot: slot, positionUs: us);
 
   @override
-  void loadReference(String path) => reference = path;
+  Future<void> loadReference(String path) async => reference = path;
 
   @override
   void playPlan(List<PlayItem> items, {int repeats = 1, int gapUs = 0}) {
@@ -283,7 +283,7 @@ class FakeStudioAudio implements StudioAudio {
   }
 
   @override
-  void loadTake(String path) => loadedTake = path;
+  Future<void> loadTake(String path) async => loadedTake = path;
   @override
   int get takeDurationUs => take?.durationUs ?? 0;
 }

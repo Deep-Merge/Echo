@@ -55,6 +55,7 @@ struct Slot {
   float median_hz = 0.0f;
   std::vector<float> semitones;
   echo::Prosody prosody;
+  uint64_t generation = 0;  // bumped whenever pcm changes; stale analyses are dropped
 };
 
 struct DeviceEntry {
@@ -344,12 +345,17 @@ void stop_playback_if_using(int slot) {
   if (g.plan_uses_slot[slot] && g.player && g.player->active()) stop_playback_locked();
 }
 
-void invalidate(Slot& s) {
+void reset_analysis(Slot& s) {
+  ++s.generation;
   s.analyzed = false;
   s.pitch = {};
   s.median_hz = 0.0f;
   s.semitones.clear();
   s.prosody = {};
+}
+
+void invalidate(Slot& s) {
+  reset_analysis(s);
   s.quality = echo::assess_quality(s.pcm.data(), s.pcm.size(), kRate);
 }
 
@@ -592,11 +598,16 @@ int32_t echo_poll_event(EchoEvent* out) {
 // --------------------------------------------------------------- media ---
 
 int32_t echo_load_file(int32_t slot, const char* utf8_path) {
-  std::lock_guard<std::mutex> lock(g_api_mutex);
-  if (!g.initialized) return fail("Engine not initialized.");
   if (!valid_slot(slot) || utf8_path == nullptr) return fail("Invalid argument.");
-  if (g.take_open.load() && g.capture_slot == slot) return fail("Stop recording first.");
+  {
+    std::lock_guard<std::mutex> lock(g_api_mutex);
+    if (!g.initialized) return fail("Engine not initialized.");
+    if (g.take_open.load() && g.capture_slot == slot) return fail("Stop recording first.");
+  }
 
+  // Decode without holding the API lock: a long file takes seconds, and the
+  // UI keeps polling position and events meanwhile. The lock is taken only
+  // to swap the new audio in.
   ma_decoder_config dcfg = ma_decoder_config_init(ma_format_f32, 1, kRate);
   dcfg.resampling.linear.lpfOrder = MA_MAX_FILTER_ORDER;
   ma_decoder dec;
@@ -619,10 +630,15 @@ int32_t echo_load_file(int32_t slot, const char* utf8_path) {
   }
   ma_decoder_uninit(&dec);
   if (pcm.empty()) return fail("The file contains no audio.");
+  const echo::QualityReport quality = echo::assess_quality(pcm.data(), pcm.size(), kRate);
 
+  std::lock_guard<std::mutex> lock(g_api_mutex);
+  if (!g.initialized) return fail("Engine not initialized.");
+  if (g.take_open.load() && g.capture_slot == slot) return fail("Stop recording first.");
   stop_playback_if_using(slot);
   g.slots[slot].pcm = std::move(pcm);
-  invalidate(g.slots[slot]);
+  reset_analysis(g.slots[slot]);
+  g.slots[slot].quality = quality;
   return 0;
 }
 
@@ -832,18 +848,34 @@ void echo_set_output_latency_us(int64_t us) {
 // ------------------------------------------------------------ analysis ---
 
 int32_t echo_analyze(int32_t slot) {
-  std::lock_guard<std::mutex> lock(g_api_mutex);
   if (!valid_slot(slot)) return fail("Invalid slot.");
+  std::vector<float> x16;
+  uint64_t generation = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_api_mutex);
+    Slot& s = g.slots[slot];
+    if (s.pcm.empty()) return fail("Nothing to analyze.");
+    if (s.analyzed) return static_cast<int32_t>(s.pitch.hz.size());
+    x16 = echo::decimate(s.pcm.data(), s.pcm.size(), kAnalysisFactor);
+    generation = s.generation;
+  }
+  // The expensive part runs without the API lock, so playback position and
+  // event polling stay responsive while a long recording is analyzed.
+  echo::PitchConfig cfg;
+  cfg.sample_rate = kRate / kAnalysisFactor;
+  echo::PitchTrack pitch = echo::extract_pitch(x16.data(), x16.size(), cfg);
+  const float median_hz = echo::median_voiced_hz(pitch);
+  std::vector<float> semitones = echo::to_semitones(pitch, median_hz);
+  echo::Prosody prosody = echo::analyze_prosody(x16.data(), x16.size(), cfg.sample_rate, pitch, semitones);
+
+  std::lock_guard<std::mutex> lock(g_api_mutex);
   Slot& s = g.slots[slot];
-  if (s.pcm.empty()) return fail("Nothing to analyze.");
+  if (s.generation != generation) return fail("The audio changed during analysis. Try again.");
   if (!s.analyzed) {
-    const auto x16 = echo::decimate(s.pcm.data(), s.pcm.size(), kAnalysisFactor);
-    echo::PitchConfig cfg;
-    cfg.sample_rate = kRate / kAnalysisFactor;
-    s.pitch = echo::extract_pitch(x16.data(), x16.size(), cfg);
-    s.median_hz = echo::median_voiced_hz(s.pitch);
-    s.semitones = echo::to_semitones(s.pitch, s.median_hz);
-    s.prosody = echo::analyze_prosody(x16.data(), x16.size(), cfg.sample_rate, s.pitch, s.semitones);
+    s.pitch = std::move(pitch);
+    s.median_hz = median_hz;
+    s.semitones = std::move(semitones);
+    s.prosody = std::move(prosody);
     s.analyzed = true;
   }
   return static_cast<int32_t>(s.pitch.hz.size());
