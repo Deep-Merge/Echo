@@ -322,31 +322,35 @@ def _summary(data: dict) -> dict:
 
 def realign(audio: np.ndarray, start: float, end: float, text: str) -> list[dict]:
     """Align edited text over [start, end] of a lesson's audio (the Editor's 'retime')."""
-    from .phonealign import PhoneAligner
-    from .syllables import syllabify
+    from . import resident
     from .text import split_words
 
     lo, hi = max(0.0, start), min(audio.size / SAMPLE_RATE, end)
     if hi - lo < 0.05:
         raise WorkerError(ErrorCode.BAD_REQUEST, "That stretch of audio is too short to align.")
-    aligned = PhoneAligner.installed().align(audio[int(lo * SAMPLE_RATE):int(hi * SAMPLE_RATE)], split_words(text), offset=lo)
-    out = []
-    for aw in aligned:
-        phones = [(p.phone, p.start, p.end) for p in aw.phones]
-        out.append(
-            {
-                "text": aw.text,
-                "start": round(aw.start, 3),
-                "end": round(aw.end, 3),
-                "align_score": round(aw.score, 3) if np.isfinite(aw.score) else None,
-                "aligned": aw.aligned,
-                "known": aw.known,
-                "uncertain": (not aw.aligned) or (not aw.known) or (np.isfinite(aw.score) and aw.score < LOW_ALIGN_SCORE),
-                "phones": [{"phone": p, "start": round(s, 3), "end": round(e, 3)} for p, s, e in phones],
-                "syllables": [
-                    {"phones": syl.text, "start": round(syl.start, 3), "end": round(syl.end, 3), "stress": syl.stress}
-                    for syl in syllabify(phones)
-                ],
-            }
-        )
+    aligned = resident.aligner().align(audio[int(lo * SAMPLE_RATE):int(hi * SAMPLE_RATE)], split_words(text), offset=lo)
+    return [aligned_word_json(aw) for aw in aligned]
+
+
+def aligned_word_json(aw, *, asr_probability: float | None = None) -> dict:
+    """One aligned word as the app reads it (lesson.json, align.range, take.analyze)."""
+    from .syllables import syllabify
+
+    phones = [(p.phone, p.start, p.end) for p in aw.phones]
+    out = {
+        "text": aw.text,
+        "start": round(aw.start, 3),
+        "end": round(aw.end, 3),
+        "align_score": round(aw.score, 3) if np.isfinite(aw.score) else None,
+        "aligned": aw.aligned,
+        "known": aw.known,
+        "uncertain": (not aw.aligned) or (not aw.known) or (np.isfinite(aw.score) and aw.score < LOW_ALIGN_SCORE),
+        "phones": [{"phone": p, "start": round(s, 3), "end": round(e, 3)} for p, s, e in phones],
+        "syllables": [
+            {"phones": syl.text, "start": round(syl.start, 3), "end": round(syl.end, 3), "stress": syl.stress}
+            for syl in syllabify(phones)
+        ],
+    }
+    if asr_probability is not None:
+        out["asr_probability"] = round(asr_probability, 4)
     return out

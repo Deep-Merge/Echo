@@ -104,3 +104,40 @@ def test_shutdown_stops_the_loop(harness_factory):
     h.send({"method": "shutdown"})
     h.thread.join(timeout=5)
     assert not h.thread.is_alive()
+
+
+def _lanes_setup(server):
+    release = threading.Event()
+    server.release = release
+
+    def blocking(ctx, params):
+        while not release.wait(0.01):
+            ctx.check()
+        return {"done": True}
+
+    def quick(ctx, params):
+        time.sleep(0.02)
+        return {"n": params["n"]}
+
+    server.register("long", blocking)
+    server.register("quick", quick, lane="interactive")
+
+
+def test_interactive_lane_answers_while_a_long_job_runs(harness_factory):
+    h = harness_factory(_lanes_setup)
+    h.send({"id": "import", "method": "long", "params": {}})
+    h.send({"id": "t1", "method": "quick", "params": {"n": 1}})
+    h.send({"id": "t2", "method": "quick", "params": {"n": 2}})
+    assert h.until(lambda m: "result" in m) == {"id": "t1", "result": {"n": 1}}
+    assert h.until(lambda m: "result" in m) == {"id": "t2", "result": {"n": 2}}, "in order within the lane"
+    h.server.release.set()
+    assert h.until(lambda m: "result" in m) == {"id": "import", "result": {"done": True}}
+
+
+def test_cancel_and_shutdown_reach_every_lane(harness_factory):
+    h = harness_factory(_lanes_setup)
+    h.send({"id": "import", "method": "long", "params": {}})
+    h.send({"id": "c", "method": "cancel", "params": {"id": "import"}})
+    assert h.until(lambda m: m.get("id") == "import")["error"]["code"] == ErrorCode.CANCELLED
+    h.send({"id": "t", "method": "quick", "params": {"n": 3}})
+    assert h.until(lambda m: m.get("id") == "t")["result"] == {"n": 3}

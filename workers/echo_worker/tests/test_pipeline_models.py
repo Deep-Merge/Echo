@@ -113,3 +113,20 @@ def test_two_voices_become_a_lesson(real_models, tmp_path):
     s0 = lesson["sentences"][0]
     words = pipeline.realign(pipeline.read_wav(job / "audio.wav"), s0["start"] - 0.2, s0["end"] + 0.2, "Good morning.")
     assert [w["text"] for w in words] == ["Good", "morning."] and words[0]["aligned"]
+
+
+def test_a_take_with_a_wrong_word_is_matched_around_it(real_models, tmp_path):
+    from echo_worker import take
+
+    wav = tmp_path / "take.wav"
+    error = _speak("Microsoft David Desktop", "Shall we start with the costs?", wav)
+    if error:
+        pytest.skip(f"text-to-speech failed: {error}")
+    result = take.analyze(wav, "Shall we start with the budget?")
+    exp = {w["text"]: w["op"] for w in result["expected"]}
+    assert exp["Shall"] == exp["start"] == exp["with"] == "match"
+    assert exp["budget?"] in ("substitute", "omit")
+    for w in result["heard"]:
+        assert w["end"] > w["start"] and w["phones"] and "asr_probability" in w
+    matched = [w for w in result["heard"] if w["op"] == "match"]
+    assert [result["expected"][w["expected"]]["heard"] for w in matched] == [result["heard"].index(w) for w in matched]

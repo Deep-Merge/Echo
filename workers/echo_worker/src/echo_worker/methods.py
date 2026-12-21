@@ -34,6 +34,9 @@ def models_download(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def models_remove(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    from . import resident
+
+    resident.forget()  # a removed model must not stay loaded
     return models.remove(models.get(_param(params, "model", str)))
 
 
@@ -72,10 +75,18 @@ def align_range(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     return {"words": pipeline.realign(audio, start, end, _param(params, "text", str))}
 
 
+def take_analyze(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    """What a learner said in a take, with timing, matched to the expected text."""
+    from . import take
+
+    return take.analyze(Path(_param(params, "path", str)), _param(params, "text", str), check=ctx.check)
+
+
 def register_all(server: Server) -> None:
     server.register("models.list", models_list, inline=True)
     server.register("models.download", models_download)
     server.register("models.remove", models_remove)
     server.register("media.probe", media_probe, inline=True)
     server.register("lesson.stage", lesson_stage)
-    server.register("align.range", align_range)
+    server.register("align.range", align_range, lane="interactive")
+    server.register("take.analyze", take_analyze, lane="interactive")

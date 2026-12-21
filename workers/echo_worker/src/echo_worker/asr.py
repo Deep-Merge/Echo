@@ -62,13 +62,14 @@ class Transcriber:
         *,
         offset: float = 0.0,
         initial_prompt: str | None = None,
+        vad: bool = True,
     ) -> Iterable[Segment]:
         segments, _info = self._model.transcribe(
             audio,
             language="en",
             beam_size=5,
             word_timestamps=True,
-            vad_filter=True,
+            vad_filter=vad,  # off for short takes: it can clip quiet onsets
             vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 200},
             condition_on_previous_text=False,  # avoids runaway repetition on long files
             initial_prompt=initial_prompt,

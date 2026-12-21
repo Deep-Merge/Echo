@@ -71,19 +71,27 @@ class Server:
         self._write_lock = threading.Lock()
         self._handlers: dict[str, Handler] = {}
         self._inline: set[str] = set()
-        self._queue: collections.deque[_Job] = collections.deque()
+        # One thread per lane, jobs in order within a lane. "job" runs long
+        # imports; "interactive" answers the Studio while an import runs.
+        self._lane_of: dict[str, str] = {}
+        self._queues: dict[str, collections.deque[_Job]] = {"job": collections.deque()}
+        self._current: dict[str, _Job | None] = {"job": None}
         self._queue_cv = threading.Condition()
-        self._current: _Job | None = None
         self._stopping = False
         self.register("ping", _ping, inline=True)
 
     # -- registration --------------------------------------------------------
 
-    def register(self, method: str, handler: Handler, *, inline: bool = False) -> None:
-        """Inline handlers run on the reader thread and must be quick."""
+    def register(self, method: str, handler: Handler, *, inline: bool = False, lane: str = "job") -> None:
+        """Inline handlers run on the reader thread and must be quick; others
+        run in order on their lane's thread."""
         self._handlers[method] = handler
         if inline:
             self._inline.add(method)
+            return
+        self._lane_of[method] = lane
+        self._queues.setdefault(lane, collections.deque())
+        self._current.setdefault(lane, None)
 
     # -- output --------------------------------------------------------------
 
@@ -106,8 +114,11 @@ class Server:
     # -- main loop -----------------------------------------------------------
 
     def serve(self) -> None:
-        worker = threading.Thread(target=self._job_loop, name="echo-job", daemon=True)
-        worker.start()
+        workers = [
+            threading.Thread(target=self._job_loop, args=(lane,), name=f"echo-{lane}", daemon=True) for lane in self._queues
+        ]
+        for w in workers:
+            w.start()
         self.send({"event": "ready", "version": __version__, "protocol": PROTOCOL_VERSION})
         try:
             for raw in self._in:
@@ -122,7 +133,8 @@ class Server:
         finally:
             # stdin closed or shutdown: cancel everything and let the job thread go.
             self._stop()
-            worker.join(timeout=5)
+            for w in workers:
+                w.join(timeout=5)
 
     def _handle_line(self, line: bytes) -> None:
         request_id: Any = None
@@ -147,46 +159,51 @@ class Server:
                 return
             job = _Job(request_id, method, params, JobContext(self, request_id))
             with self._queue_cv:
-                self._queue.append(job)
-                self._queue_cv.notify()
+                self._queues[self._lane_of.get(method, "job")].append(job)
+                self._queue_cv.notify_all()
         except WorkerError as e:
             self._reply_error(request_id, e)
 
     def _cancel(self, request_id: Any) -> None:
         with self._queue_cv:
-            if self._current is not None and self._current.request_id == request_id:
-                self._current.context.cancel_event.set()
-                return
-            for job in list(self._queue):
-                if job.request_id == request_id:
-                    self._queue.remove(job)
-                    self._reply_error(request_id, Cancelled())
+            for current in self._current.values():
+                if current is not None and current.request_id == request_id:
+                    current.context.cancel_event.set()
                     return
+            for queue in self._queues.values():
+                for job in list(queue):
+                    if job.request_id == request_id:
+                        queue.remove(job)
+                        self._reply_error(request_id, Cancelled())
+                        return
 
     def _stop(self) -> None:
         with self._queue_cv:
             self._stopping = True
-            if self._current is not None:
-                self._current.context.cancel_event.set()
-            for job in self._queue:
-                self._reply_error(job.request_id, Cancelled())
-            self._queue.clear()
+            for current in self._current.values():
+                if current is not None:
+                    current.context.cancel_event.set()
+            for queue in self._queues.values():
+                for job in queue:
+                    self._reply_error(job.request_id, Cancelled())
+                queue.clear()
             self._queue_cv.notify_all()
 
-    def _job_loop(self) -> None:
+    def _job_loop(self, lane: str) -> None:
+        queue = self._queues[lane]
         while True:
             with self._queue_cv:
-                while not self._queue and not self._stopping:
+                while not queue and not self._stopping:
                     self._queue_cv.wait()
                 if self._stopping:
                     return
-                job = self._queue.popleft()
-                self._current = job
+                job = queue.popleft()
+                self._current[lane] = job
             try:
                 self._run(job.request_id, self._handlers[job.method], job.params, job.context)
             finally:
                 with self._queue_cv:
-                    self._current = None
+                    self._current[lane] = None
 
     def _run(self, request_id: Any, handler: Handler, params: dict[str, Any], ctx: JobContext) -> None:
         try:
