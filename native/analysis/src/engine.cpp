@@ -19,6 +19,11 @@
 #include <thread>
 #include <vector>
 
+#if defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__SSE2__)
+#include <xmmintrin.h>
+#define ECHO_HAS_MXCSR 1
+#endif
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -597,8 +602,39 @@ int32_t echo_poll_event(EchoEvent* out) {
 
 // --------------------------------------------------------------- media ---
 
+// Per slot: [0] load, [1] analysis. See echo_slot_progress.
+std::atomic<int32_t> g_progress[2][2] = {{-1, -1}, {-1, -1}};
+
+// Treats denormal floats as zero on this thread for its lifetime. Decoded
+// quiet passages can hold denormals (the resampler's filter tail), and every
+// operation on one takes a slow path: downsampling 10 minutes of such audio
+// took 9 s instead of 0.3 s. They are ~760 dB below full scale; zero is exact
+// for any purpose here.
+struct FlushDenormals {
+#if ECHO_HAS_MXCSR
+  unsigned int saved = _mm_getcsr();
+  FlushDenormals() { _mm_setcsr(saved | 0x8040u); }  // FTZ | DAZ
+  ~FlushDenormals() { _mm_setcsr(saved); }
+#endif
+  FlushDenormals(const FlushDenormals&) = delete;
+  FlushDenormals& operator=(const FlushDenormals&) = delete;
+};
+
+struct ProgressScope {
+  std::atomic<int32_t>& p;
+  explicit ProgressScope(std::atomic<int32_t>& p) : p(p) { p.store(0); }
+  ~ProgressScope() { p.store(-1); }
+};
+
+int32_t echo_slot_progress(int32_t slot, int32_t kind) {
+  if (!valid_slot(slot) || kind < 0 || kind > 1) return -1;
+  return g_progress[slot][kind].load(std::memory_order_relaxed);
+}
+
 int32_t echo_load_file(int32_t slot, const char* utf8_path) {
   if (!valid_slot(slot) || utf8_path == nullptr) return fail("Invalid argument.");
+  ProgressScope progress(g_progress[slot][0]);
+  FlushDenormals ftz;
   {
     std::lock_guard<std::mutex> lock(g_api_mutex);
     if (!g.initialized) return fail("Engine not initialized.");
@@ -619,12 +655,18 @@ int32_t echo_load_file(int32_t slot, const char* utf8_path) {
 #endif
   if (r != MA_SUCCESS) return fail("Unsupported or corrupt audio file. WAV, MP3 and FLAC are supported.");
 
+  ma_uint64 total = 0;
+  if (ma_decoder_get_length_in_pcm_frames(&dec, &total) != MA_SUCCESS) total = 0;
+  if (total == 0) progress.p.store(-2);
+
   std::vector<float> pcm;
-  std::vector<float> chunk(4096);
+  if (total > 0) pcm.reserve(static_cast<size_t>(std::min<ma_uint64>(total, static_cast<ma_uint64>(kRate) * 60 * 30)));
+  std::vector<float> chunk(16384);
   for (;;) {
     ma_uint64 read = 0;
     r = ma_decoder_read_pcm_frames(&dec, chunk.data(), chunk.size(), &read);
     pcm.insert(pcm.end(), chunk.begin(), chunk.begin() + static_cast<long>(read));
+    if (total > 0) progress.p.store(static_cast<int32_t>(std::min<ma_uint64>(999, pcm.size() * 1000 / total)));
     if (r != MA_SUCCESS || read < chunk.size()) break;
     if (pcm.size() > static_cast<size_t>(kRate) * 60 * 30) break;  // 30 min cap
   }
@@ -849,21 +891,29 @@ void echo_set_output_latency_us(int64_t us) {
 
 int32_t echo_analyze(int32_t slot) {
   if (!valid_slot(slot)) return fail("Invalid slot.");
-  std::vector<float> x16;
+  ProgressScope progress(g_progress[slot][1]);
+  FlushDenormals ftz;
+  std::vector<float> pcm;
   uint64_t generation = 0;
   {
     std::lock_guard<std::mutex> lock(g_api_mutex);
     Slot& s = g.slots[slot];
     if (s.pcm.empty()) return fail("Nothing to analyze.");
     if (s.analyzed) return static_cast<int32_t>(s.pitch.hz.size());
-    x16 = echo::decimate(s.pcm.data(), s.pcm.size(), kAnalysisFactor);
+    pcm = s.pcm;  // a copy: the slot may be replaced meanwhile
     generation = s.generation;
   }
   // The expensive part runs without the API lock, so playback position and
   // event polling stay responsive while a long recording is analyzed.
+  const echo::ProgressSink decimating{&progress.p, 0, 200};
+  const std::vector<float> x16 = echo::decimate(pcm.data(), pcm.size(), kAnalysisFactor, &decimating);
+  pcm = {};
+  echo::ProgressSink tracking{&progress.p, 200, 980};
   echo::PitchConfig cfg;
   cfg.sample_rate = kRate / kAnalysisFactor;
+  cfg.progress = &tracking;
   echo::PitchTrack pitch = echo::extract_pitch(x16.data(), x16.size(), cfg);
+  progress.p.store(990);
   const float median_hz = echo::median_voiced_hz(pitch);
   std::vector<float> semitones = echo::to_semitones(pitch, median_hz);
   echo::Prosody prosody = echo::analyze_prosody(x16.data(), x16.size(), cfg.sample_rate, pitch, semitones);
@@ -961,6 +1011,7 @@ int32_t fail_into(char* err, int32_t cap, const std::string& msg) {
 
 int32_t echo_analyze_file_to(const char* in_path, const char* out_path, char* err, int32_t err_cap) {
   if (in_path == nullptr || out_path == nullptr) return fail_into(err, err_cap, "Invalid argument.");
+  FlushDenormals ftz;
   ma_decoder_config dcfg = ma_decoder_config_init(ma_format_f32, 1, kRate);
   dcfg.resampling.linear.lpfOrder = MA_MAX_FILTER_ORDER;
   ma_decoder dec;

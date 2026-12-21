@@ -373,6 +373,7 @@ final _analyzeFileTo = _lib.lookupFunction<Int32 Function(Pointer<Utf8>, Pointer
 final _loadFile = _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf8>), int Function(int, Pointer<Utf8>)>('echo_load_file');
 final _saveWav = _lib.lookupFunction<Int32 Function(Int32, Pointer<Utf8>), int Function(int, Pointer<Utf8>)>('echo_save_wav');
 final _durationUs = _lib.lookupFunction<Int64 Function(Int32), int Function(int)>('echo_slot_duration_us');
+final _slotProgress = _lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>('echo_slot_progress');
 
 final _inputOpen = _lib.lookupFunction<_I32, _DI32>('echo_input_open');
 final _inputClose = _lib.lookupFunction<Void Function(), void Function()>('echo_input_close');
@@ -501,6 +502,15 @@ class EchoEngine {
   }
   void saveWav(Slot slot, String path) => _check(_withString(path, (p) => _saveWav(slot.id, p)));
   int durationUs(Slot slot) => _durationUs(slot.id);
+
+  /// How far a [loadFileAsync] of [slot] has got: null when none is running,
+  /// -1 when running with an unknown length, else 0..1. Safe to poll often.
+  double? loadProgress(Slot slot) => _progress(_slotProgress(slot.id, 0));
+
+  /// Like [loadProgress], for [analyzeFull] / [analyze].
+  double? analysisProgress(Slot slot) => _progress(_slotProgress(slot.id, 1));
+
+  static double? _progress(int v) => v == -1 ? null : (v < 0 ? -1 : v / 1000);
 
   // ---------------------------------------------------------------- capture
 

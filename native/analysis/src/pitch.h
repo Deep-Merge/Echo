@@ -5,10 +5,26 @@
 // (time origin = sample 0). Frame i is centered at i * hop.
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <cstddef>
 #include <vector>
 
 namespace echo {
+
+// Reports progress of a long step to another thread: writes `from`..`to`
+// (per mille of the whole task) into `out` as `done` goes 0..`total`.
+struct ProgressSink {
+  std::atomic<int32_t>* out = nullptr;
+  int32_t from = 0;
+  int32_t to = 1000;
+  void report(std::size_t done, std::size_t total) const {
+    if (out == nullptr || total == 0) return;
+    out->store(from + static_cast<int32_t>(static_cast<long long>(to - from) * static_cast<long long>(done) /
+                                           static_cast<long long>(total)),
+               std::memory_order_relaxed);
+  }
+};
 
 struct PitchConfig {
   int sample_rate = 16000;     // analysis stream rate
@@ -23,6 +39,8 @@ struct PitchConfig {
   double abs_floor_rms = 1e-4; // never voice frames below this RMS
   int min_voiced_run = 3;      // min clearly periodic frames per voiced run
   int smooth_window = 5;       // median filter (frames) inside voiced runs
+  // Optional: where to report how far frame tracking has got.
+  struct ProgressSink* progress = nullptr;
 };
 
 struct PitchTrack {
@@ -33,7 +51,7 @@ struct PitchTrack {
 
 // Low-pass and decimate by an integer factor. Linear-phase FIR, centered, so
 // output sample k corresponds exactly to input sample k * factor.
-std::vector<float> decimate(const float* x, std::size_t n, int factor);
+std::vector<float> decimate(const float* x, std::size_t n, int factor, const ProgressSink* progress = nullptr);
 
 // YIN-based f0 tracking with an energy gate, voicing hysteresis, octave-jump smoothing inside voiced
 // runs and removal of short voiced islands. Never bridges silent gaps.

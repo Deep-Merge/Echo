@@ -7,7 +7,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../../app/destinations.dart';
+import '../new_lesson/new_lesson_dialog.dart';
 
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
@@ -43,6 +47,20 @@ class _SlotState {
   int? analysisMs;
   String? savedPath;
   String? source;
+
+  /// The file this audio came from, when it was loaded rather than recorded.
+  String? filePath;
+}
+
+/// A long-running step on one slot, shown with live progress.
+class _Task {
+  _Task(this.slot, this.label);
+  final Slot slot;
+  String label;
+
+  /// null: not started; -1: running, length unknown; else 0..1.
+  double? fraction;
+  final watch = Stopwatch()..start();
 }
 
 class _SpikePageState extends State<SpikePage>
@@ -58,6 +76,33 @@ class _SpikePageState extends State<SpikePage>
   Slot? _cursorSlot;
   String? _message;
   bool _busy = false;
+  _Task? _task;
+  Timer? _taskTimer;
+
+  /// Runs [body] while showing [label] and the engine's progress for [slot].
+  Future<T> _withProgress<T>(Slot slot, String label, double? Function() poll, Future<T> Function() body) async {
+    final task = _task ??= _Task(slot, label);
+    task.label = label;
+    task.fraction = null;
+    _taskTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final t = _task;
+      if (t == null || !mounted) return;
+      final f = poll();
+      if (f != null && f != t.fraction) setState(() => t.fraction = f);
+    });
+    setState(() {});
+    try {
+      return await body();
+    } finally {
+      task.fraction = 1;
+    }
+  }
+
+  void _endTask() {
+    _taskTimer?.cancel();
+    _taskTimer = null;
+    if (mounted) setState(() => _task = null);
+  }
 
   // D2 transport.
   double _speed = 1.0;
@@ -79,6 +124,7 @@ class _SpikePageState extends State<SpikePage>
 
   @override
   void dispose() {
+    _taskTimer?.cancel();
     _events?.cancel();
     _ticker.dispose();
     if (_ready) _engine.speed = 1.0;
@@ -151,7 +197,12 @@ class _SpikePageState extends State<SpikePage>
   Future<void> _analyze(Slot slot) async {
     final s = _slots[slot]!;
     final sw = Stopwatch()..start();
-    final analysis = await _engine.analyzeFull(slot);
+    final SlotAnalysis analysis;
+    try {
+      analysis = await _withProgress(slot, 'Analyzing pitch and rhythm', () => _engine.analysisProgress(slot), () => _engine.analyzeFull(slot));
+    } finally {
+      _endTask();
+    }
     final track = analysis.pitch;
     sw.stop();
     setState(() {
@@ -175,9 +226,16 @@ class _SpikePageState extends State<SpikePage>
     );
     final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null) return;
-    await _engine.loadFileAsync(Slot.reference, file.path);
+    try {
+      await _withProgress(Slot.reference, 'Decoding ${file.name}', () => _engine.loadProgress(Slot.reference),
+          () => _engine.loadFileAsync(Slot.reference, file.path));
+    } catch (_) {
+      _endTask();
+      rethrow;
+    }
     _slots[Slot.reference]!
       ..source = file.name
+      ..filePath = file.path
       ..savedPath = null;
     await _analyze(Slot.reference);
   });
@@ -191,7 +249,9 @@ class _SpikePageState extends State<SpikePage>
       setState(() => _captureStatus = null);
       _ticker.stop();
       setState(() => _level = 0);
-      final s = _slots[slot]!..source = 'Microphone';
+      final s = _slots[slot]!
+        ..source = 'Microphone'
+        ..filePath = null;
       s.savedPath = await _save(slot);
       await _analyze(slot);
       return;
@@ -466,8 +526,18 @@ class _SpikePageState extends State<SpikePage>
                   icon: const Icon(Icons.play_arrow, size: 18),
                   label: const Text('Play'),
                 ),
+                if (s.filePath != null && !_busy)
+                  OutlinedButton.icon(
+                    onPressed: () => _makeLesson(s.filePath!),
+                    icon: const Icon(Icons.format_list_bulleted, size: 18),
+                    label: const Text('Make a lesson from this file'),
+                  ),
               ],
             ),
+            if (_task case final task? when task.slot == slot) ...[
+              const SizedBox(height: 12),
+              _taskProgress(task, color),
+            ],
             if (isRec) ...[
               const SizedBox(height: 10),
               Semantics(
@@ -528,6 +598,44 @@ class _SpikePageState extends State<SpikePage>
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The Audio lab only measures pitch. Cutting a recording into sentences
+  /// (transcribe, align, group) is the lesson import, so hand the file there.
+  void _makeLesson(String path) {
+    _engine.stop();
+    context.go(Destination.library.path);
+    showNewLessonDialog(context, file: path);
+  }
+
+  Widget _taskProgress(_Task task, Color color) {
+    final f = task.fraction;
+    final known = f != null && f >= 0;
+    final secs = (task.watch.elapsedMilliseconds / 1000).toStringAsFixed(0);
+    return Semantics(
+      label: task.label,
+      value: known ? '${(f * 100).round()} percent' : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(task.label, overflow: TextOverflow.ellipsis)),
+              Text(
+                known ? '${(f * 100).floor()} %  ·  $secs s' : '$secs s',
+                style: const TextStyle(color: EchoColors.muted, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: known ? f : null,
+            color: color,
+            backgroundColor: EchoColors.grid,
+          ),
+        ],
       ),
     );
   }

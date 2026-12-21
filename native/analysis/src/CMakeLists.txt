@@ -10,6 +10,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ECHO_BUILD_TESTS "Build native unit tests" OFF)
 
+if (MSVC)
+  # The signal processing is far too slow unoptimized (10 minutes of audio:
+  # ~8 s to decode and ~18 s to analyze), and during development the app runs
+  # as a debug build. Optimize this directory's code in every configuration.
+  # Its only interface is the C API, so the different iterator-debug level
+  # cannot mix with the app's.
+  foreach(flags CMAKE_C_FLAGS_DEBUG CMAKE_CXX_FLAGS_DEBUG)
+    string(REGEX REPLACE "/RTC[1csu]+" "" ${flags} "${${flags}}")
+    string(REPLACE "/Od" "/O2" ${flags} "${${flags}}")
+    string(REPLACE "/Ob0" "/Ob2" ${flags} "${${flags}}")
+  endforeach()
+  add_compile_definitions($<$<CONFIG:Debug>:_ITERATOR_DEBUG_LEVEL=0>)
+endif()
+
 add_library(echo_analysis STATIC pitch.cpp prosody.cpp quality.cpp endpoint.cpp loopback.cpp player.cpp)
 set_target_properties(echo_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(echo_analysis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

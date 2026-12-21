@@ -69,6 +69,11 @@ ECHO_API int32_t echo_poll_event(EchoEvent* out);
 
 // ------------------------------------------------------------------ Media --
 ECHO_API int32_t echo_load_file(int32_t slot, const char* utf8_path);
+
+// Progress of a load (kind 0) or analysis (kind 1) running on another
+// thread, in per mille. -1 when none is running, -2 when running but the
+// total is unknown. Lock-free: safe to poll every frame.
+ECHO_API int32_t echo_slot_progress(int32_t slot, int32_t kind);
 ECHO_API int32_t echo_save_wav(int32_t slot, const char* utf8_path);
 ECHO_API int64_t echo_slot_duration_us(int32_t slot);
 

@@ -41,7 +41,7 @@ float median_of(std::vector<float> v) {
 
 }  // namespace
 
-std::vector<float> decimate(const float* x, std::size_t n, int factor) {
+std::vector<float> decimate(const float* x, std::size_t n, int factor, const ProgressSink* progress) {
   if (factor <= 1) return std::vector<float>(x, x + n);
   // Cutoff slightly below the new Nyquist to limit aliasing.
   const auto h = lowpass_taps(16 * factor + 1, 0.45 / factor);
@@ -49,12 +49,15 @@ std::vector<float> decimate(const float* x, std::size_t n, int factor) {
   const std::size_t out_n = (n + factor - 1) / factor;
   std::vector<float> y(out_n, 0.0f);
   for (std::size_t k = 0; k < out_n; ++k) {
-    const long long c = static_cast<long long>(k) * factor;
+    if (progress != nullptr && (k & 4095) == 0) progress->report(k, out_n);
+    // Taps j with 0 <= c + j - half < n; the same sum, in the same order, as
+    // checking each index, without a branch in the inner loop.
+    const long long base = static_cast<long long>(k) * factor - half;
+    const int taps = static_cast<int>(h.size());
+    const int lo = static_cast<int>(std::max(0LL, -base));
+    const int hi = static_cast<int>(std::min<long long>(taps, static_cast<long long>(n) - base));
     double acc = 0.0;
-    for (int j = 0; j < static_cast<int>(h.size()); ++j) {
-      const long long idx = c + j - half;
-      if (idx >= 0 && idx < static_cast<long long>(n)) acc += h[j] * x[idx];
-    }
+    for (int j = lo; j < hi; ++j) acc += h[j] * x[base + j];
     y[k] = static_cast<float>(acc);
   }
   return y;
@@ -102,6 +105,7 @@ PitchTrack extract_pitch(const float* x, std::size_t n, const PitchConfig& cfg) 
   std::vector<double> buf(win + tau_max + 2, 0.0);
 
   for (std::size_t f = 0; f < frames; ++f) {
+    if (cfg.progress != nullptr && (f & 255) == 0) cfg.progress->report(f, frames);
     if (rms[f] < gate) continue;
     const long long start = static_cast<long long>(f) * hop - win / 2;
     for (std::size_t j = 0; j < buf.size(); ++j) buf[j] = sample(start + j);
