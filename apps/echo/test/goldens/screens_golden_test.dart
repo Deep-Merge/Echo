@@ -71,12 +71,12 @@ void main() {
   }
 
   // Interactive states of the audio settings.
-  Future<void> pumpSettings(WidgetTester tester, {Map<String, Object> prefs = const {}, String? apiKey}) async {
+  Future<void> pumpSettings(WidgetTester tester, {Map<String, Object> prefs = const {}}) async {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: await appOverrides(TestData(), prefs: prefs, apiKey: apiKey),
+      overrides: await appOverrides(TestData(), prefs: prefs),
       child: EchoApp(initialLocation: Destination.settings.path),
     ));
     await tester.pumpAndSettle();
@@ -121,16 +121,6 @@ void main() {
     expect(find.text('Needed to import lessons.'), findsNothing);
     expect(find.text('Installed'), findsNWidgets(3));
     await tester.pump(const Duration(seconds: 5)); // toast
-    await unmountApp(tester);
-  });
-
-  testWidgets('settings · writing help, a key saved', (tester) async {
-    await pumpSettings(tester, apiKey: 'sk-ant-api03-0123456789abcdef-WXYZ');
-    await tester.scrollUntilVisible(find.text('Anthropic API key'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Saved: sk-ant-…WXYZ'), findsOneWidget, reason: 'never the whole key');
-    expect(find.text('Remove'), findsOneWidget);
-    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/settings_writing_dark.png'));
     await unmountApp(tester);
   });
 }

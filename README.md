@@ -103,7 +103,7 @@ In the Studio, an idiom lesson shows above the sentence which idiom it is, its m
 
 On the phone, **Library → Idiom set** works the same way, but the PC voices the set: the phone sends it over the phone link, and downloads the lesson when it is ready.
 
-**Suggest examples** (under each idiom's examples) asks Claude, online, for three interview-style sentences that use the phrase, and fills in the meaning if it is empty. They are added under your own examples, to keep, change or delete. It needs an Anthropic API key: create one at console.anthropic.com › API keys (usage is billed to that account) and paste it in **Settings › Writing help**. Echo keeps it in the Windows credential store, or uses the `ANTHROPIC_API_KEY` environment variable if none is saved. Only the phrase, its meaning, the lesson title and the examples already on the card are sent; nothing from your recordings or practice. On the phone, the PC asks Claude with its key.
+**Write with AI**: Echo never calls an AI itself. This writes a prompt for ChatGPT or Claude from what is on the page: your idioms with their meanings and the examples you already have (or, with none, a request for 4–6 idioms on the lesson's title), how many examples you want, and an optional line about you (remembered). **Copy prompt**, paste it into the chat app, then paste its whole answer back into step 2 (in ChatGPT, use **Copy code**). The prompt asks for the answer in Echo's format inside one code block, and the reader is forgiving: code fences, bullets, numbering, bold, headings, quotation marks, "Example 1:" labels and the chat app's "Here are…" and "Let me know…" lines are ignored. Idioms already on the page get only the examples they don't have (and a meaning if theirs was empty); new idioms become new cards. **Paste text** does the same without the prompt.
 
 **Editing an idiom lesson**: **Edit idioms** in the lesson card's menu, the quote button in the Studio toolbar, or (on the phone) Practice settings › Edit idioms. The page opens with the lesson's idioms, voice and speed. Add, change or remove idioms and examples, then **Save and re-voice**: the whole lesson is voiced again with the same lesson and job. The earlier version and your takes on it are kept in its history; the new one is what the Studio opens. On the phone the edit goes to the PC, as a new set does.
 
@@ -203,7 +203,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 272 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
+- 275 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
 
 Not yet verified:
 
@@ -234,7 +234,7 @@ Open:
 | Signalsmith Stretch 1.4.0, Signalsmith Linear 0.6.6 | MIT | Speed change without pitch change |
 | Inter, Fraunces, JetBrains Mono | SIL OFL 1.1 | Bundled fonts (`apps/echo/assets/fonts`) |
 | Lucide icons (`lucide_icons_flutter`) | ISC | Icons |
-| Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider, desktop_drop, crypto, uuid, flutter_secure_storage | MIT / BSD | App framework packages |
+| Riverpod, go_router, Drift, window_manager, flutter_acrylic, screen_retriever, shared_preferences, file_selector, path_provider, desktop_drop, crypto, uuid | MIT / BSD | App framework packages |
 | faster-whisper, CTranslate2, PyAV, NumPy, ONNX Runtime | MIT / BSD / BSD / BSD / MIT | Speech worker |
 | kokoro-onnx | MIT | Speaking script lessons |
 | Kokoro-82M v1.0 (`onnx-community/Kokoro-82M-v1.0-ONNX`) | Apache-2.0 | Voice model and six American English voices |

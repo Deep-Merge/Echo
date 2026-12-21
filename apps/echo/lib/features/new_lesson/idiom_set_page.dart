@@ -1,9 +1,10 @@
 // An idiom set: phrases for an interview, each with its meaning and the
 // sentences you will say it in. Echo voices them in an American English
 // voice (offline, on the PC) and makes them a lesson. Typed card by card,
-// pasted as text, or with examples suggested by Claude; the draft is kept
-// until the lesson is made. The same page edits a lesson made this way,
-// which is then voiced again.
+// or pasted as text: Echo writes a prompt for ChatGPT or Claude, and reads
+// the answer back into the cards. The draft is kept until the lesson is
+// made. The same page edits a lesson made this way, which is then voiced
+// again.
 
 import 'dart:async';
 import 'dart:convert';
@@ -16,9 +17,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/destinations.dart';
 import '../../app/preferences.dart';
-import '../../assist/example_writer.dart';
 import '../../data/database_provider.dart';
 import '../../data/jobs/job_runner.dart';
+import '../../data/lessons/idiom_prompt.dart';
 import '../../data/lessons/idiom_set.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
@@ -65,9 +66,6 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   double _speed = 1.0;
   bool _starting = false;
   Timer? _save;
-
-  /// Cards waiting for Claude's examples.
-  final _suggesting = <_Card>{};
 
   /// Editing: the set as the lesson has it (to tell whether anything changed);
   /// null until it has loaded.
@@ -175,44 +173,31 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
     _changed();
   }
 
-  /// Claude writes examples for [c] (and its meaning, if empty); they are
-  /// added under the examples already there, to keep or delete.
-  Future<void> _suggest(_Card c) async {
-    final phrase = c.phrase.text.trim();
-    if (phrase.isEmpty || _suggesting.contains(c)) return;
-    setState(() => _suggesting.add(c));
-    try {
-      final idiom = c.idiom.trimmed();
-      final s = await ref.read(exampleWriterProvider)(phrase: phrase, meaning: idiom.meaning, topic: _title.text.trim(), existing: idiom.examples);
-      if (!mounted || !_cards.contains(c)) return;
-      if (c.meaning.text.trim().isEmpty && s.meaning.isNotEmpty) c.meaning.text = s.meaning;
-      final mine = c.examples.text.trimRight();
-      c.examples.text = [if (mine.isNotEmpty) mine, ...s.examples].join('\n');
-      _changed();
-    } on SuggestException catch (e) {
-      if (mounted) EchoToast.show(context, e.message, icon: e.needsKey ? LucideIcons.keyRound : LucideIcons.circleAlert, tone: Tone.record);
-    } finally {
-      if (mounted) setState(() => _suggesting.remove(c));
-    }
-  }
-
-  Future<void> _paste() async {
-    final text = await showEchoSheet<String>(context, title: 'Paste idioms', builder: (_) => const _PasteSheet());
+  /// Pasted idioms into the cards. [withPrompt] opens with the prompt for
+  /// ChatGPT or Claude, whose answer is then pasted.
+  Future<void> _paste({bool withPrompt = false}) async {
+    final current = [for (final c in _cards) c.idiom.trimmed()];
+    final text = await showEchoSheet<String>(
+      context,
+      title: withPrompt ? 'Write with ChatGPT or Claude' : 'Paste idioms',
+      builder: (_) => _PasteSheet(set: withPrompt ? _set : null, current: current),
+    );
     if (text == null || !mounted) return;
-    final idioms = parseIdioms(text);
-    if (idioms.isEmpty) return;
-    // Cards still empty make room for the pasted ones.
-    for (final c in [..._cards]) {
-      if (c.idiom.isEmpty) {
-        _cards.remove(c);
-        c.dispose();
-      }
+    final pasted = parseIdioms(text);
+    if (pasted.isEmpty) return;
+    final merged = mergeIdioms(current, pasted);
+    for (final c in _cards) {
+      c.dispose();
     }
-    for (final i in idioms) {
-      _add(i);
+    _cards
+      ..clear()
+      ..addAll([for (final i in merged.idioms) _Card(i)]);
+    if (_cards.isEmpty) _cards.add(_Card());
+    for (final c in _cards) {
+      _listen(c);
     }
     _changed();
-    EchoToast.show(context, idioms.length == 1 ? '1 idiom added' : '${idioms.length} idioms added', icon: LucideIcons.clipboardCheck);
+    EchoToast.show(context, mergeSummary(merged.added, merged.examples), icon: LucideIcons.clipboardCheck);
   }
 
   Future<void> _make() async {
@@ -279,6 +264,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
         scrollable: true,
         maxContentWidth: 860,
         actions: [
+          EchoButton(label: 'Write with AI', icon: LucideIcons.sparkles, onPressed: () => _paste(withPrompt: true)),
           EchoButton(label: 'Paste text', icon: LucideIcons.clipboardPaste, onPressed: _paste),
           if (!context.compact) make,
         ],
@@ -331,14 +317,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
           ]),
           const SizedBox(height: Space.x2),
           for (var k = 0; k < _cards.length; k++) ...[
-            _IdiomCard(
-              key: _cards[k].key,
-              number: k + 1,
-              card: _cards[k],
-              onRemove: () => _remove(_cards[k]),
-              suggesting: _suggesting.contains(_cards[k]),
-              onSuggest: _cards[k].phrase.text.trim().isEmpty ? null : () => _suggest(_cards[k]),
-            ),
+            _IdiomCard(key: _cards[k].key, number: k + 1, card: _cards[k], onRemove: () => _remove(_cards[k])),
             const SizedBox(height: Space.x3),
           ],
           Align(
@@ -415,21 +394,10 @@ class _VoiceChip extends StatelessWidget {
 }
 
 class _IdiomCard extends StatelessWidget {
-  const _IdiomCard({
-    super.key,
-    required this.number,
-    required this.card,
-    required this.onRemove,
-    required this.suggesting,
-    required this.onSuggest,
-  });
+  const _IdiomCard({super.key, required this.number, required this.card, required this.onRemove});
   final int number;
   final _Card card;
   final VoidCallback onRemove;
-
-  /// Claude is writing examples for this card.
-  final bool suggesting;
-  final VoidCallback? onSuggest;
 
   @override
   Widget build(BuildContext context) {
@@ -463,30 +431,6 @@ class _IdiomCard extends StatelessWidget {
           label: 'Examples for idiom $number',
           lines: 3,
         ),
-        const SizedBox(height: Space.x2),
-        Row(children: [
-          EchoButton(
-            label: suggesting ? 'Writing…' : 'Suggest examples',
-            icon: LucideIcons.sparkles,
-            size: EchoButtonSize.small,
-            variant: EchoButtonVariant.ghost,
-            onPressed: suggesting ? null : onSuggest,
-          ),
-          if (suggesting) ...[
-            const SizedBox(width: Space.x2),
-            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.reference)),
-          ],
-          const Spacer(),
-          if (!suggesting && !context.compact)
-            Flexible(
-              child: Text(
-                'Written by Claude. Keep, change or delete them.',
-                style: echo.text.caption.copyWith(color: p.textTertiary, fontSize: 11),
-                textAlign: TextAlign.end,
-                maxLines: 2,
-              ),
-            ),
-        ]),
       ]),
     );
   }
@@ -554,27 +498,73 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// A box to paste a whole set into, with the format shown.
-class _PasteSheet extends StatefulWidget {
-  const _PasteSheet();
-
-  @override
-  State<_PasteSheet> createState() => _PasteSheetState();
+/// What a paste did, said in a few words.
+String mergeSummary(int idioms, int examples) {
+  String n(int k, String one) => '$k ${k == 1 ? one : '${one}s'}';
+  if (idioms == 0 && examples == 0) return 'Nothing new: those are all in the set already';
+  if (idioms == 0) return '${n(examples, 'example')} added to your idioms';
+  return examples == 0 ? '${n(idioms, 'idiom')} added' : '${n(idioms, 'idiom')} and ${n(examples, 'example')} added';
 }
 
-class _PasteSheetState extends State<_PasteSheet> {
+const _aboutKey = 'idioms.about';
+
+/// A box to paste a whole set into, with the format shown. Given [set], it
+/// opens with the prompt that asks ChatGPT or Claude for that set.
+class _PasteSheet extends ConsumerStatefulWidget {
+  const _PasteSheet({required this.set, required this.current});
+
+  /// The set as it is, for the prompt; null pastes only.
+  final IdiomSet? set;
+
+  /// The cards already filled, to tell what a paste adds.
+  final List<Idiom> current;
+
+  @override
+  ConsumerState<_PasteSheet> createState() => _PasteSheetState();
+}
+
+class _PasteSheetState extends ConsumerState<_PasteSheet> {
   final _text = TextEditingController();
+  final _about = TextEditingController();
+  int _examples = 3;
+  int _idioms = 5;
+  bool _copied = false;
+  Timer? _copiedTimer;
 
   @override
   void initState() {
     super.initState();
+    _about.text = ref.read(sharedPreferencesProvider).getString(_aboutKey) ?? '';
     _text.addListener(() => setState(() {}));
+    _about.addListener(() {
+      setState(() => _copied = false);
+      ref.read(sharedPreferencesProvider).setString(_aboutKey, _about.text.trim());
+    });
   }
 
   @override
   void dispose() {
+    _copiedTimer?.cancel();
     _text.dispose();
+    _about.dispose();
     super.dispose();
+  }
+
+  String get _prompt => idiomPrompt(widget.set!, examples: _examples, idioms: _idioms, about: _about.text);
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _prompt));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    _copiedTimer?.cancel();
+    _copiedTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null && mounted) _text.text = data!.text!;
   }
 
   @override
@@ -582,39 +572,140 @@ class _PasteSheetState extends State<_PasteSheet> {
     final echo = context.echo;
     final p = echo.palette;
     final found = parseIdioms(_text.text);
+    final merged = mergeIdioms(widget.current, found);
+    final set = widget.set;
+    final phrases = [for (final i in widget.current) if (i.phrase.isNotEmpty) i.phrase];
+
+    Widget step(int n, String title, String hint) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: p.referenceSoft, shape: BoxShape.circle),
+            child: Text('$n', style: echo.text.caption.copyWith(color: p.reference, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: Space.x3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: echo.text.label),
+              const SizedBox(height: 2),
+              Text(hint, style: echo.text.caption.copyWith(color: p.textSecondary)),
+            ]),
+          ),
+        ]);
+    Widget option(String label, Widget control) => Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x2, runSpacing: Space.x1, children: [
+          Text(label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary)),
+          control,
+        ]);
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text('One idiom per block, a blank line between them. The first line is the phrase, with its meaning after “=”; '
-          'the lines under it are example sentences.',
-          style: echo.text.bodySecondary),
-      const SizedBox(height: Space.x2),
-      Container(
-        padding: const EdgeInsets.all(Space.x3),
-        decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input),
-        child: Text(
-          'touch base = make brief contact\nI just wanted to touch base about the timeline.\nLet’s touch base next week.\n\n'
-          'hit the ground running = start fast and well\nI’m ready to hit the ground running.',
-          style: echo.text.mono.copyWith(color: p.textSecondary, fontSize: 12),
+      if (set != null) ...[
+        step(
+          1,
+          'Copy the prompt',
+          phrases.isEmpty
+              ? 'No idioms yet: the AI chooses them${set.title.trim().isEmpty ? '' : ' for “${set.title.trim()}”'}. Paste the prompt into ChatGPT or Claude.'
+              : 'It asks for ${phrases.length == 1 ? '“${phrases.single}”' : 'your ${phrases.length} idioms'}, in the format Echo reads. Paste it into ChatGPT or Claude.',
         ),
-      ),
-      const SizedBox(height: Space.x3),
-      _Field(controller: _text, hint: 'Paste here', label: 'Idioms as text', lines: 8),
-      const SizedBox(height: Space.x3),
-      Row(children: [
-        Expanded(
+        const SizedBox(height: Space.x3),
+        Padding(
+          padding: const EdgeInsets.only(left: 22 + Space.x3),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: Space.x5, runSpacing: Space.x2, children: [
+              option(
+                'Examples each',
+                SegmentedControl<int>(
+                  segments: promptExampleChoices,
+                  value: _examples,
+                  onChanged: (v) => setState(() {
+                    _examples = v;
+                    _copied = false;
+                  }),
+                ),
+              ),
+              if (phrases.isEmpty)
+                option(
+                  'Idioms',
+                  SegmentedControl<int>(
+                    segments: promptIdiomChoices,
+                    value: _idioms,
+                    onChanged: (v) => setState(() {
+                      _idioms = v;
+                      _copied = false;
+                    }),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: Space.x3),
+            EchoTextField(controller: _about, icon: LucideIcons.user, hint: 'About you, e.g. senior designer'),
+            const SizedBox(height: Space.x3),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 150),
+              decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input, border: Border.all(color: p.lineSubtle)),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Space.x3),
+                child: Text(_prompt, style: echo.text.mono.copyWith(color: p.textSecondary, fontSize: 11.5, height: 1.45)),
+              ),
+            ),
+            const SizedBox(height: Space.x3),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: EchoButton(
+                label: _copied ? 'Copied' : 'Copy prompt',
+                icon: _copied ? LucideIcons.check : LucideIcons.copy,
+                variant: EchoButtonVariant.secondary,
+                onPressed: _copy,
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: Space.x5),
+        step(2, 'Paste the answer', 'Copy the whole answer (in ChatGPT, Copy code) and paste it below. Idioms you already have get the new examples.'),
+        const SizedBox(height: Space.x3),
+      ] else ...[
+        Text('One idiom per block, a blank line between them. The first line is the phrase, with its meaning after “=”; '
+            'the lines under it are example sentences.',
+            style: echo.text.bodySecondary),
+        const SizedBox(height: Space.x2),
+        Container(
+          padding: const EdgeInsets.all(Space.x3),
+          decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input),
           child: Text(
-            found.isEmpty ? 'Nothing to add yet.' : '${found.length} ${found.length == 1 ? 'idiom' : 'idioms'}, ${found.fold<int>(0, (n, i) => n + i.examples.length)} examples',
-            style: echo.text.caption.copyWith(color: p.textSecondary),
+            'touch base = make brief contact\nI just wanted to touch base about the timeline.\nLet’s touch base next week.\n\n'
+            'hit the ground running = start fast and well\nI’m ready to hit the ground running.',
+            style: echo.text.mono.copyWith(color: p.textSecondary, fontSize: 12),
           ),
         ),
-        EchoButton(label: 'Cancel', variant: EchoButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
-        const SizedBox(width: Space.x2),
-        EchoButton(
-          label: 'Add to the set',
-          icon: LucideIcons.plus,
-          variant: EchoButtonVariant.primary,
-          onPressed: found.isEmpty ? null : () => Navigator.of(context).pop(_text.text),
-        ),
-      ]),
+        const SizedBox(height: Space.x3),
+      ],
+      Padding(
+        padding: EdgeInsets.only(left: set != null ? 22 + Space.x3 : 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Field(controller: _text, hint: 'Paste here', label: 'Idioms as text', lines: set != null ? 6 : 8),
+          const SizedBox(height: Space.x3),
+          Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x2, runSpacing: Space.x2, children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 200),
+              child: Text(
+                _text.text.trim().isEmpty
+                    ? 'Nothing pasted yet.'
+                    : found.isEmpty
+                        ? 'No idioms found. Each needs a line like “phrase = meaning”.'
+                        : mergeSummary(merged.added, merged.examples).replaceFirst(' added', ' to add'),
+                style: echo.text.caption.copyWith(color: found.isEmpty && _text.text.trim().isNotEmpty ? p.caution : p.textSecondary),
+              ),
+            ),
+            if (_text.text.trim().isEmpty) EchoButton(label: 'Paste', icon: LucideIcons.clipboardPaste, variant: EchoButtonVariant.ghost, onPressed: _pasteClipboard),
+            EchoButton(label: 'Cancel', variant: EchoButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
+            EchoButton(
+              label: 'Add to the set',
+              icon: LucideIcons.plus,
+              variant: EchoButtonVariant.primary,
+              onPressed: found.isEmpty ? null : () => Navigator.of(context).pop(_text.text),
+            ),
+          ]),
+        ]),
+      ),
     ]);
   }
 }

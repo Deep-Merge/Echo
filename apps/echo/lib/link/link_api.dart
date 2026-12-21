@@ -9,8 +9,6 @@
 //   POST /imports?name=...         a file to make into a lesson -> its id
 //   POST /scripts   {idiom set}    idioms for the PC to voice -> the lesson id
 //                                  (?lesson=<id>: edits that lesson, voiced again)
-//   POST /suggest   {phrase, ...}  example sentences, written by Claude with
-//                                  the PC's key
 //
 // Everything but /hello and /pair needs `Authorization: Bearer <token>`.
 // Only a hash of each token is kept on the PC.
@@ -26,7 +24,6 @@ import 'package:uuid/uuid.dart';
 
 import '../data/app_paths.dart';
 import '../data/db/database.dart';
-import '../assist/example_writer.dart';
 import '../data/lessons/idiom_set.dart';
 import 'link_pack.dart';
 
@@ -125,9 +122,6 @@ typedef LinkImport = Future<String> Function(String path, String title, String s
 /// [lessonId], that lesson is edited and voiced again.
 typedef LinkScript = Future<String> Function(IdiomSet set, {String? lessonId});
 
-/// Example sentences for a phrase (example_writer.dart).
-typedef LinkSuggest = Future<Suggestion> Function({required String phrase, String meaning, String topic, List<String> existing});
-
 class LinkApi {
   LinkApi({
     required this.db,
@@ -137,7 +131,6 @@ class LinkApi {
     required this.analyze,
     required this.startImport,
     this.startScript,
-    this.suggest,
     this.onActivity,
   });
 
@@ -148,7 +141,6 @@ class LinkApi {
   final LinkAnalyze analyze;
   final LinkImport startImport;
   final LinkScript? startScript;
-  final LinkSuggest? suggest;
 
   /// What a phone just did, for the PC's page: (phone, what).
   final void Function(String phone, String what)? onActivity;
@@ -226,22 +218,6 @@ class LinkApi {
           final id = await startScript!(set, lessonId: editing);
           onActivity?.call(phone.name, editing == null ? 'sent ${set.tidy().idioms.length} idioms to voice' : 'edited “${set.tidy().title}”');
           return _json(res, {'lessonId': id});
-        case ('POST', ['suggest']) when suggest != null:
-          final body = await utf8.decodeStream(req);
-          if (body.length > _maxScriptBytes) return _error(res, 413, 'too_large', 'That is too long.');
-          final j = (jsonDecode(body) as Map).cast<String, dynamic>();
-          try {
-            final s = await suggest!(
-              phrase: j['phrase'] as String? ?? '',
-              meaning: j['meaning'] as String? ?? '',
-              topic: j['topic'] as String? ?? '',
-              existing: [...(j['existing'] as List? ?? const []).cast<String>()],
-            );
-            return _json(res, s.toJson());
-          } on SuggestException catch (e) {
-            return _error(res, 400, 'suggest_failed',
-                e.needsKey ? 'Add your Anthropic API key in Echo on your PC: Settings › Writing help.' : e.message);
-          }
       }
       return _error(res, 404, 'not_found', 'Unknown request.');
     } on Object catch (e) {

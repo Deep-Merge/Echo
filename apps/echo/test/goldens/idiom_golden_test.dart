@@ -48,4 +48,28 @@ void main() {
     await expectLater(find.byType(EchoApp), matchesGoldenFile('mobile/studio_idioms_dark.png'));
     await unmountApp(tester);
   });
+
+  const answer = '''```
+on the same page = agreeing on the plan
+Before we start, I like to make sure everyone's on the same page.
+We got on the same page with a short kickoff call.
+```''';
+
+  testWidgets('idiom set · write with AI', (tester) async {
+    await pumpIdioms(tester, prefs: {'idioms.draft': _draft, 'idioms.about': 'Product designer, interviewing for senior roles'});
+    await tester.tap(find.text('Write with AI'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.bySemanticsLabel('Idioms as text'), matching: find.byType(EditableText)), answer);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/idiom_write_ai_dark.png'));
+    await unmountApp(tester);
+  });
+
+  testWidgets('idiom set · write with AI · phone', (tester) async {
+    await pumpIdioms(tester, size: const Size(412, 915), prefs: {'idioms.draft': _draft}, extra: [isPhoneProvider.overrideWithValue(true)]);
+    await tester.tap(find.text('Write with AI'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('mobile/idiom_write_ai_dark.png'));
+    await unmountApp(tester);
+  });
 }

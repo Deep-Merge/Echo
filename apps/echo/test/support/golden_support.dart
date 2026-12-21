@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
-import 'package:echo/assist/example_writer.dart';
 import 'package:echo/app/clock.dart';
 import 'package:echo/app/preferences.dart';
 import 'package:echo/data/app_paths.dart';
@@ -74,7 +73,7 @@ class TestData {
 
 /// Overrides every widget test of the app needs: preferences, no native
 /// engine (devices and playback are fakes), a database and data folder.
-Future<List<Override>> appOverrides(TestData data, {String theme = 'dark', Map<String, Object> prefs = const {}, LessonPlayer? player, String? apiKey}) async {
+Future<List<Override>> appOverrides(TestData data, {String theme = 'dark', Map<String, Object> prefs = const {}, LessonPlayer? player}) async {
   SharedPreferences.setMockInitialValues({'appearance.theme': theme, ...prefs});
   final sp = await SharedPreferences.getInstance();
   return [
@@ -84,8 +83,6 @@ Future<List<Override>> appOverrides(TestData data, {String theme = 'dark', Map<S
     engineErrorProvider.overrideWithValue(null),
     audioBackendProvider.overrideWithValue(FakeAudioBackend()),
     lessonPlayerProvider.overrideWithValue(player ?? FakeLessonPlayer()),
-    // The Anthropic key: never the keychain's or this machine's environment's.
-    apiKeyProvider.overrideWith(() => _FixedKey(apiKey)),
     databaseProvider.overrideWithValue(data.db),
     appPathsProvider.overrideWithValue(data.paths),
     // An in-process scripted worker, never the real Python one.
@@ -95,13 +92,6 @@ Future<List<Override>> appOverrides(TestData data, {String theme = 'dark', Map<S
       return client;
     }),
   ];
-}
-
-class _FixedKey extends ApiKey {
-  _FixedKey(this.key);
-  final String? key;
-  @override
-  Future<String?> build() async => key;
 }
 
 /// Records what the Editor asked to play.

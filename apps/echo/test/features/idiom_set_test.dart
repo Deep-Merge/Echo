@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:echo/app/app.dart';
-import 'package:echo/assist/example_writer.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
@@ -140,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(field('Idioms as text'), 'touch base = make brief contact\nLet’s touch base.\n\nloop in: include\nI’ll loop you in.');
     await tester.pump();
-    expect(find.text('2 idioms, 2 examples'), findsOneWidget);
+    expect(find.text('2 idioms and 2 examples to add'), findsOneWidget);
     await tester.tap(find.text('Add to the set'));
     await tester.pumpAndSettle();
     expect(find.text('Idiom 2'), findsOneWidget);
@@ -248,34 +247,57 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('Suggest examples: Claude’s sentences are added, and an empty meaning filled', (tester) async {
-    final asked = <Map<String, Object>>[];
-    Future<Suggestion> writer({required String phrase, String meaning = '', String topic = '', List<String> existing = const []}) async {
-      asked.add({'phrase': phrase, 'meaning': meaning, 'topic': topic, 'existing': existing});
-      if (phrase == 'nope') throw const SuggestException('Add your Anthropic API key in Settings › Writing help first.', needsKey: true);
-      return const Suggestion(meaning: 'check in briefly', examples: ['Can we touch base on Monday?', 'I wanted to touch base about the role.']);
-    }
+  testWidgets('Write with AI: copy the prompt, paste the answer, the cards fill in', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
-    await pumpIdioms(tester, extra: [exampleWriterProvider.overrideWithValue(writer)]);
-    final suggest = find.widgetWithText(EchoButton, 'Suggest examples');
-    expect(tester.widget<EchoButton>(suggest).onPressed, isNull, reason: 'a phrase first');
+    await pumpIdioms(tester);
     await tester.enterText(find.descendant(of: find.byType(TextField).first, matching: find.byType(EditableText)), 'Interview: teamwork');
     await tester.enterText(field('Phrase of idiom 1'), 'touch base');
-    await tester.enterText(field('Examples for idiom 1'), 'My own one.');
+    await tester.enterText(field('Examples for idiom 1'), 'My own one about touch base.');
     await tester.pump();
-    await tester.tap(suggest);
+    await tester.tap(find.text('Write with AI'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy the prompt'), findsOneWidget);
+    expect(find.textContaining('It asks for “touch base”'), findsOneWidget);
+
+    await tester.tap(find.text('4'));
+    await tester.pump();
+    await tester.tap(find.text('Copy prompt'));
+    await tester.pump();
+    expect(find.text('Copied'), findsOneWidget);
+    expect(copied, contains('- touch base'));
+    expect(copied, contains('I already have: My own one about touch base.'));
+    expect(copied, contains('4 new example sentences'));
+    expect(copied, contains('topic: Interview: teamwork'));
+
+    // ChatGPT's answer, as copied: a preamble, a fence, bold, bullets.
+    await tester.enterText(field('Idioms as text'), '''Sure! Here you go:
+
+```text
+**touch base** = check in briefly
+- "I wanted to touch base about the next steps."
+- I touched base with the team every Friday.
+
+loop in = include in a conversation
+1. I'll loop in our designer early.
+```
+
+Let me know if you want more!''');
+    await tester.pump();
+    expect(find.text('1 idiom and 3 examples to add'), findsOneWidget);
+    await tester.tap(find.text('Add to the set'));
     await tester.pumpAndSettle();
 
-    expect(asked.single, {'phrase': 'touch base', 'meaning': '', 'topic': 'Interview: teamwork', 'existing': ['My own one.']});
     expect(tester.widget<EditableText>(field('Meaning of idiom 1')).controller.text, 'check in briefly');
     expect(tester.widget<EditableText>(field('Examples for idiom 1')).controller.text,
-        'My own one.\nCan we touch base on Monday?\nI wanted to touch base about the role.');
-
-    await tester.enterText(field('Phrase of idiom 1'), 'nope');
-    await tester.pump();
-    await tester.tap(suggest);
-    await tester.pump();
-    expect(find.text('Add your Anthropic API key in Settings › Writing help first.'), findsOneWidget);
+        'My own one about touch base.\nI wanted to touch base about the next steps.\nI touched base with the team every Friday.');
+    expect(tester.widget<EditableText>(field('Phrase of idiom 2')).controller.text, 'loop in');
+    expect(find.text('1 idiom and 3 examples added'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
     await unmountApp(tester);
   });

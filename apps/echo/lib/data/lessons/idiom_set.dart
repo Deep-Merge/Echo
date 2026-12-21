@@ -125,38 +125,176 @@ const maxScriptLineChars = 300;
 
 String _clean(String s) => s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
 
-/// Reads idioms typed or pasted as text. A blank line starts the next idiom.
-/// Its first line is the phrase, optionally with its meaning after `=`, `:`,
-/// ` - ` or ` – `; the lines under it are example sentences. Bullets and
-/// numbering are ignored.
+/// Reads idioms typed or pasted as text, including an answer copied from
+/// ChatGPT or Claude. Each idiom is a line with the phrase and, after `=`,
+/// its meaning; the lines under it are example sentences.
 ///
 ///     touch base = make brief contact
 ///     I just wanted to touch base about the timeline.
 ///     Let's touch base next week.
 ///
-///     hit the ground running: start fast and well
+///     hit the ground running = start fast and well
 ///     - I'm ready to hit the ground running.
+///
+/// What chat apps add is ignored: code fences, bullets and numbering,
+/// **bold**, headings, quotation marks, labels such as "Example 1:", and
+/// the lines before and after the idioms ("Here are…", "Let me know…").
+/// Without any `=`, a blank line starts the next idiom and its first line
+/// is the phrase (the meaning may follow `:` or ` - `).
 List<Idiom> parseIdioms(String text) {
-  final blocks = text.replaceAll('\r\n', '\n').split(RegExp(r'\n\s*\n'));
+  final lines = [for (final l in text.replaceAll('\r\n', '\n').split('\n')) _tidyLine(l)];
+  final out = lines.any((l) => l != null && _isHeader(l)) ? _byHeaders(lines) : _byBlocks(lines);
+  return [for (final i in out) if (i.phrase.isNotEmpty) i.trimmed()];
+}
+
+/// One pasted line without its decoration; null for a blank line (or a
+/// code fence, which counts as one).
+String? _tidyLine(String raw) {
+  var l = raw.trim();
+  if (l.isEmpty || l.startsWith('```') || l.startsWith('~~~')) return null;
+  l = l
+      .replaceFirst(RegExp(r'^#{1,6}\s*'), '') // headings
+      .replaceFirst(RegExp(r'^>\s*'), '') // quotes
+      .replaceAll(RegExp(r'\*\*|__|`'), '') // bold, code
+      .replaceFirst(RegExp(r'^(?:[-*•·–—]|\(?\d{1,2}[.):]|\(?[a-hA-H][.)])\s+'), '') // bullets, numbering
+      .replaceFirst(RegExp(r'^(?:example|ex\.?|sentence)\s*\d*\s*[:.)-]\s*', caseSensitive: false), '')
+      .replaceFirst(RegExp(r'^(?:idiom|phrase|expression)\s*\d*\s*:\s*', caseSensitive: false), '')
+      .trim();
+  // Italic markers, then quotation marks around the whole line.
+  l = l.replaceAllMapped(RegExp(r'(^|\s)[*_](\S[^*_]*\S|\S)[*_](?=\s|[.,;:!?]|$)'), (m) => '${m[1]}${m[2]}');
+  final quoted = RegExp(r'^["“”„‘’\x27](.+)["“”‘’\x27]([.!?]?)$').firstMatch(l);
+  if (quoted != null && !quoted[1]!.contains(RegExp(r'["“”]'))) l = '${quoted[1]}${quoted[2]}';
+  l = _clean(l);
+  return l.isEmpty ? null : l;
+}
+
+bool _isHeader(String l) => l.contains('=');
+
+/// What chat apps put before a colon that is not an idiom.
+const _chatter = {'note', 'notes', 'tip', 'tips', 'ps', 'p.s.', 'example', 'examples', 'meaning', 'here you go', 'sure'};
+
+/// A line that only introduces what follows: "Examples:", "Here are five
+/// idioms:", "Meaning:".
+bool _isLabel(String l) => l.endsWith(':') && l.split(' ').length <= 8;
+
+String? _meaningLine(String l) => RegExp(r'^(?:meaning|means|definition)\s*[:=-]\s*(.+)$', caseSensitive: false).firstMatch(l)?[1];
+
+List<Idiom> _byHeaders(List<String?> lines) {
   final out = <Idiom>[];
-  for (final block in blocks) {
-    final lines = [
-      for (final l in block.split('\n'))
-        if (l.trim().isNotEmpty) l.trim().replaceFirst(RegExp(r'^(?:[-*•·]|\d+[.)])\s+'), ''),
-    ];
-    if (lines.isEmpty) continue;
-    final (phrase, meaning) = _splitMeaning(lines.first);
-    out.add(Idiom(phrase: phrase, meaning: meaning, examples: lines.sublist(1)).trimmed());
+  String? phrase;
+  var meaning = '';
+  var examples = <String>[];
+  // After a blank line, a line has to use the phrase to count as an example:
+  // that drops "Let me know if you want more!" under the last idiom.
+  var loose = false;
+  void flush() {
+    if (phrase != null) out.add(Idiom(phrase: phrase, meaning: meaning, examples: examples));
+  }
+
+  for (final l in lines) {
+    if (l == null) {
+      loose = true;
+      continue;
+    }
+    if (_isHeader(l)) {
+      flush();
+      final at = l.indexOf('=');
+      phrase = _clean(l.substring(0, at));
+      meaning = _clean(l.substring(at + 1));
+      examples = <String>[];
+      loose = false;
+      continue;
+    }
+    if (phrase == null || _isLabel(l)) continue; // before the first idiom
+    final m = _meaningLine(l);
+    if (m != null) {
+      if (meaning.isEmpty) meaning = _clean(m);
+      continue;
+    }
+    if (loose && phraseSpan(l.split(' '), phrase).isEmpty) {
+      // A next idiom written another way ("loop in: include"), or chatter.
+      final (p2, m2) = _splitMeaning(l.endsWith(':') ? l.substring(0, l.length - 1) : l);
+      final bare = m2.isEmpty && !RegExp(r'[.!?]$').hasMatch(l); // "on the same page"
+      if ((m2.isNotEmpty || bare) && p2.split(' ').length <= 6 && !_chatter.contains(p2.toLowerCase())) {
+        flush();
+        phrase = p2;
+        meaning = m2;
+        examples = <String>[];
+        loose = false;
+      }
+      continue;
+    }
+    examples.add(l);
+  }
+  flush();
+  return out;
+}
+
+List<Idiom> _byBlocks(List<String?> lines) {
+  final blocks = <List<String>>[[]];
+  for (final l in lines) {
+    if (l == null) {
+      if (blocks.last.isNotEmpty) blocks.add([]);
+    } else {
+      blocks.last.add(l);
+    }
+  }
+  final out = <Idiom>[];
+  for (final b in blocks) {
+    // "Here are five idioms:" on its own is no idiom.
+    if (b.isEmpty || (b.length == 1 && _isLabel(b.first))) continue;
+    final rows = b;
+    final (phrase, meaning) = _splitMeaning(rows.first.endsWith(':') ? rows.first.substring(0, rows.first.length - 1) : rows.first);
+    var m = meaning;
+    final examples = <String>[];
+    for (final l in rows.skip(1)) {
+      final mm = _meaningLine(l);
+      if (mm != null && m.isEmpty) {
+        m = _clean(mm);
+      } else if (!_isLabel(l)) {
+        examples.add(l);
+      }
+    }
+    out.add(Idiom(phrase: phrase, meaning: m, examples: examples));
   }
   return out;
 }
 
 (String, String) _splitMeaning(String line) {
-  for (final sep in [' = ', '=', ' – ', ' — ', ' - ', ': ']) {
+  for (final sep in [' – ', ' — ', ' - ', ': ']) {
     final at = line.indexOf(sep);
     if (at > 0) return (line.substring(0, at).trim(), line.substring(at + sep.length).trim());
   }
   return (line, '');
+}
+
+String _key(String s) => s.toLowerCase().replaceAll(RegExp('[‘’`´]'), "'").replaceAll(RegExp(r"[^a-z0-9' ]"), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// [pasted] folded into [current]: an idiom already there gets the examples
+/// it doesn't have (and a meaning, if it had none); the others are added.
+/// Empty cards make room. Returns the set and what changed.
+({List<Idiom> idioms, int added, int examples}) mergeIdioms(List<Idiom> current, List<Idiom> pasted) {
+  final out = [for (final i in current) if (!i.isEmpty) i];
+  var added = 0, examples = 0;
+  for (final p in pasted) {
+    final at = out.indexWhere((i) => _key(i.phrase) == _key(p.phrase));
+    if (at < 0) {
+      out.add(p);
+      added++;
+      examples += p.examples.length;
+      continue;
+    }
+    final have = out[at];
+    final known = {for (final e in have.examples) _key(e)};
+    final fresh = [for (final e in p.examples) if (e.trim().isNotEmpty && known.add(_key(e))) e];
+    examples += fresh.length;
+    out[at] = Idiom(
+      phrase: have.phrase,
+      meaning: have.meaning.trim().isEmpty ? p.meaning : have.meaning,
+      examples: [...have.examples.where((e) => e.trim().isNotEmpty), ...fresh],
+    );
+  }
+  return (idioms: out, added: added, examples: examples);
 }
 
 /// Where a sentence of a script lesson sits: which idiom, and whether it is

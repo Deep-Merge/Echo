@@ -245,15 +245,5 @@ class LinkClient {
         return j['lessonId'] as String;
       });
 
-  /// Example sentences for a phrase, written on the PC.
-  Future<Map<String, dynamic>> suggest(Map<String, dynamic> request) => _guard(() async {
-        final req = await _open('POST', '/suggest');
-        final body = utf8.encode(jsonEncode(request));
-        req.headers.contentType = ContentType.json;
-        req.contentLength = body.length;
-        req.add(body);
-        return _readJson(await req.close().timeout(const Duration(seconds: 100)));
-      });
-
   void close() => _http.close(force: true);
 }
