@@ -14,6 +14,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/coach.dart';
 import '../../practice/prosody.dart';
+import 'coach_panel.dart';
 import 'melody_axis.dart';
 import 'sentence_marks.dart';
 import 'stage.dart' show TakeOverlay;
@@ -376,12 +377,33 @@ class _MelodyPainter extends CustomPainter {
     }
     final c = cue;
     if (c != null && c.refEndUs > t0 && c.refStartUs < t1) {
+      // The part of the line the coach's tip is about, labelled with the tip.
+      // A tip on most of the line (range, pace) is only outlined.
       final rect = RRect.fromLTRBR(x(c.refStartUs) - 6, top - 10, x(c.refEndUs) + 6, bottom + 2, const Radius.circular(10));
-      canvas.drawRRect(rect, Paint()..color = p.caution.withValues(alpha: 0.10));
+      final broad = rect.width > size.width * 0.5;
+      canvas.drawRRect(rect, Paint()..color = p.caution.withValues(alpha: broad ? 0.04 : 0.10));
       canvas.drawRRect(rect, Paint()
-        ..color = p.caution.withValues(alpha: 0.55)
+        ..color = p.caution.withValues(alpha: broad ? 0.35 : 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2);
+      final tag = TextPainter(
+        text: TextSpan(
+          text: c.positive ? dimensionLabel(c.category) : 'Tip · ${dimensionLabel(c.category)}',
+          style: caption.copyWith(fontSize: 11, color: p.caution, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
+      final tagRect = RRect.fromLTRBR(rect.left + 10, rect.top - tag.height / 2 - 2, rect.left + 10 + tag.width + 12,
+          rect.top + tag.height / 2 + 2, const Radius.circular(6));
+      if (tagRect.right < size.width) {
+        canvas.drawRRect(tagRect, Paint()..color = p.surface1);
+        canvas.drawRRect(tagRect, Paint()
+          ..color = p.caution.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+        tag.paint(canvas, Offset(tagRect.left + 6, tagRect.top + 2));
+      }
     }
 
     // The speaker's usual pitch.
