@@ -21602,11 +21602,19 @@ static ma_result ma_context_get_MMDevice__wasapi(ma_context* pContext, ma_device
     over to a single thread to make everything safer, but in the meantime while we wait for that to come online I'm
     happy enough to use this hack instead.
     */
-    ma_CoInitializeEx(pContext, NULL, MA_COINIT_VALUE);
+    /*
+    ECHO PATCH: only undo an initialization this call made. On a thread that is
+    already a single-threaded apartment (a GUI thread), CoInitializeEx fails
+    with RPC_E_CHANGED_MODE and adds no reference, so the unconditional
+    CoUninitialize tore down the host's COM and broke its file dialogs.
+    */
     {
+        HRESULT hrInit = ma_CoInitializeEx(pContext, NULL, MA_COINIT_VALUE);
         hr = ma_CoCreateInstance(pContext, &MA_CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL, &MA_IID_IMMDeviceEnumerator, (void**)&pDeviceEnumerator);
+        if (SUCCEEDED(hrInit)) {
+            ma_CoUninitialize(pContext);
+        }
     }
-    ma_CoUninitialize(pContext);
 
     if (FAILED(hr)) {   /* <-- This is checking the call above to ma_CoCreateInstance(). */
         ma_log_postf(ma_context_get_log(pContext), MA_LOG_LEVEL_ERROR, "[WASAPI] Failed to create IMMDeviceEnumerator.\n");
