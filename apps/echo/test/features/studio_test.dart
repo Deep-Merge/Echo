@@ -9,6 +9,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:echo/app/app.dart';
 import 'package:echo/app/destinations.dart';
 import 'package:echo/data/db/database.dart' show LessonsCompanion;
+import 'package:echo/features/library/lesson_card.dart';
+import 'package:echo/features/library/library_data.dart';
 import 'package:echo/design/components/components.dart';
 import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
@@ -112,6 +114,42 @@ void main() {
     expect(find.text('No lesson to practice yet'), findsNothing);
     expect(find.text('Sentence 1 of 2'), findsOneWidget);
     expect(find.textContaining('MORNING STAND-UP'), findsOneWidget, reason: 'L1 was opened last, so it beats the newer-made L2');
+    await unmountApp(tester);
+  });
+
+  testWidgets('a lesson reopens at the sentence where the learner stopped', (tester) async {
+    final (data, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    expect(find.text('Sentence 1 of 2'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 2 of 2'), findsOneWidget);
+    await unmountApp(tester);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
+      child: EchoApp(initialLocation: studioPath('L1')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 2 of 2'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('the Library counts practised and matched sentences per lesson', (tester) async {
+    final (data, _, _) = await pumpStudio(tester, take: fallingMorning);
+    Future<LessonSummary> summary() async => (await lessonSummaries(data.db).get()).single;
+    var l = await summary();
+    expect((l.sentences, l.practised, l.matched), (2, 0, 0));
+    expect(PracticeProgress.text(l), '2 sentences · not started');
+
+    await key(tester, LogicalKeyboardKey.enter);
+    await settleRound(tester);
+    l = await summary();
+    expect((l.practised, l.matched), (1, 0), reason: 'the take missed the melody');
+    expect(PracticeProgress.text(l), '1 of 2 sentences practised');
+
+    await data.db.customStatement("UPDATE comparisons SET metrics_json = '{\"cue\":\"match.melody\"}'");
+    l = await summary();
+    expect(PracticeProgress.text(l), '1 of 2 sentences practised · 1 matched');
     await unmountApp(tester);
   });
 

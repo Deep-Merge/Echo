@@ -137,6 +137,10 @@ class LessonCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (lesson.openable && lesson.sentences > 0) ...[
+                    const SizedBox(height: Space.x3),
+                    PracticeProgress(lesson: lesson),
+                  ],
                   if (lesson.preparing) ...[
                     const SizedBox(height: Space.x3),
                     _Progress(
@@ -230,10 +234,59 @@ class LessonCard extends ConsumerWidget {
 
   String _statusText() => switch (lesson.status) {
     'preparing' => 'Preparing: ${job?.label ?? 'waiting'}',
-    'needs_review' => 'Some words need checking',
+    'needs_review' => 'Some words need checking. ${PracticeProgress.text(lesson)}',
     'failed' => 'Import failed',
-    _ => 'Ready',
+    _ => 'Ready. ${PracticeProgress.text(lesson)}',
   };
+}
+
+/// How far through a lesson the learner is: sentences practised (and, of
+/// those, matched) out of all, as a line and a two-tone bar.
+class PracticeProgress extends StatelessWidget {
+  const PracticeProgress({super.key, required this.lesson});
+  final LessonSummary lesson;
+
+  static String text(LessonSummary l) {
+    if (l.practised == 0) return '${l.sentences} ${l.sentences == 1 ? 'sentence' : 'sentences'} · not started';
+    final done = l.practised >= l.sentences ? 'All ${l.sentences} sentences practised' : '${l.practised} of ${l.sentences} sentences practised';
+    return l.matched > 0 ? '$done · ${l.matched} matched' : done;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final n = lesson.sentences;
+    final practised = (lesson.practised / n).clamp(0.0, 1.0);
+    final matched = (lesson.matched / n).clamp(0.0, practised);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text(lesson),
+          style: echo.text.caption.copyWith(color: p.textSecondary),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: Space.x2),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: Radii.pill,
+            child: SizedBox(
+              height: 4,
+              child: LayoutBuilder(
+                builder: (context, c) => Stack(children: [
+                  Positioned.fill(child: ColoredBox(color: p.surface3)),
+                  Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * practised, child: ColoredBox(color: p.learner)),
+                  Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * matched, child: ColoredBox(color: p.reference)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Progress extends StatelessWidget {

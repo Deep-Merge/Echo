@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:echo_native/echo_native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import '../../app/clock.dart';
 import '../../app/preferences.dart';
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
+import '../../data/db/database.dart' show LessonsCompanion;
 import '../../platform/studio_audio.dart';
 import '../../platform/worker/worker_client.dart';
 import '../../platform/worker/worker_provider.dart';
@@ -285,8 +287,9 @@ class StudioController extends Notifier<StudioState> {
     final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
     final hints = _savedHints();
     final countdownMs = ref.read(sharedPreferencesProvider).getInt(_countdownKey) ?? 1000;
+    final at = l.resumeSentence.clamp(0, l.sentences.length - 1);
     final load = _audio?.loadReference(l.audioPath);
-    if (load == null) return StudioState(hints: hints, countdownMs: countdownMs);
+    if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs);
     _ready = load;
     load.then(
       (_) {
@@ -296,7 +299,7 @@ class StudioController extends Notifier<StudioState> {
         if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
       },
     );
-    return StudioState(loadingAudio: true, hints: hints, countdownMs: countdownMs);
+    return StudioState(sentence: at, loadingAudio: true, hints: hints, countdownMs: countdownMs);
   }
 
   Set<Hint> _savedHints() {
@@ -395,6 +398,15 @@ class StudioController extends Notifier<StudioState> {
     if (i < 0 || i >= lesson.sentences.length) return;
     _reset(notice: null);
     state = state.copyWith(sentence: i, group: null, loop: null, buildStep: 0);
+    _savePosition(i);
+  }
+
+  /// Remembers the sentence, so the lesson reopens where the learner stopped.
+  void _savePosition(int i) {
+    final db = ref.read(databaseProvider);
+    (db.update(db.lessons)..where((l) => l.id.equals(lessonId)))
+        .write(LessonsCompanion(lastPositionJson: Value(positionJson(i, lesson.sentences[i].id))))
+        .ignore();
   }
 
   void selectGroup(int? g) {

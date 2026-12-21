@@ -43,6 +43,7 @@ class StudioLesson {
     required this.baselines,
     required this.sentences,
     required this.speakerLabels,
+    this.resumeSentence = 0,
   });
 
   final String lessonId;
@@ -58,6 +59,9 @@ class StudioLesson {
   final Map<String?, double> baselines;
   final List<StudioSentence> sentences;
   final Map<String, String> speakerLabels;
+
+  /// The sentence the learner was on when they last left this lesson.
+  final int resumeSentence;
 
   late final _tracks = <String?, ProsodyTrack>{};
 
@@ -160,8 +164,28 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
     },
     sentences: sentences,
     speakerLabels: {for (final sp in speakers) sp.id: sp.label},
+    resumeSentence: resumeIndex(lesson.lastPositionJson, sentences),
   );
 }
+
+/// Where to reopen a lesson, from what [positionJson] recorded: the same
+/// sentence by id (the transcript may have been edited since), else the same
+/// number, else the start.
+int resumeIndex(String? positionJson, List<StudioSentence> sentences) {
+  if (positionJson == null || sentences.isEmpty) return 0;
+  try {
+    final m = jsonDecode(positionJson) as Map;
+    final byId = sentences.indexWhere((s) => s.id == m['sentence_id']);
+    if (byId >= 0) return byId;
+    final n = m['sentence'];
+    return n is int ? n.clamp(0, sentences.length - 1) : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/// The JSON [resumeIndex] reads back.
+String positionJson(int sentence, String sentenceId) => jsonEncode({'sentence': sentence, 'sentence_id': sentenceId});
 
 /// Practice state of a segment, for the groups column.
 enum UnitStatus { fresh, practiced, matchedWithHelp, recalled }
@@ -172,10 +196,11 @@ final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitSta
   final db = ref.watch(databaseProvider);
   return db
       .customSelect(
-        'SELECT a.segment_id AS s, a.mode AS m, c.metrics_json AS j FROM attempts a '
-        'LEFT JOIN comparisons c ON c.attempt_id = a.id WHERE a.revision_id = ?',
+        'SELECT a.segment_id AS s, a.mode AS m, c.metrics_json AS j, sg.type AS t, sg.parent_id AS parent FROM attempts a '
+        'LEFT JOIN comparisons c ON c.attempt_id = a.id LEFT JOIN segments sg ON sg.id = a.segment_id '
+        'WHERE a.revision_id = ?',
         variables: [Variable.withString(revisionId)],
-        readsFrom: {db.attempts, db.comparisons},
+        readsFrom: {db.attempts, db.comparisons, db.segments},
       )
       .watch()
       .map((rows) {
@@ -187,9 +212,16 @@ final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitSta
       final s = !matched
           ? UnitStatus.practiced
           : (r.read<String>('m') == 'blind_recall' ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
-      final id = r.read<String>('s');
-      final old = out[id];
-      if (old == null || s.index > old.index) out[id] = s;
+      void raise(String id, UnitStatus s) {
+        final old = out[id];
+        if (old == null || s.index > old.index) out[id] = s;
+      }
+
+      raise(r.read<String>('s'), s);
+      // Practising part of a sentence counts as practising the sentence; a
+      // match only counts for the part that matched.
+      final parent = r.readNullable<String>('parent');
+      if (r.readNullable<String>('t') == 'group' && parent != null) raise(parent, UnitStatus.practiced);
     }
     return out;
   });

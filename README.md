@@ -114,7 +114,7 @@ Not yet verified / known limitations:
 
 ## D4 status (2026-12-20)
 
-Practise a lesson: **Library → open a lesson** (lessons with flagged words open in the Editor first). After that, **Studio** in the sidebar reopens the lesson you practised last. Keys in the Studio:
+Practise a lesson: **Library → open a lesson** (lessons with flagged words open in the Editor first). After that, **Studio** in the sidebar reopens the lesson you practised last, at the sentence where you stopped. Each Library card shows how many of its sentences you have practised and matched. Keys in the Studio:
 
 | Key | Action |
 |---|---|
@@ -145,7 +145,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 181 Flutter tests and 93 worker tests pass; the Windows debug build runs.
+- 183 Flutter tests and 93 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

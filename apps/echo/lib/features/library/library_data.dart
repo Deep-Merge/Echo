@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Selectable;
 import 'package:echo_native/echo_native.dart' show FeatureFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
+import '../../data/db/database.dart' show EchoDatabase;
 import '../../platform/worker/worker_client.dart';
 
 /// Everything a Library card shows, from one query.
@@ -28,6 +30,9 @@ class LessonSummary {
     this.jobStage,
     this.jobProgress,
     this.jobError,
+    this.sentences = 0,
+    this.practised = 0,
+    this.matched = 0,
   });
 
   final String id;
@@ -47,6 +52,13 @@ class LessonSummary {
   final double? jobProgress;
   final WorkerException? jobError;
 
+  /// Practice progress: sentences in the lesson, those with at least one
+  /// take (of the sentence or a part of it), and those a whole-sentence
+  /// take matched.
+  final int sentences;
+  final int practised;
+  final int matched;
+
   bool get preparing => status == 'preparing';
   bool get failed => status == 'failed';
   bool get needsReview => status == 'needs_review';
@@ -59,15 +71,25 @@ class LessonSummary {
   }
 }
 
-final lessonSummariesProvider = StreamProvider<List<LessonSummary>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db
-      .customSelect(
-        '''
+final lessonSummariesProvider = StreamProvider<List<LessonSummary>>((ref) => lessonSummaries(ref.watch(databaseProvider)).watch());
+
+/// Every lesson but the archived, most recently opened first.
+Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
+    .customSelect(
+      '''
         SELECT l.id, l.title, l.status, l.source_type, l.favorite, l.created_at,
                (SELECT COUNT(*) FROM speakers s WHERE s.lesson_id = l.id) AS speakers,
                m.duration_us, ft.cache_path AS features, r.spoken_text,
-               j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error
+               j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
+               (SELECT COUNT(*) FROM segments s
+                 WHERE s.revision_id = l.active_revision_id AND s.type = 'sentence') AS sentences,
+               (SELECT COUNT(DISTINCT CASE WHEN s.type = 'sentence' THEN s.id ELSE s.parent_id END)
+                  FROM attempts a JOIN segments s ON s.id = a.segment_id
+                 WHERE a.revision_id = l.active_revision_id AND s.type IN ('sentence', 'group')) AS practised,
+               (SELECT COUNT(DISTINCT s.id)
+                  FROM attempts a JOIN segments s ON s.id = a.segment_id JOIN comparisons c ON c.attempt_id = a.id
+                 WHERE a.revision_id = l.active_revision_id AND s.type = 'sentence'
+                   AND json_extract(c.metrics_json, '\$.cue') LIKE 'match.%') AS matched
         FROM lessons l
         LEFT JOIN revisions r ON r.id = l.active_revision_id
         LEFT JOIN media_items m ON m.id = r.media_id
@@ -76,29 +98,29 @@ final lessonSummariesProvider = StreamProvider<List<LessonSummary>>((ref) {
         WHERE l.status != 'archived'
         ORDER BY COALESCE(l.last_opened_at, l.created_at) DESC
         ''',
-        readsFrom: {db.lessons, db.speakers, db.revisions, db.mediaItems, db.featureTracks, db.jobs},
-      )
-      .watch()
-      .map((rows) => [
-            for (final r in rows)
-              LessonSummary(
-                id: r.read<String>('id'),
-                title: r.read<String>('title'),
-                status: r.read<String>('status'),
-                sourceType: r.read<String>('source_type'),
-                favorite: r.read<bool>('favorite'),
-                createdAt: r.read<DateTime>('created_at'),
-                speakers: r.read<int>('speakers'),
-                durationUs: r.readNullable<int>('duration_us'),
-                featuresPath: r.readNullable<String>('features'),
-                text: r.readNullable<String>('spoken_text'),
-                jobId: r.readNullable<String>('job_id'),
-                jobStage: r.readNullable<String>('job_stage'),
-                jobProgress: r.readNullable<double>('job_progress'),
-                jobError: _error(r.readNullable<String>('job_error')),
-              ),
-          ]);
-});
+      readsFrom: {db.lessons, db.speakers, db.revisions, db.mediaItems, db.featureTracks, db.jobs, db.segments, db.attempts, db.comparisons},
+    )
+    .map(
+      (r) => LessonSummary(
+        id: r.read<String>('id'),
+        title: r.read<String>('title'),
+        status: r.read<String>('status'),
+        sourceType: r.read<String>('source_type'),
+        favorite: r.read<bool>('favorite'),
+        createdAt: r.read<DateTime>('created_at'),
+        speakers: r.read<int>('speakers'),
+        durationUs: r.readNullable<int>('duration_us'),
+        featuresPath: r.readNullable<String>('features'),
+        text: r.readNullable<String>('spoken_text'),
+        jobId: r.readNullable<String>('job_id'),
+        jobStage: r.readNullable<String>('job_stage'),
+        jobProgress: r.readNullable<double>('job_progress'),
+        jobError: _error(r.readNullable<String>('job_error')),
+        sentences: r.read<int>('sentences'),
+        practised: r.read<int>('practised'),
+        matched: r.read<int>('matched'),
+      ),
+    );
 
 WorkerException? _error(String? json) {
   if (json == null) return null;
