@@ -45,20 +45,6 @@ class TransportBar extends StatelessWidget {
           },
           onChanged: controller.setSource,
         ),
-      Tooltip(
-        message: 'How many times Play repeats (keys 1–5)',
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.repeat2, size: 16, color: p.textSecondary),
-          const SizedBox(width: Space.x2),
-          EchoSelect<int>(
-            semanticLabel: 'Repeat count',
-            width: context.scaled(92),
-            value: state.repeats,
-            options: [for (final n in repeatChoices) SelectOption(n, n == 0 ? 'Loop' : '×$n')],
-            onChanged: controller.setRepeats,
-          ),
-        ]),
-      ),
       Row(mainAxisSize: MainAxisSize.min, children: [
         EchoIconButton(icon: LucideIcons.minus, tooltip: 'Slower ([)', onPressed: () => controller.stepSpeed(-1)),
         SizedBox(
@@ -71,9 +57,24 @@ class TransportBar extends StatelessWidget {
     ];
 
     final playing = state.playing;
+    final repeats = state.repeats;
+    final sentences = controller.lesson.sentences.length;
     final center = Row(mainAxisSize: MainAxisSize.min, children: [
-      EchoIconButton(icon: LucideIcons.chevronLeft, tooltip: 'Previous sentence (←)', onPressed: state.busy ? null : () => controller.stepSentence(-1)),
-      const SizedBox(width: Space.x2),
+      EchoButton(
+        label: 'Previous',
+        icon: LucideIcons.chevronLeft,
+        tooltip: 'Previous sentence (←)',
+        onPressed: state.busy || state.sentence == 0 ? null : () => controller.stepSentence(-1),
+      ),
+      const SizedBox(width: Space.x3),
+      EchoButton(
+        label: repeats == 0 ? 'Repeating' : (repeats > 1 ? 'Repeat ×$repeats' : 'Repeat'),
+        icon: LucideIcons.repeat,
+        variant: repeats == 0 ? EchoButtonVariant.primary : EchoButtonVariant.secondary,
+        tooltip: repeats == 0 ? 'Play the sentence once (keys 1–5 set a count)' : 'Play the sentence over and over until you stop it',
+        onPressed: controller.toggleRepeat,
+      ),
+      const SizedBox(width: Space.x3),
       Pressable(
         onPressed: state.busy && !playing ? null : controller.togglePlay,
         tooltip: playing ? 'Stop (Space)' : 'Play: ${controller.playScope().label} (Space)',
@@ -112,10 +113,17 @@ class TransportBar extends StatelessWidget {
           ),
         ),
       ],
-      const SizedBox(width: Space.x2),
-      EchoIconButton(icon: LucideIcons.chevronRight, tooltip: 'Next sentence (→)', onPressed: state.busy ? null : () => controller.stepSentence(1)),
       const SizedBox(width: Space.x3),
-      PlayScope(state: state, controller: controller),
+      EchoButton(
+        label: 'Next',
+        trailingIcon: LucideIcons.chevronRight,
+        tooltip: 'Next sentence (→)',
+        onPressed: state.busy || state.sentence >= sentences - 1 ? null : () => controller.stepSentence(1),
+      ),
+      if (controller.playScope().narrowed) ...[
+        const SizedBox(width: Space.x3),
+        PlayScope(state: state, controller: controller),
+      ],
     ]);
 
     final trailing = [

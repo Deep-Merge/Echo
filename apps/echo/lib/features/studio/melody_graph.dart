@@ -98,10 +98,11 @@ class _MelodyGraphState extends State<MelodyGraph> {
       final unitWords = widget.controller.wordsOf(widget.unit);
       final unitSpan = (unitWords.first.startUs - unitLeadUs, unitWords.last.endUs + unitTailUs);
 
+      // Only when practice is narrowed to part of the sentence.
       String title() {
         final u = widget.unit;
         final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
-        if (u.first == 0 && u.end == s.words.length) return 'Whole sentence';
+        if (u.first == 0 && u.end == s.words.length) return '';
         if (ga == gb) return 'Thought group ${ga + 1} of ${s.groups.length}';
         return 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
       }

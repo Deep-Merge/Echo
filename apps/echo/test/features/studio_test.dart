@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:echo/app/app.dart';
+import 'package:echo/design/components/components.dart';
 import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
 import 'package:echo/features/studio/stage_layout.dart';
@@ -302,9 +303,34 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('Repeat plays the sentence over and over; Previous and Next go sentence by sentence', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    expect(tester.widget<EchoButton>(find.widgetWithText(EchoButton, 'Previous')).onPressed, isNull, reason: 'already on the first sentence');
+    await tester.tap(find.widgetWithText(EchoButton, 'Repeat'));
+    await tester.pump();
+    expect(find.widgetWithText(EchoButton, 'Repeating'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.space);
+    expect(audio.plans.last.$2, 0, reason: 'until stopped');
+    final item = audio.lastPlan.single;
+    expect((item.startUs, item.endUs), (500000 - unitLeadUs, 2000000 + unitTailUs), reason: 'the whole sentence');
+    await tester.tap(find.widgetWithText(EchoButton, 'Repeating'));
+    await tester.pump();
+    expect(audio.plans.last.$2, 1, reason: 'switching off while playing carries on once');
+    await key(tester, LogicalKeyboardKey.space);
+
+    await tester.tap(find.widgetWithText(EchoButton, 'Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 2 of 2'), findsOneWidget);
+    expect(tester.widget<EchoButton>(find.widgetWithText(EchoButton, 'Next')).onPressed, isNull, reason: 'the last sentence');
+    await tester.tap(find.widgetWithText(EchoButton, 'Previous'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 1 of 2'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('a click that wobbles is not a loop; Play says what it plays and ✕ goes back to the sentence', (tester) async {
     final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
-    expect(find.text('Whole sentence'), findsWidgets);
+    expect(find.text('Whole sentence'), findsNothing, reason: 'said only when practice is narrowed');
     final at = tester.getCenter(onStage('morning,'));
     await tester.dragFrom(at, const Offset(10, 2));
     await tester.pumpAndSettle();

@@ -76,7 +76,6 @@ const contextUs = 150000;
 const unitLeadUs = 60000;
 const unitTailUs = 120000;
 
-const repeatChoices = [1, 2, 3, 5, 0]; // 0 = until stopped
 const speedChoices = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0, 1.1, 1.25];
 
 /// Words [first, end) of a sentence: what is played and practiced.
@@ -439,6 +438,23 @@ class StudioController extends Notifier<StudioState> {
   void cycleSource() => setSource(PlaySource.values[(state.source.index + 1) % PlaySource.values.length]);
 
   void setRepeats(int n) => state = state.copyWith(repeats: n);
+
+  int _countBeforeRepeat = 1;
+
+  /// The Repeat button: play over and over until stopped, or back to the
+  /// count from before. A sentence already playing carries on in the new way.
+  void toggleRepeat() {
+    if (state.repeats == 0) {
+      setRepeats(_countBeforeRepeat);
+    } else {
+      _countBeforeRepeat = state.repeats;
+      setRepeats(0);
+    }
+    if (state.playing && !state.busy) {
+      stop();
+      play();
+    }
+  }
   void setGapMs(int ms) => state = state.copyWith(gapMs: ms.clamp(0, 3000));
 
   void setCountdownMs(int ms) {
