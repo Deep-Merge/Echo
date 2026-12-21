@@ -46,13 +46,18 @@ class TransportBar extends StatelessWidget {
           onChanged: controller.setSource,
         ),
       Tooltip(
-        message: 'Repeat count (1–5 keys)',
-        child: SegmentedControl<int>(
-          segments: repeatChoices,
-          value: state.repeats,
-          labelBuilder: (n) => n == 0 ? 'Loop' : '×$n',
-          onChanged: controller.setRepeats,
-        ),
+        message: 'How many times Play repeats (keys 1–5)',
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(LucideIcons.repeat2, size: 16, color: p.textSecondary),
+          const SizedBox(width: Space.x2),
+          EchoSelect<int>(
+            semanticLabel: 'Repeat count',
+            width: context.scaled(92),
+            value: state.repeats,
+            options: [for (final n in repeatChoices) SelectOption(n, n == 0 ? 'Loop' : '×$n')],
+            onChanged: controller.setRepeats,
+          ),
+        ]),
       ),
       Row(mainAxisSize: MainAxisSize.min, children: [
         EchoIconButton(icon: LucideIcons.minus, tooltip: 'Slower ([)', onPressed: () => controller.stepSpeed(-1)),
@@ -71,7 +76,7 @@ class TransportBar extends StatelessWidget {
       const SizedBox(width: Space.x2),
       Pressable(
         onPressed: state.busy && !playing ? null : controller.togglePlay,
-        tooltip: playing ? 'Stop (Space)' : 'Play (Space)',
+        tooltip: playing ? 'Stop (Space)' : 'Play: ${controller.playScope().label} (Space)',
         semanticLabel: playing ? 'Stop' : 'Play',
         borderRadius: BorderRadius.circular(999),
         pressScale: 0.95,
@@ -109,6 +114,8 @@ class TransportBar extends StatelessWidget {
       ],
       const SizedBox(width: Space.x2),
       EchoIconButton(icon: LucideIcons.chevronRight, tooltip: 'Next group (→)', onPressed: state.busy ? null : () => controller.stepGroup(1)),
+      const SizedBox(width: Space.x3),
+      PlayScope(state: state, controller: controller),
     ]);
 
     final trailing = [
@@ -204,6 +211,56 @@ class TimingButton extends StatelessWidget {
           variant: EchoButtonVariant.ghost,
           onPressed: () => menu.isOpen ? menu.close() : menu.open(),
         ),
+      ),
+    );
+  }
+}
+
+/// What Play plays: the whole sentence, one group, or a loop. When it is
+/// narrowed, ✕ goes back to the whole sentence.
+class PlayScope extends StatelessWidget {
+  const PlayScope({super.key, required this.state, required this.controller});
+  final StudioState state;
+  final StudioController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final scope = controller.playScope();
+    final icon = state.loop != null ? LucideIcons.repeat : (scope.narrowed ? LucideIcons.squareDashed : LucideIcons.textAlignStart);
+    final color = state.loop != null ? p.caution : p.textSecondary;
+    final label = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: context.scaled(190)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: Space.x2),
+        Flexible(
+          child: Text(scope.label, overflow: TextOverflow.ellipsis, style: echo.text.caption.copyWith(color: color)),
+        ),
+      ]),
+    );
+    if (!scope.narrowed) {
+      return Semantics(label: 'Play plays: ${scope.label}', child: label);
+    }
+    return Pressable(
+      onPressed: state.busy ? null : controller.playWholeSentence,
+      tooltip: 'Play the whole sentence again (Esc clears a loop)',
+      semanticLabel: 'Play plays: ${scope.label}. Back to the whole sentence',
+      borderRadius: Radii.input,
+      builder: (context, s) => AnimatedContainer(
+        duration: echo.motion(Motion.fast),
+        padding: const EdgeInsets.symmetric(horizontal: Space.x3, vertical: Space.x2),
+        decoration: BoxDecoration(
+          color: s.hovered ? p.surface3 : p.surface2,
+          borderRadius: Radii.input,
+          border: Border.all(color: state.loop != null ? p.caution.withValues(alpha: 0.5) : p.lineStrong),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          label,
+          const SizedBox(width: Space.x2),
+          Icon(LucideIcons.x, size: 14, color: p.textSecondary),
+        ]),
       ),
     );
   }

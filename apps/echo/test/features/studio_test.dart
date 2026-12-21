@@ -280,6 +280,30 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('a click that wobbles is not a loop; Play says what it plays and ✕ goes back to the sentence', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    expect(find.text('Whole sentence'), findsWidgets);
+    final at = tester.getCenter(onStage('morning,'));
+    await tester.dragFrom(at, const Offset(10, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear loop'), findsNothing, reason: 'a 10 px wobble while clicking');
+
+    // Double-clicking a word repeats its group, and Play now plays that group.
+    await tester.tap(onStage('morning,'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(onStage('morning,'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Group 1 of 2'), findsOneWidget);
+    await tester.tap(find.text('Group 1 of 2'));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.space);
+    final item = audio.lastPlan.single;
+    expect((item.startUs, item.endUs), (500000 - unitLeadUs, 2000000 + unitTailUs), reason: 'the whole sentence again');
+    await key(tester, LogicalKeyboardKey.space);
+    await unmountApp(tester);
+  });
+
   group('regression 6: seek, loop and speed stay in sync', () {
     testWidgets('dragging across words loops them with their first and last sounds', (tester) async {
       final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
@@ -288,6 +312,7 @@ void main() {
       await tester.dragFrom(from, to - from);
       await tester.pumpAndSettle();
       expect(find.text('Clear loop'), findsOneWidget);
+      expect(find.text('Loop: ‘Good morning, everyone.’'), findsOneWidget, reason: 'next to Play: what it will play');
       for (final speed in [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.bracketRight]) {
         await key(tester, LogicalKeyboardKey.space);
         final item = audio.lastPlan.single;

@@ -63,6 +63,9 @@ enum Hint {
 const _hintsKey = 'studio.hints';
 const _countdownKey = 'studio.countdownMs';
 
+/// How far the mouse must travel across the graph before a drag makes a loop.
+const loopDragMin = 24.0;
+
 /// Countdown choices before recording, in ms (0: record at once).
 const countdownChoices = [0, 500, 1000, 1500, 3000];
 
@@ -454,6 +457,32 @@ class StudioController extends Notifier<StudioState> {
     var i = speedChoices.indexWhere((s) => s >= state.speed - 1e-6);
     if (i < 0) i = speedChoices.length - 1;
     setSpeed(speedChoices[(i + delta).clamp(0, speedChoices.length - 1)]);
+  }
+
+  /// What Play plays now, in words.
+  ({String label, bool narrowed}) playScope() {
+    final s = sentence;
+    final loop = state.loop;
+    if (loop != null) {
+      final words = [
+        for (final w in s.words)
+          if ((w.startUs + w.endUs) ~/ 2 >= loop.$1 && (w.startUs + w.endUs) ~/ 2 <= loop.$2) w.text,
+      ];
+      final text = words.length <= 3 ? words.join(' ') : '${words.first} … ${words.last}';
+      return (label: words.isEmpty ? 'Loop' : 'Loop: ‘$text’', narrowed: true);
+    }
+    if (state.mode == PracticeMode.buildUp) return (label: 'Build-up step ${state.buildStep + 1}', narrowed: false);
+    final g = state.group;
+    if (g != null && g < s.groups.length && s.groups.length > 1) {
+      return (label: 'Group ${g + 1} of ${s.groups.length}', narrowed: true);
+    }
+    return (label: 'Whole sentence', narrowed: false);
+  }
+
+  /// Back to playing the whole sentence: no loop, no single group.
+  void playWholeSentence() {
+    state = state.copyWith(loop: null);
+    if (state.mode != PracticeMode.buildUp) selectGroup(null);
   }
 
   void setLoop((int, int)? span) {

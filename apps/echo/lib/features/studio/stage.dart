@@ -117,6 +117,7 @@ class _StageViewState extends State<StudioStage> {
   double _zoom = 1;
   (int, double)? _hover; // row, x
   (int, int)? _drag; // row, word index where a loop drag started
+  double _dragX = 0;
 
   StudioSentence get _sentence => widget.lesson.sentences[widget.state.sentence];
 
@@ -223,10 +224,13 @@ class _StageViewState extends State<StudioStage> {
       onExit: (_) => setState(() => _hover = null),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (d) => _drag = (r, nearestWord(d.localPosition.dx)),
+        onHorizontalDragStart: (d) {
+          _drag = (r, nearestWord(d.localPosition.dx));
+          _dragX = d.localPosition.dx;
+        },
         onHorizontalDragUpdate: (d) {
           final start = _drag;
-          if (start == null) return;
+          if (start == null || (d.localPosition.dx - _dragX).abs() < loopDragMin) return;
           final i = nearestWord(d.localPosition.dx);
           final (a, b) = i < start.$2 ? (i, start.$2) : (start.$2, i);
           widget.controller.setLoop((snapStart(a), snapEnd(b)));

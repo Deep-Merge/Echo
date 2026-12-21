@@ -51,6 +51,7 @@ class MelodyGraph extends StatefulWidget {
 class _MelodyGraphState extends State<MelodyGraph> {
   int _page = 0;
   int? _dragFrom;
+  double _dragX = 0;
   int? _hoverWord;
 
   @override
@@ -178,10 +179,14 @@ class _MelodyGraphState extends State<MelodyGraph> {
               height: labelTop + scaler.scale(40),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (d) => _dragFrom = wordAtX(d.localPosition.dx),
+                onHorizontalDragStart: (d) {
+                  _dragFrom = wordAtX(d.localPosition.dx);
+                  _dragX = d.localPosition.dx;
+                },
                 onHorizontalDragUpdate: (d) {
                   final from = _dragFrom;
-                  if (from == null) return;
+                  // A click that wobbled is not a loop.
+                  if (from == null || (d.localPosition.dx - _dragX).abs() < loopDragMin) return;
                   final i = wordAtX(d.localPosition.dx);
                   final (x, y) = i < from ? (i, from) : (from, i);
                   widget.controller.setLoop((math.max(0, s.words[x].startUs - unitLeadUs), s.words[y].endUs + unitTailUs));
