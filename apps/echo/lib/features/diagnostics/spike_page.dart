@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/destinations.dart';
@@ -21,6 +22,9 @@ import 'contour_painter.dart';
 /// M0 feasibility screen (Windows desktop): one real phrase, a shared
 /// timebase and a pitch prototype. Record, play, extract and plot.
 /// No scores and no placeholder data.
+/// What the lab's engine (miniaudio) decodes itself.
+const labExtensions = {'wav', 'mp3', 'flac'};
+
 class SpikePage extends StatefulWidget {
   const SpikePage({
     super.key,
@@ -220,12 +224,15 @@ class _SpikePageState extends State<SpikePage>
   }
 
   Future<void> _loadReference() => _guard(() async {
-    const group = XTypeGroup(
-      label: 'Audio',
-      extensions: ['wav', 'mp3', 'flac'],
-    );
+    const group = XTypeGroup(label: 'Audio and video', extensions: importExtensions);
     final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null) return;
+    // The lab's engine reads WAV, MP3 and FLAC only; anything else (MP4,
+    // M4A, ...) goes to the lesson import, which decodes it in the worker.
+    if (!labExtensions.contains(p.extension(file.path).toLowerCase().replaceFirst('.', ''))) {
+      if (mounted) await showNewLessonDialog(context, file: file.path);
+      return;
+    }
     try {
       await _withProgress(Slot.reference, 'Decoding ${file.name}', () => _engine.loadProgress(Slot.reference),
           () => _engine.loadFileAsync(Slot.reference, file.path));

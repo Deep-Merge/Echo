@@ -17,6 +17,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
+import '../new_lesson/new_lesson_dialog.dart' show showNewLessonDialog;
 import 'coach_panel.dart';
 import 'sentences_column.dart';
 import 'melody_graph.dart';
@@ -64,16 +65,15 @@ class StudioPage extends ConsumerWidget {
         icon: LucideIcons.audioWaveform,
         title: 'No lesson to practice yet',
         message:
-            'Import a clip in the Library. The Studio then opens the lesson you practised last, '
+            'Import an audio or video file. The Studio then opens the lesson you practised last, '
             'with the melody of each sentence under its words.',
         actions: [
           EchoButton(
-            label: 'Go to Library',
-            icon: LucideIcons.libraryBig,
+            label: 'Import a file',
+            icon: LucideIcons.fileAudio,
             variant: EchoButtonVariant.primary,
-            onPressed: () => context.go(Destination.library.path),
+            onPressed: () => showNewLessonDialog(context),
           ),
-          EchoButton(label: 'Audio lab', icon: LucideIcons.flaskConical, onPressed: () => context.go(Destination.diagnostics.path)),
         ],
       ),
     );
