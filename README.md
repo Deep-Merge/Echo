@@ -99,6 +99,12 @@ The phone plays, records, draws the melody and scores intonation, stress and rhy
 
 While the PC is reachable, each take goes to it for the word check (Clarity); otherwise the comparison is approximate and Clarity is not judged.
 
+On a phone (any window narrower than 600 dp) Echo has its own layout:
+- Tabs at the bottom: Today, Library, Studio, Review, and More for Progress, Phone & PC and Settings.
+- The Studio fills the screen. One sentence is shown at a time; swipe it or use the arrows to move. The melody spans the full width.
+- One big button runs the round: listen, then speak. Original and Mine sit on either side of it.
+- After a take, a card shows the match, the aspect percentages and the one thing to fix. Tap it for the whole assessment in a sheet. Speed, repeats, countdown, gap, hints and text size are in the sliders sheet.
+
 How it works (`apps/echo/lib/link/`): the PC runs an HTTP API on port 47821 and answers discovery broadcasts on UDP 47822. Pairing exchanges the code for a random token; the PC keeps only its hash, and every request but `/hello` and `/pair` needs it. Five wrong codes in a row replace the code. A lesson travels as its database rows plus two files (the job's `audio.wav` and the pitch track); downloading again updates the lesson and keeps the phone's own position, favourite and attempts. Traffic is plain HTTP on the local network.
 
 ## Using the audio lab (Lab → Audio lab)
@@ -166,7 +172,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 212 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 233 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

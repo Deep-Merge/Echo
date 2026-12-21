@@ -149,4 +149,6 @@ abstract final class Layout {
   static const double railBreakpoint = 1280;
   static const double minWindowWidth = 1100;
   static const double minWindowHeight = 720;
+  static const double compactBreakpoint = 600;
+  static const double mobileNavHeight = 64;
 }

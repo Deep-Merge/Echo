@@ -137,24 +137,7 @@ class ScoreHero extends StatelessWidget {
     final color = _scoreColor(p, pct);
     final extremes = score.extremes;
     return Row(children: [
-      SizedBox(
-        width: 88,
-        height: 88,
-        child: CustomPaint(
-          painter: _RingPainter(value: (score.overall ?? 0).clamp(0.0, 1.0), color: color, track: p.surface3),
-          child: Center(
-            child: Semantics(
-              label: pct == null ? 'Not compared' : 'Match $pct percent',
-              child: ExcludeSemantics(
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(text: pct == null ? '–' : '$pct', style: echo.text.displaySmall.copyWith(fontSize: 28, height: 1)),
-                  if (pct != null) TextSpan(text: '%', style: echo.text.caption.copyWith(color: p.textSecondary)),
-                ])),
-              ),
-            ),
-          ),
-        ),
-      ),
+      ScoreRing(score: score),
       const SizedBox(width: Space.x4),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -172,14 +155,47 @@ class ScoreHero extends StatelessWidget {
   }
 }
 
+/// The overall match as a ring with the percentage in it.
+class ScoreRing extends StatelessWidget {
+  const ScoreRing({super.key, required this.score, this.size = 88});
+  final TakeScore score;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final pct = score.percent;
+    final k = size / 88;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(value: (score.overall ?? 0).clamp(0.0, 1.0), color: _scoreColor(p, pct), track: p.surface3, stroke: 7 * k.clamp(0.7, 1.0)),
+        child: Center(
+          child: Semantics(
+            label: pct == null ? 'Not compared' : 'Match $pct percent',
+            child: ExcludeSemantics(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: pct == null ? '–' : '$pct', style: echo.text.displaySmall.copyWith(fontSize: 28 * k, height: 1)),
+                if (pct != null) TextSpan(text: '%', style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 12 * k.clamp(0.85, 1.0))),
+              ])),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.value, required this.color, required this.track});
+  _RingPainter({required this.value, required this.color, required this.track, this.stroke = 7});
   final double value;
   final Color color, track;
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 7.0;
     final rect = (Offset.zero & size).deflate(stroke / 2);
     canvas.drawArc(rect, 0, 6.2832, false, Paint()
       ..color = track
@@ -194,7 +210,7 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color || old.track != track;
+  bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color || old.track != track || old.stroke != stroke;
 }
 
 /// One bar per aspect with its percentage, and under it the verdict: the

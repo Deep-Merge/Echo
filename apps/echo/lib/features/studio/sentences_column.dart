@@ -14,12 +14,26 @@ const sentencesColumnWidth = 280.0;
 /// The lesson's sentences, each in full, with practice status. Opens
 /// scrolled to the sentence being practised.
 class SentencesColumn extends StatefulWidget {
-  const SentencesColumn({super.key, required this.lesson, required this.state, required this.controller, required this.status});
+  const SentencesColumn({
+    super.key,
+    required this.lesson,
+    required this.state,
+    required this.controller,
+    required this.status,
+    this.width = sentencesColumnWidth,
+    this.onSelected,
+  });
 
   final StudioLesson lesson;
   final StudioState state;
   final StudioController controller;
   final Map<String, UnitStatus> status;
+
+  /// Null fills the space given (a phone's sheet).
+  final double? width;
+
+  /// After a sentence is chosen (a phone's sheet closes).
+  final VoidCallback? onSelected;
 
   @override
   State<SentencesColumn> createState() => _SentencesColumnState();
@@ -60,8 +74,8 @@ class _SentencesColumnState extends State<SentencesColumn> {
     final p = echo.palette;
     final lesson = widget.lesson;
     return Container(
-      width: sentencesColumnWidth,
-      decoration: BoxDecoration(color: p.bgRaised, border: Border(right: BorderSide(color: p.lineSubtle))),
+      width: widget.width,
+      decoration: widget.width == null ? null : BoxDecoration(color: p.bgRaised, border: Border(right: BorderSide(color: p.lineSubtle))),
       child: ListView.builder(
         controller: _scroll,
         padding: const EdgeInsets.symmetric(vertical: Space.x4, horizontal: Space.x3),
@@ -86,7 +100,10 @@ class _SentencesColumnState extends State<SentencesColumn> {
               detail: speaker,
               status: widget.status[s.id] ?? UnitStatus.fresh,
               selected: selected,
-              onTap: () => widget.controller.selectSentence(si),
+              onTap: () {
+                widget.controller.selectSentence(si);
+                widget.onSelected?.call();
+              },
             ),
           );
         },

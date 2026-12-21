@@ -124,7 +124,7 @@ class EchoButton extends StatelessWidget {
                 const SizedBox(width: Space.x2),
                 Icon(trailingIcon, size: iconSize, color: fg),
               ],
-              if (shortcut != null) ...[
+              if (shortcut != null && !context.compact) ...[
                 const SizedBox(width: Space.x2),
                 Keycap(
                   shortcut!,

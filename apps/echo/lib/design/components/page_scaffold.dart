@@ -28,6 +28,7 @@ class PageScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final echo = context.echo;
+    if (context.compact) return _compact(context);
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(
         Space.x6,
@@ -83,5 +84,32 @@ class PageScaffold extends StatelessWidget {
               ),
       ),
     );
+  }
+
+  /// Phone: a tighter frame; the actions go under the title.
+  Widget _compact(BuildContext context) {
+    final echo = context.echo;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(Space.x4, Space.x5, Space.x4, Space.x4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (overline != null) ...[
+          Text(overline!.toUpperCase(), style: echo.text.overline),
+          const SizedBox(height: Space.x1),
+        ],
+        Semantics(header: true, child: Text(title, style: echo.text.displaySmall.copyWith(fontSize: 28, height: 1.15))),
+        if (subtitle != null) ...[
+          const SizedBox(height: Space.x1),
+          Text(subtitle!, style: echo.text.bodySecondary),
+        ],
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: Space.x3),
+          Wrap(spacing: Space.x2, runSpacing: Space.x2, children: actions),
+        ],
+      ]),
+    );
+    final body = Padding(padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x5), child: child);
+    return scrollable
+        ? ListView(padding: EdgeInsets.zero, children: [header, body])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, Expanded(child: body)]);
   }
 }

@@ -129,9 +129,9 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     state = state.copyWith(searching: true, error: null);
     try {
       final found = await ref.read(pcDiscoveryProvider)();
-      state = state.copyWith(searching: false, found: found);
+      if (ref.mounted) state = state.copyWith(searching: false, found: found);
     } on Object catch (e) {
-      state = state.copyWith(searching: false, found: const <FoundPc>[], error: "Couldn't search this network: $e");
+      if (ref.mounted) state = state.copyWith(searching: false, found: const <FoundPc>[], error: "Couldn't search this network: $e");
     }
   }
 
@@ -141,10 +141,10 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     final port = parts.length > 1 ? int.tryParse(parts[1]) : null;
     try {
       final pc = await helloPc(parts.first, port: port ?? 47821);
-      state = state.copyWith(error: null);
+      if (ref.mounted) state = state.copyWith(error: null);
       return pc;
     } on LinkException catch (e) {
-      state = state.copyWith(error: e.message);
+      if (ref.mounted) state = state.copyWith(error: e.message);
       return null;
     }
   }
@@ -152,7 +152,9 @@ class PhoneLink extends Notifier<PhoneLinkState> {
   /// Pairs with [pc]; an error to show, or null when paired.
   Future<String?> pair(FoundPc pc, String code) async {
     try {
-      _setPc(await pairPc(pc, code, await deviceName()));
+      final linked = await pairPc(pc, code, await deviceName());
+      if (!ref.mounted) return null;
+      _setPc(linked);
       unawaited(refresh());
       return null;
     } on LinkException catch (e) {
@@ -170,6 +172,7 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     if (c == null) return;
     try {
       final lessons = await c.lessons();
+      if (!ref.mounted) return;
       state = state.copyWith(online: true, lessons: lessons, error: null);
       for (final l in lessons) {
         if (_awaiting.contains(l.id) && l.ready) {
@@ -180,13 +183,14 @@ class PhoneLink extends Notifier<PhoneLinkState> {
         }
       }
     } on LinkException catch (e) {
+      if (!ref.mounted) return;
       if (e.code == 'not_paired') {
         _setPc(null);
         state = state.copyWith(error: e.message);
         return;
       }
       if (e.offline && await _refind()) return refresh();
-      state = state.copyWith(online: false, error: e.message);
+      if (ref.mounted) state = state.copyWith(online: false, error: e.message);
     }
   }
 
@@ -195,7 +199,7 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     if (pc == null) return false;
     try {
       final match = (await ref.read(pcDiscoveryProvider)()).where((f) => f.name == pc.name && (f.host != pc.host || f.port != pc.port)).firstOrNull;
-      if (match == null) return false;
+      if (match == null || !ref.mounted) return false;
       _setPc(pc.at(match.host, match.port));
       return true;
     } on Object {
@@ -219,11 +223,11 @@ class PhoneLink extends Notifier<PhoneLinkState> {
       await c.download(id, ref.read(databaseProvider), ref.read(appPathsProvider), onProgress: (f) {
         if (ref.mounted) state = state.copyWith(downloading: {...state.downloading, id: f});
       });
-      state = state.copyWith(error: null);
+      if (ref.mounted) state = state.copyWith(error: null);
     } on LinkException catch (e) {
-      state = state.copyWith(error: e.message);
+      if (ref.mounted) state = state.copyWith(error: e.message);
     } on FormatException catch (e) {
-      state = state.copyWith(error: e.message);
+      if (ref.mounted) state = state.copyWith(error: e.message);
     } finally {
       if (ref.mounted) {
         state = state.copyWith(downloading: {...state.downloading}..remove(id));
@@ -250,10 +254,11 @@ class PhoneLink extends Notifier<PhoneLinkState> {
         if (ref.mounted) state = state.copyWith(upload: (file.name, f));
       });
       _awaiting.add(id);
+      if (!ref.mounted) return;
       state = state.copyWith(upload: null);
       await refresh();
     } on LinkException catch (e) {
-      state = state.copyWith(upload: null, error: e.message);
+      if (ref.mounted) state = state.copyWith(upload: null, error: e.message);
     }
   }
 }

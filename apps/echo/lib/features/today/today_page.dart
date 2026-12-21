@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/clock.dart';
 import '../../app/destinations.dart';
+import '../../platform/device.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
@@ -144,25 +145,36 @@ class _StartHero extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.x5),
-                Wrap(
-                  spacing: Space.x2,
-                  runSpacing: Space.x2,
-                  children: [
-                    EchoButton(
-                      label: 'Create a lesson',
-                      icon: LucideIcons.plus,
-                      variant: EchoButtonVariant.primary,
-                      size: EchoButtonSize.large,
-                      onPressed: () => context.go(Destination.library.path),
-                    ),
-                    EchoButton(
-                      label: 'Open the audio lab',
-                      icon: LucideIcons.flaskConical,
-                      variant: EchoButtonVariant.ghost,
-                      size: EchoButtonSize.large,
-                      onPressed: () => context.go(Destination.diagnostics.path),
-                    ),
-                  ],
+                Consumer(
+                  builder: (context, ref, _) => ref.watch(isPhoneProvider)
+                      // A phone makes lessons through Echo on the PC.
+                      ? EchoButton(
+                          label: 'Get lessons from your PC',
+                          icon: LucideIcons.monitorSmartphone,
+                          variant: EchoButtonVariant.primary,
+                          size: EchoButtonSize.large,
+                          onPressed: () => context.go(Destination.link.path),
+                        )
+                      : Wrap(
+                          spacing: Space.x2,
+                          runSpacing: Space.x2,
+                          children: [
+                            EchoButton(
+                              label: 'Create a lesson',
+                              icon: LucideIcons.plus,
+                              variant: EchoButtonVariant.primary,
+                              size: EchoButtonSize.large,
+                              onPressed: () => context.go(Destination.library.path),
+                            ),
+                            EchoButton(
+                              label: 'Open the audio lab',
+                              icon: LucideIcons.flaskConical,
+                              variant: EchoButtonVariant.ghost,
+                              size: EchoButtonSize.large,
+                              onPressed: () => context.go(Destination.diagnostics.path),
+                            ),
+                          ],
+                        ),
                 ),
               ],
             ),

@@ -13,6 +13,7 @@ import '../preferences.dart';
 import '../window_setup.dart';
 import 'command_palette.dart';
 import 'device_watcher.dart';
+import 'mobile_nav.dart';
 import 'nav_rail.dart';
 import 'title_bar.dart';
 
@@ -87,6 +88,24 @@ class AppShell extends ConsumerWidget {
           run: () => ref.read(appearanceProvider.notifier).setTheme(t),
         ),
     ]);
+
+    if (context.compact) {
+      // A phone: the page fills the screen above the tab bar. Practice
+      // (the Studio) and the editor take the whole screen.
+      final immersive = current == Destination.studio || location.endsWith('/edit');
+      return DeviceWatcher(
+        child: Material(
+          type: MaterialType.transparency,
+          child: ColoredBox(
+            color: p.bgRaised,
+            child: Column(children: [
+              Expanded(child: SafeArea(bottom: immersive, child: child)),
+              if (!immersive) MobileNavBar(current: current, onSelect: go),
+            ]),
+          ),
+        ),
+      );
+    }
 
     return DeviceWatcher(
       child: FileDropZone(

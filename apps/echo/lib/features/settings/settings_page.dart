@@ -162,6 +162,8 @@ class _Row extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     final (noteColor, _) = noteTone.colors(context);
+    // Phone: a switch stays beside the text; any other control goes under it.
+    final under = context.compact && trailing != null && trailing is! EchoSwitch;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: 14),
       child: Column(
@@ -185,9 +187,14 @@ class _Row extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: Space.x4), trailing!],
+              if (trailing != null && !under) ...[const SizedBox(width: Space.x4), trailing!],
             ],
           ),
+          if (under)
+            Padding(
+              padding: const EdgeInsets.only(left: 20 + Space.x4, top: Space.x3),
+              child: Align(alignment: Alignment.centerLeft, child: trailing!),
+            ),
           if (below != null)
             Padding(
               padding: const EdgeInsets.only(left: 20 + Space.x4, top: Space.x3),

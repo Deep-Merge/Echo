@@ -22,6 +22,7 @@ import 'coach_panel.dart';
 import 'sentences_column.dart';
 import 'melody_graph.dart';
 import 'take_overlay.dart';
+import 'studio_mobile.dart';
 import 'studio_script.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
@@ -236,6 +237,24 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     final unit = ctl.unit;
     final cue = take?.coaching.primary;
     final flagged = cue == null || cue.positive ? const <int>{} : {...?cue.source?.words.map((i) => i + unit.first)};
+    if (context.compact) {
+      return CallbackShortcuts(
+        bindings: bindings,
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          child: MobileStudio(
+            lesson: lesson,
+            playhead: _playhead,
+            level: _level,
+            status: status,
+            favorite: favorite,
+            onFavorite: () => _toggleFavorite(favorite),
+            flagged: flagged,
+          ),
+        ),
+      );
+    }
     final showGroups = _showGroups ?? false;
     final graph = MelodyGraph(
       lesson: lesson,

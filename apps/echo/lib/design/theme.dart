@@ -31,6 +31,10 @@ extension EchoThemeContext on BuildContext {
 
   /// A control height that grows with the Windows text size, so labels never clip.
   double scaled(double height) => MediaQuery.textScalerOf(this).scale(height);
+
+  /// A phone held upright (narrower than [Layout.compactBreakpoint]): bottom
+  /// tabs instead of the rail, one column, the Studio's own phone layout.
+  bool get compact => MediaQuery.sizeOf(this).width < Layout.compactBreakpoint;
 }
 
 ThemeData buildEchoThemeData(EchoPalette p, {bool reduceMotion = false}) {

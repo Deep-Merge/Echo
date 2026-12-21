@@ -8,6 +8,8 @@ import '../../app/clock.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
 import '../../data/jobs/job_runner.dart';
+import '../../app/destinations.dart';
+import '../../platform/device.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
@@ -59,25 +61,35 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final jobs = ref.watch(jobRunnerProvider);
     final byLesson = {for (final j in jobs.values) if (j.lessonId != null) j.lessonId!: j};
 
+    final compact = context.compact;
+    final phone = ref.watch(isPhoneProvider);
     return PageScaffold(
       title: 'Library',
-      subtitle: 'Your lessons, imports and the starter pack.',
+      subtitle: phone ? 'Your lessons. New ones come from your PC.' : 'Your lessons, imports and the starter pack.',
       actions: [
         SizedBox(
-          width: 280,
+          width: compact ? MediaQuery.sizeOf(context).width - 2 * Space.x4 : 280,
           child: EchoTextField(
             hint: 'Search titles or words',
             icon: LucideIcons.search,
             onChanged: (q) => setState(() => _query = q),
           ),
         ),
-        EchoButton(
-          label: 'New lesson',
-          icon: LucideIcons.plus,
-          variant: EchoButtonVariant.primary,
-          shortcut: 'Ctrl N',
-          onPressed: () => showNewLessonDialog(context),
-        ),
+        if (phone)
+          EchoButton(
+            label: 'Get lessons from your PC',
+            icon: LucideIcons.monitorSmartphone,
+            variant: EchoButtonVariant.primary,
+            onPressed: () => context.go(Destination.link.path),
+          )
+        else
+          EchoButton(
+            label: 'New lesson',
+            icon: LucideIcons.plus,
+            variant: EchoButtonVariant.primary,
+            shortcut: compact ? null : 'Ctrl N',
+            onPressed: () => showNewLessonDialog(context),
+          ),
       ],
       child: lessons.when(
         loading: () => const SizedBox.shrink(),
@@ -89,14 +101,17 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SegmentedControl<LibraryFilter>(
-                segments: [
-                  for (final f in LibraryFilter.values)
-                    if (f == LibraryFilter.all || f == _filter || all.any((l) => f.accepts(l, now))) f,
-                ],
-                value: _filter,
-                onChanged: (f) => setState(() => _filter = f),
-                labelBuilder: (f) => f.label,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedControl<LibraryFilter>(
+                  segments: [
+                    for (final f in LibraryFilter.values)
+                      if (f == LibraryFilter.all || f == _filter || all.any((l) => f.accepts(l, now))) f,
+                  ],
+                  value: _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                  labelBuilder: (f) => f.label,
+                ),
               ),
               const SizedBox(height: Space.x5),
               Expanded(
@@ -108,7 +123,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       )
                     : GridView.builder(
                         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 360,
+                          maxCrossAxisExtent: compact ? 600 : 360,
                           mainAxisExtent: context.scaled(LessonCard.height - 72) + 72,
                           crossAxisSpacing: Space.x4,
                           mainAxisSpacing: Space.x4,
@@ -144,9 +159,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Widget _empty(BuildContext context) => EmptyState(
         icon: LucideIcons.libraryBig,
         title: 'No lessons yet',
-        message: 'Import an audio or video clip, or drop one anywhere on this window. '
-            'Echo transcribes it, finds the speaking groups and maps the melody.',
+        message: ref.read(isPhoneProvider)
+            ? 'Lessons are made on your PC. Pair this phone with Echo on your PC to get them.'
+            : 'Import an audio or video clip, or drop one anywhere on this window. '
+                'Echo transcribes it, finds the speaking groups and maps the melody.',
         actions: [
+          if (ref.read(isPhoneProvider))
+            EchoButton(
+              label: 'Get lessons from your PC',
+              icon: LucideIcons.monitorSmartphone,
+              variant: EchoButtonVariant.primary,
+              onPressed: () => context.go(Destination.link.path),
+            )
+          else
           EchoButton(
             label: 'Import a file',
             icon: LucideIcons.fileAudio,
