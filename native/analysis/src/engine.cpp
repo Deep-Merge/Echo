@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -615,6 +616,16 @@ struct FlushDenormals {
   unsigned int saved = _mm_getcsr();
   FlushDenormals() { _mm_setcsr(saved | 0x8040u); }  // FTZ | DAZ
   ~FlushDenormals() { _mm_setcsr(saved); }
+#elif defined(__aarch64__)
+  // FPCR.FZ (bit 24): the same on ARM64 phones.
+  std::uint64_t saved = 0;
+  FlushDenormals() {
+    __asm__ volatile("mrs %0, fpcr" : "=r"(saved));
+    __asm__ volatile("msr fpcr, %0" : : "r"(saved | (std::uint64_t{1} << 24)));
+  }
+  ~FlushDenormals() { __asm__ volatile("msr fpcr, %0" : : "r"(saved)); }
+#else
+  FlushDenormals() = default;
 #endif
   FlushDenormals(const FlushDenormals&) = delete;
   FlushDenormals& operator=(const FlushDenormals&) = delete;
