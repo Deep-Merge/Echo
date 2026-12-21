@@ -8,11 +8,11 @@ import 'dart:io';
 import 'package:echo/app/app.dart';
 import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
-import 'package:echo/features/studio/stage.dart';
 import 'package:echo/features/studio/stage_layout.dart';
 import 'package:echo/features/studio/studio_controller.dart';
 import 'package:echo/features/studio/studio_page.dart';
 import 'package:echo/features/studio/studio_script.dart';
+import 'package:echo/features/studio/take_overlay.dart';
 import 'package:echo/platform/studio_audio.dart';
 import 'package:echo/practice/prosody.dart';
 import 'package:echo/practice/take_analysis.dart';
@@ -168,10 +168,11 @@ void main() {
 
   testWidgets('keyboard map: sentences, groups, views, hints, repeats, speed', (tester) async {
     final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
-    await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(find.text('Sentence 2 of 2'), findsOneWidget);
-    await key(tester, LogicalKeyboardKey.arrowUp);
-    await key(tester, LogicalKeyboardKey.arrowRight); // first group
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('Sentence 2 of 2'), findsOneWidget, reason: '← / → go sentence by sentence');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(find.text('Sentence 1 of 2'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowDown); // first group
     await key(tester, LogicalKeyboardKey.space);
     final group = audio.lastPlan.single;
     expect((group.startUs, group.endUs), (500000 - unitLeadUs, 1300000 + unitTailUs));
@@ -182,10 +183,6 @@ void main() {
     expect(audio.plans.last.$2, 3);
     expect(audio.speeds.last, 0.9);
     await key(tester, LogicalKeyboardKey.escape);
-    await key(tester, LogicalKeyboardKey.keyS);
-    await tester.pumpAndSettle();
-    expect(find.byType(StudioStage), findsOneWidget, reason: 'S switches to the real-time view');
-    expect(find.text('Melody view'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.keyH);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Show hints (H)'), findsOneWidget);
@@ -354,12 +351,12 @@ void main() {
       await unmountApp(tester);
     });
 
-    test('the playhead follows media time in both views, whatever the speed', () {
+    test('the playhead follows media time, whatever the speed', () {
       // The engine reports media time (latency-compensated), so speed never
       // shifts the playhead; take time maps through the comparison.
       final words = const [SpokenWord('Good', 500000, 800000), SpokenWord('morning,', 800000, 1300000)];
-      expect(playheadRefUs(position: const Slotted(1000000), take: null, view: StageView.shape, unitWords: words), 1000000);
-      expect(playheadRefUs(position: const Slotted(null), take: null, view: StageView.shape, unitWords: words), isNull);
+      expect(playheadRefUs(position: const Slotted(1000000), take: null, unitWords: words), 1000000);
+      expect(playheadRefUs(position: const Slotted(null), take: null, unitWords: words), isNull);
     });
   });
 

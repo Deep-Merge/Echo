@@ -72,7 +72,7 @@ class TransportBar extends StatelessWidget {
 
     final playing = state.playing;
     final center = Row(mainAxisSize: MainAxisSize.min, children: [
-      EchoIconButton(icon: LucideIcons.chevronLeft, tooltip: 'Previous group (←)', onPressed: state.busy ? null : () => controller.stepGroup(-1)),
+      EchoIconButton(icon: LucideIcons.chevronLeft, tooltip: 'Previous sentence (←)', onPressed: state.busy ? null : () => controller.stepSentence(-1)),
       const SizedBox(width: Space.x2),
       Pressable(
         onPressed: state.busy && !playing ? null : controller.togglePlay,
@@ -113,7 +113,7 @@ class TransportBar extends StatelessWidget {
         ),
       ],
       const SizedBox(width: Space.x2),
-      EchoIconButton(icon: LucideIcons.chevronRight, tooltip: 'Next group (→)', onPressed: state.busy ? null : () => controller.stepGroup(1)),
+      EchoIconButton(icon: LucideIcons.chevronRight, tooltip: 'Next sentence (→)', onPressed: state.busy ? null : () => controller.stepSentence(1)),
       const SizedBox(width: Space.x3),
       PlayScope(state: state, controller: controller),
     ]);

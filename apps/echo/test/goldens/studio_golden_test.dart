@@ -23,15 +23,13 @@ void main() {
     });
   }
 
-  testWidgets('studio · timing view, large text, narrow window', (tester) async {
+  testWidgets('studio · large text, narrow window', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpStudio(tester, take: fallingMorning, size: const Size(1100, 800));
     await key(tester, LogicalKeyboardKey.keyR);
     await settleRound(tester);
-    await key(tester, LogicalKeyboardKey.keyS);
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/studio_timing_large_text_dark.png'));
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/studio_large_text_dark.png'));
     await unmountApp(tester);
   });
 }

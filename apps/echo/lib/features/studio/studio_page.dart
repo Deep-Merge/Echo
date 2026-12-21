@@ -20,7 +20,7 @@ import '../library/library_page.dart' show editorPath;
 import 'coach_panel.dart';
 import 'groups_column.dart';
 import 'melody_graph.dart';
-import 'stage.dart';
+import 'take_overlay.dart';
 import 'studio_script.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
@@ -135,7 +135,6 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
         : playheadRefUs(
             position: Slotted(pos.positionUs, isTake: pos.slot == Slot.take),
             take: ctl.latestTake,
-            view: st.view,
             unitWords: ctl.wordsOf(ctl.unit),
           );
   }
@@ -178,10 +177,11 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
         ctl.setRepeats(0);
         ctl.play();
       },
-      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => ctl.stepGroup(-1),
-      const SingleActivator(LogicalKeyboardKey.arrowRight): () => ctl.stepGroup(1),
-      const SingleActivator(LogicalKeyboardKey.arrowUp): () => ctl.stepSentence(-1),
-      const SingleActivator(LogicalKeyboardKey.arrowDown): () => ctl.stepSentence(1),
+      // Sentence by sentence; thought groups on ↑ / ↓.
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => ctl.stepSentence(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () => ctl.stepSentence(1),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => ctl.stepGroup(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => ctl.stepGroup(1),
       for (final (k, n) in [
         (LogicalKeyboardKey.digit1, 1),
         (LogicalKeyboardKey.digit2, 2),
@@ -193,7 +193,6 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.bracketLeft): () => ctl.stepSpeed(-1),
       const SingleActivator(LogicalKeyboardKey.bracketRight): () => ctl.stepSpeed(1),
       const SingleActivator(LogicalKeyboardKey.keyH): ctl.toggleHints,
-      const SingleActivator(LogicalKeyboardKey.keyS): ctl.toggleView,
       const SingleActivator(LogicalKeyboardKey.enter): ctl.start,
       const SingleActivator(LogicalKeyboardKey.escape): () {
         if (st.loop != null && !st.busy) return ctl.setLoop(null);
@@ -206,31 +205,15 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     final cue = take?.coaching.primary;
     final flagged = cue == null || cue.positive ? const <int>{} : {...?cue.source?.words.map((i) => i + unit.first)};
     final showGroups = _showGroups ?? false;
-    final graph = st.view == StageView.shape
-        ? MelodyGraph(
-            lesson: lesson,
-            state: st,
-            controller: ctl,
-            unit: unit,
-            take: take,
-            playhead: _playhead,
-            header: Row(mainAxisSize: MainAxisSize.min, children: [
-              MelodyLegend(showTake: take != null && !st.concealed),
-              const SizedBox(width: Space.x3),
-              ViewSwitch(view: st.view, onChanged: ctl.setView),
-            ]),
-          )
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Text('Timing: real elapsed time', style: echo.text.label.copyWith(color: p.textSecondary)),
-              const Spacer(),
-              MelodyLegend(showTake: take != null && !st.concealed),
-              const SizedBox(width: Space.x3),
-              ViewSwitch(view: st.view, onChanged: ctl.setView),
-            ]),
-            const SizedBox(height: Space.x3),
-            StudioStage(lesson: lesson, state: st, controller: ctl, take: take, playhead: _playhead),
-          ]);
+    final graph = MelodyGraph(
+      lesson: lesson,
+      state: st,
+      controller: ctl,
+      unit: unit,
+      take: take,
+      playhead: _playhead,
+      header: MelodyLegend(showTake: take != null && !st.concealed),
+    );
 
     return CallbackShortcuts(
       bindings: bindings,

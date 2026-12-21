@@ -1,27 +1,27 @@
-// The melody graph (Shape view): the practiced words on a word-fitted axis
-// (melody_axis.dart) with the original's pitch line above them and, after a
-// take, the learner's line mapped onto the same words. A sentence too long
-// to read at once is shown a page of thought groups at a time; the page
-// follows the playhead and jumps to what the coach is talking about.
+// The sentence graph: the whole sentence on real time, wrapped into rows
+// like lines of text (stage_layout.dart), each row with the original's
+// pitch line over its words and, after a take, the learner's line mapped
+// onto the same words. Short words get short stretches of line; their
+// labels stay readable because the layout never lets labels overlap and
+// keeps each one over its own word.
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/coach.dart';
 import '../../practice/prosody.dart';
 import 'coach_panel.dart';
-import 'melody_axis.dart';
 import 'sentence_marks.dart';
-import 'stage.dart' show TakeOverlay;
+import 'stage_layout.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
+import 'take_overlay.dart';
 
-const melodyPlotHeight = 220.0;
+/// Height of one row's pitch plot: one row gets more room than several.
+double rowPlotHeight(int rows) => rows == 1 ? 210 : 150;
 
 class MelodyGraph extends StatefulWidget {
   const MelodyGraph({
@@ -42,7 +42,7 @@ class MelodyGraph extends StatefulWidget {
   final TakeResult? take;
   final ValueNotifier<int?> playhead;
 
-  /// Shown at the right of the page title (legend, view switch).
+  /// Shown at the right of the title (legend).
   final Widget? header;
 
   @override
@@ -50,20 +50,9 @@ class MelodyGraph extends StatefulWidget {
 }
 
 class _MelodyGraphState extends State<MelodyGraph> {
-  int _page = 0;
-  int? _dragFrom;
+  (int, int)? _drag; // row, word where a loop drag started
   double _dragX = 0;
   int? _hoverWord;
-
-  @override
-  void didUpdateWidget(MelodyGraph old) {
-    super.didUpdateWidget(old);
-    if (old.unit != widget.unit) _page = 0;
-    if (old.take != widget.take) _cuePage = widget.take == null ? null : -1; // resolved at layout
-  }
-
-  /// Set when a new take arrives: jump to the page with its cue.
-  int? _cuePage;
 
   Cue? get _cue {
     final c = widget.take?.coaching.primary;
@@ -75,187 +64,181 @@ class _MelodyGraphState extends State<MelodyGraph> {
     final echo = context.echo;
     final p = echo.palette;
     final scaler = MediaQuery.textScalerOf(context);
-    final s = widget.lesson.sentences[widget.state.sentence];
-    final marks = SentenceMarks.of(widget.lesson, widget.state.sentence);
     final st = widget.state;
-    final labelBase = echo.text.body.copyWith(fontSize: 16);
+    final s = widget.lesson.sentences[st.sentence];
+    final marks = SentenceMarks.of(widget.lesson, st.sentence);
+    final labelStyle = echo.text.body.copyWith(fontSize: 15);
+    final track = widget.lesson.track(s.speakerId);
 
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth;
-      double measure(int i) {
-        final tp = TextPainter(
-          text: TextSpan(text: s.words[i].text, style: labelBase.copyWith(fontWeight: FontWeight.w700)),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-        )..layout();
-        return tp.width;
-      }
-
-      final pages = melodyPages(
+      double measure(String text) => (TextPainter(
+            text: TextSpan(text: text, style: labelStyle.copyWith(fontWeight: FontWeight.w700)),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout())
+              .width;
+      final labelH = scaler.scale(24);
+      final layout = StageLayout.compute(
+        words: s.words,
         groups: [for (final g in s.groups) (g.first, g.end)],
-        first: widget.unit.first,
-        end: widget.unit.end,
         width: width,
         labelWidth: measure,
+        labelHeight: labelH,
+        inset: 8,
       );
-      int pageOf(int us) {
-        for (var k = 0; k < pages.length; k++) {
-          if (us <= s.words[pages[k].$2 - 1].endUs + 120000) return k;
-        }
-        return pages.length - 1;
-      }
-
+      final plotTop = scaler.scale(22);
+      final plotH = rowPlotHeight(layout.rows.length);
+      final rowH = plotTop + plotH + labelH + 10;
+      const rowGap = Space.x4;
+      final overlay = st.concealed ? null : TakeOverlay.of(widget.take, widget.controller.wordsOf(widget.unit));
+      final melodyShown = !st.concealed && (st.hint(Hint.melody) || overlay != null);
+      final range = _pitchRange(track, s.words.first.startUs - StageLayout.leadUs, s.words.last.endUs + StageLayout.leadUs, overlay);
       final cue = _cue;
-      if (_cuePage == -1) {
-        _cuePage = null;
-        if (cue != null) _page = pageOf(cue.refStartUs);
+      final unitWords = widget.controller.wordsOf(widget.unit);
+      final unitSpan = (unitWords.first.startUs - unitLeadUs, unitWords.last.endUs + unitTailUs);
+
+      String title() {
+        final u = widget.unit;
+        final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
+        if (u.first == 0 && u.end == s.words.length) return 'Whole sentence';
+        if (ga == gb) return 'Thought group ${ga + 1} of ${s.groups.length}';
+        return 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
       }
-      _page = _page.clamp(0, pages.length - 1);
 
-      return ValueListenableBuilder<int?>(
-        valueListenable: widget.playhead,
-        builder: (context, t, _) {
-          // While playing, the page follows what is heard.
-          final page = t != null && st.playing ? pageOf(t) : _page;
-          final (a, b) = pages[page];
-          final words = s.words.sublist(a, b);
-          final axis = MelodyAxis.fit(words: words, width: width, labelWidth: (i) => measure(a + i));
-          final labelStyle = labelBase.copyWith(fontSize: (labelBase.fontSize ?? 16) * axis.labelScale.clamp(0.7, 1.0));
-          final overlay = st.concealed ? null : TakeOverlay.of(widget.take, StageView.shape, widget.controller.wordsOf(widget.unit));
-          final melodyShown = !st.concealed && (st.hint(Hint.melody) || overlay != null);
-          final labelTop = scaler.scale(28) + melodyPlotHeight;
+      int rowAt(double y) => (y / (rowH + rowGap)).floor().clamp(0, layout.rows.length - 1);
+      int wordAt(int r, double x) {
+        final t = layout.timeAt(r, x);
+        final row = layout.rows[r];
+        var best = row.first;
+        for (var i = row.first; i < row.end; i++) {
+          if ((s.words[i].startUs + s.words[i].endUs) / 2 <= t) best = i;
+        }
+        return best;
+      }
 
-          // What you practise; a long one is shown a part at a time.
-          String title() {
-            final u = widget.unit;
-            final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
-            final what = u.first == 0 && u.end == s.words.length
-                ? 'Whole sentence'
-                : ga == gb
-                    ? 'Thought group ${ga + 1} of ${s.groups.length}'
-                    : 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
-            return pages.length > 1 ? '$what · part ${page + 1} of ${pages.length}' : what;
-          }
-
-          int wordAtX(double x) {
-            final tt = axis.timeAt(x);
-            var best = 0;
-            for (var i = 0; i < words.length; i++) {
-              if ((words[i].startUs + words[i].endUs) / 2 <= tt || i == 0) best = i;
-            }
-            return a + best;
-          }
-
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Text(title(), style: echo.text.label.copyWith(color: p.textSecondary)),
-              const SizedBox(width: Space.x3),
-              if (pages.length > 1)
-                for (var k = 0; k < pages.length; k++)
-                  Semantics(
-                    button: true,
-                    label: 'Page ${k + 1} of ${pages.length}',
-                    child: GestureDetector(
-                      onTap: () => setState(() => _page = k),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 6),
-                          child: AnimatedContainer(
-                            duration: echo.motion(Motion.medium),
-                            curve: Motion.standard,
-                            width: k == page ? 18 : 6,
-                            height: 6,
-                            decoration: BoxDecoration(color: k == page ? p.reference : p.lineStrong, borderRadius: BorderRadius.circular(3)),
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text(title(), style: echo.text.label.copyWith(color: p.textSecondary)),
+          const Spacer(),
+          ?widget.header,
+        ]),
+        const SizedBox(height: Space.x2),
+        ValueListenableBuilder<int?>(
+          valueListenable: widget.playhead,
+          builder: (context, t, _) => SizedBox(
+            height: layout.rows.length * rowH + (layout.rows.length - 1) * rowGap,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: (d) {
+                final r = rowAt(d.localPosition.dy);
+                _drag = (r, wordAt(r, d.localPosition.dx));
+                _dragX = d.localPosition.dx;
+              },
+              onHorizontalDragUpdate: (d) {
+                final from = _drag;
+                // A click that wobbled is not a loop.
+                if (from == null || ((d.localPosition.dx - _dragX).abs() < loopDragMin && rowAt(d.localPosition.dy) == from.$1)) return;
+                final i = wordAt(rowAt(d.localPosition.dy), d.localPosition.dx);
+                final (a, b) = i < from.$2 ? (i, from.$2) : (from.$2, i);
+                widget.controller.setLoop((math.max(0, s.words[a].startUs - unitLeadUs), s.words[b].endUs + unitTailUs));
+              },
+              onHorizontalDragEnd: (_) => _drag = null,
+              child: Stack(clipBehavior: Clip.none, children: [
+                for (var r = 0; r < layout.rows.length; r++)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: r * (rowH + rowGap),
+                    height: rowH,
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      Positioned.fill(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _MelodyPainter(
+                              layout: layout,
+                              row: r,
+                              words: s.words,
+                              track: track,
+                              marks: marks,
+                              state: st,
+                              overlay: overlay,
+                              melodyShown: melodyShown,
+                              cue: cue,
+                              playhead: t,
+                              hoverWord: _hoverWord,
+                              plotTop: plotTop,
+                              plotHeight: plotH,
+                              range: range,
+                              unitStartUs: unitSpan.$1,
+                              unitEndUs: unitSpan.$2,
+                              palette: p,
+                              caption: echo.text.caption.copyWith(color: p.textTertiary),
+                              textScaler: scaler,
+                            ),
                           ),
                         ),
                       ),
+                      for (final b in layout.words.where((b) => b.row == r))
+                        _label(context, s, marks, b, plotTop + plotH + 6, labelH, labelStyle, t),
+                    ]),
+                  ),
+                if (!melodyShown)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: plotTop + plotH / 2 - 12,
+                    child: Text(
+                      st.concealed
+                          ? 'Say it from memory. Words and melody appear after your take.'
+                          : 'Melody hidden. Record, then compare with the original.',
+                      textAlign: TextAlign.center,
+                      style: echo.text.bodySecondary.copyWith(color: p.textTertiary),
                     ),
                   ),
-              const Spacer(),
-              ?widget.header,
-            ]),
-            const SizedBox(height: Space.x2),
-            SizedBox(
-              height: labelTop + scaler.scale(40),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (d) {
-                  _dragFrom = wordAtX(d.localPosition.dx);
-                  _dragX = d.localPosition.dx;
-                },
-                onHorizontalDragUpdate: (d) {
-                  final from = _dragFrom;
-                  // A click that wobbled is not a loop.
-                  if (from == null || (d.localPosition.dx - _dragX).abs() < loopDragMin) return;
-                  final i = wordAtX(d.localPosition.dx);
-                  final (x, y) = i < from ? (i, from) : (from, i);
-                  widget.controller.setLoop((math.max(0, s.words[x].startUs - unitLeadUs), s.words[y].endUs + unitTailUs));
-                },
-                onHorizontalDragEnd: (_) => _dragFrom = null,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fill(
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _MelodyPainter(
-                          axis: axis,
-                          words: words,
-                          first: a,
-                          track: widget.lesson.track(s.speakerId),
-                          marks: marks,
-                          state: st,
-                          overlay: overlay,
-                          melodyShown: melodyShown,
-                          cue: cue,
-                          playhead: t,
-                          hoverWord: _hoverWord,
-                          plotTop: scaler.scale(28),
-                          palette: p,
-                          caption: echo.text.caption.copyWith(color: p.textTertiary),
-                          textScaler: scaler,
-                        ),
-                      ),
-                    ),
-                  ),
-                  for (var i = 0; i < words.length; i++)
-                    _label(context, axis, s, marks, a + i, i, labelTop, labelStyle, t),
-                  if (!melodyShown)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: scaler.scale(28) + melodyPlotHeight / 2 - 12,
-                      child: Text(
-                        st.concealed
-                            ? 'Say it from memory. Words and melody appear after your take.'
-                            : 'Melody hidden. Record, then compare with the original.',
-                        textAlign: TextAlign.center,
-                        style: echo.text.bodySecondary.copyWith(color: p.textTertiary),
-                      ),
-                    ),
-                ]),
-              ),
+              ]),
             ),
-          ]);
-        },
-      );
+          ),
+        ),
+      ]);
     });
   }
 
-  Widget _label(BuildContext context, MelodyAxis axis, StudioSentence s, SentenceMarks marks, int word, int i, double top, TextStyle style, int? t) {
+  /// One pitch scale for the whole sentence, so rows compare.
+  static (double, double) _pitchRange(ProsodyTrack track, int t0, int t1, TakeOverlay? overlay) {
+    final values = [
+      for (final r in track.voicedRuns(t0, t1).where((r) => r.length >= 3)) ...r.map((e) => e.$2),
+      for (final r in overlay?.runs ?? const <List<(int, double)>>[])
+        for (final e in r)
+          if (e.$1 >= t0 && e.$1 <= t1) e.$2,
+    ];
+    var lo = values.isEmpty ? -4.5 : values.reduce(math.min) - 1.5;
+    var hi = values.isEmpty ? 4.5 : values.reduce(math.max) + 1.5;
+    lo = math.min(lo, -1.5);
+    hi = math.max(hi, 1.5);
+    if (hi - lo < 9) {
+      final m = (hi + lo) / 2;
+      lo = m - 4.5;
+      hi = m + 4.5;
+    }
+    return (lo, hi);
+  }
+
+  Widget _label(BuildContext context, StudioSentence s, SentenceMarks marks, WordBox b, double top, double height, TextStyle style, int? t) {
     final p = context.echo.palette;
     final st = widget.state;
-    final (l, r) = axis.wordSpan(i);
+    final word = b.index;
     final w = s.words[word];
     final inUnit = word >= widget.unit.first && word < widget.unit.end;
     final stressed = !st.concealed && st.hint(Hint.stress) && marks.emphasis.contains(word);
     final heard = t != null && st.playing && t >= w.startUs && t < w.endUs + 60000;
     final cueWords = _cue?.source?.words.map((k) => k + widget.unit.first).toSet() ?? const <int>{};
     final flagged = cueWords.contains(word);
-    final text = st.concealed ? '' : w.text;
     return Positioned(
-      left: l,
-      width: math.max(0, r - l),
+      left: b.label.left,
+      width: b.label.width,
       top: top,
+      height: height,
       child: Semantics(
         button: true,
         label: st.concealed ? 'Hidden word' : [w.text, if (stressed) 'stressed', if (flagged) 'see coach'].join(', '),
@@ -270,12 +253,12 @@ class _MelodyGraphState extends State<MelodyGraph> {
             onDoubleTap: () => widget.controller.repeatGroup(s.groupOf(word)),
             child: Center(
               child: Text(
-                text,
+                st.concealed ? '' : w.text,
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.visible,
                 style: style.copyWith(
-                  color: heard || _hoverWord == word || stressed ? p.textPrimary : (inUnit ? p.textSecondary : p.textTertiary),
+                  color: heard || _hoverWord == word || (stressed && inUnit) ? p.textPrimary : (inUnit ? p.textSecondary : p.textTertiary),
                   fontWeight: stressed ? FontWeight.w700 : FontWeight.w500,
                   decoration: flagged ? TextDecoration.underline : null,
                   decorationColor: p.caution,
@@ -291,11 +274,12 @@ class _MelodyGraphState extends State<MelodyGraph> {
   }
 }
 
+/// One row: its stretch of the original's time.
 class _MelodyPainter extends CustomPainter {
   _MelodyPainter({
-    required this.axis,
+    required this.layout,
+    required this.row,
     required this.words,
-    required this.first,
     required this.track,
     required this.marks,
     required this.state,
@@ -305,14 +289,18 @@ class _MelodyPainter extends CustomPainter {
     required this.playhead,
     required this.hoverWord,
     required this.plotTop,
+    required this.plotHeight,
+    required this.range,
+    required this.unitStartUs,
+    required this.unitEndUs,
     required this.palette,
     required this.caption,
     required this.textScaler,
   });
 
-  final MelodyAxis axis;
+  final StageLayout layout;
+  final int row;
   final List<SpokenWord> words;
-  final int first;
   final ProsodyTrack track;
   final SentenceMarks marks;
   final StudioState state;
@@ -322,6 +310,10 @@ class _MelodyPainter extends CustomPainter {
   final int? playhead;
   final int? hoverWord;
   final double plotTop;
+  final double plotHeight;
+  final (double, double) range;
+  final int unitStartUs;
+  final int unitEndUs;
   final EchoPalette palette;
   final TextStyle caption;
   final TextScaler textScaler;
@@ -329,49 +321,49 @@ class _MelodyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = palette;
-    final top = plotTop, bottom = plotTop + melodyPlotHeight;
-    final t0 = axis.startUs, t1 = axis.endUs;
-    double x(int us) => axis.xOf(us);
+    final top = plotTop, bottom = plotTop + plotHeight;
+    final r = layout.rows[row];
+    final t0 = r.t0, t1 = r.t1;
+    double x(int us) => layout.xOf(row, us);
+    final (lo, hi) = range;
+    double y(double st) => bottom - 6 - (st - lo) / (hi - lo) * (bottom - 6 - top);
+    final left = layout.inset, right = size.width - layout.inset;
 
-    // Pitch scale: the reference (and the take) relative to each speaker.
     final ref = track.voicedRuns(t0, t1).where((r) => r.length >= 3).toList();
     final take = [
       for (final r in overlay?.runs ?? const <List<(int, double)>>[])
         [for (final e in r) if (e.$1 >= t0 && e.$1 <= t1) e],
     ].where((r) => r.length >= 2).toList();
-    final values = [for (final r in [...ref, ...take]) ...r.map((e) => e.$2)];
-    var lo = values.isEmpty ? -4.5 : values.reduce(math.min) - 1.5;
-    var hi = values.isEmpty ? 4.5 : values.reduce(math.max) + 1.5;
-    lo = math.min(lo, -1.5);
-    hi = math.max(hi, 1.5);
-    if (hi - lo < 9) {
-      final m = (hi + lo) / 2;
-      lo = m - 4.5;
-      hi = m + 4.5;
-    }
-    double y(double st) => bottom - 6 - (st - lo) / (hi - lo) * (bottom - 6 - top);
 
     // Bands: emphasized words, pauses, the loop, the coached span.
-    for (var i = 0; i < words.length; i++) {
-      final (l, r) = axis.wordSpan(i);
-      if (!state.concealed && state.hint(Hint.stress) && marks.emphasis.contains(first + i)) {
-        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, r + 2, size.height, const Radius.circular(8)),
+    for (var i = r.first; i < r.end; i++) {
+      final l = x(words[i].startUs), rr = x(words[i].endUs);
+      if (!state.concealed && state.hint(Hint.stress) && marks.emphasis.contains(i)) {
+        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, rr + 2, size.height, const Radius.circular(8)),
             Paint()..color = p.reference.withValues(alpha: 0.08));
-      } else if (hoverWord == first + i) {
-        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, r + 2, size.height, const Radius.circular(8)), Paint()..color = p.surface2);
+      } else if (hoverWord == i) {
+        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, rr + 2, size.height, const Radius.circular(8)), Paint()..color = p.surface2);
       }
-      if (!state.concealed && state.hint(Hint.pauses) && marks.pausesAfter.contains(first + i) && i + 1 < words.length) {
-        final a = x(words[i].endUs), b = x(words[i + 1].startUs);
-        if (b - a > 4) canvas.drawRect(Rect.fromLTRB(a, top, b, bottom), Paint()..color = p.surface3.withValues(alpha: 0.5));
+      if (!state.concealed && state.hint(Hint.pauses) && marks.pausesAfter.contains(i) && i + 1 < words.length) {
+        final a = x(words[i].endUs), b = math.min(x(words[i + 1].startUs), right);
+        if (b - a > 4) {
+          canvas.drawRect(Rect.fromLTRB(a, top, b, bottom), Paint()..color = p.surface3.withValues(alpha: 0.5));
+          for (final dx in [-2.5, 2.5]) {
+            final cx = (a + b) / 2 + dx;
+            canvas.drawLine(Offset(cx, bottom - 16), Offset(cx, bottom - 4), Paint()
+              ..color = p.textTertiary
+              ..strokeWidth = 1.6);
+          }
+        }
       }
     }
     final loop = state.loop;
-    if (loop != null) {
-      final a = x(loop.$1), b = x(loop.$2);
+    if (loop != null && loop.$2 > t0 && loop.$1 < t1) {
+      final a = math.max(left, x(loop.$1)), b = math.min(right, x(loop.$2));
       if (b > a) {
         canvas.drawRect(Rect.fromLTRB(a, top - 8, b, bottom), Paint()..color = p.reference.withValues(alpha: 0.12));
-        for (final e in [a, b]) {
-          canvas.drawLine(Offset(e, top - 8), Offset(e, bottom), Paint()..color = p.reference..strokeWidth = 2);
+        for (final (e, edge) in [(a, loop.$1 >= t0), (b, loop.$2 <= t1)]) {
+          if (edge) canvas.drawLine(Offset(e, top - 8), Offset(e, bottom), Paint()..color = p.reference..strokeWidth = 2);
         }
       }
     }
@@ -379,24 +371,25 @@ class _MelodyPainter extends CustomPainter {
     if (c != null && c.refEndUs > t0 && c.refStartUs < t1) {
       // The part of the line the coach's tip is about, labelled with the tip.
       // A tip on most of the line (range, pace) is only outlined.
-      final rect = RRect.fromLTRBR(x(c.refStartUs) - 6, top - 10, x(c.refEndUs) + 6, bottom + 2, const Radius.circular(10));
+      final rect = RRect.fromLTRBR(math.max(0, x(c.refStartUs) - 6), top - 10, math.min(size.width, x(c.refEndUs) + 6), bottom + 2,
+          const Radius.circular(10));
       final broad = rect.width > size.width * 0.5;
       canvas.drawRRect(rect, Paint()..color = p.caution.withValues(alpha: broad ? 0.04 : 0.10));
       canvas.drawRRect(rect, Paint()
         ..color = p.caution.withValues(alpha: broad ? 0.35 : 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2);
-      final tag = TextPainter(
-        text: TextSpan(
-          text: c.positive ? dimensionLabel(c.category) : 'Tip · ${dimensionLabel(c.category)}',
-          style: caption.copyWith(fontSize: 11, color: p.caution, fontWeight: FontWeight.w600),
-        ),
-        textDirection: TextDirection.ltr,
-        textScaler: textScaler,
-      )..layout();
-      final tagRect = RRect.fromLTRBR(rect.left + 10, rect.top - tag.height / 2 - 2, rect.left + 10 + tag.width + 12,
-          rect.top + tag.height / 2 + 2, const Radius.circular(6));
-      if (tagRect.right < size.width) {
+      if (c.refStartUs >= t0) {
+        final tag = TextPainter(
+          text: TextSpan(
+            text: 'Tip · ${dimensionLabel(c.category)}',
+            style: caption.copyWith(fontSize: 11, color: p.caution, fontWeight: FontWeight.w600),
+          ),
+          textDirection: TextDirection.ltr,
+          textScaler: textScaler,
+        )..layout();
+        final tl = math.min(rect.left + 10, size.width - tag.width - 14);
+        final tagRect = RRect.fromLTRBR(tl, rect.top - tag.height / 2 - 2, tl + tag.width + 12, rect.top + tag.height / 2 + 2, const Radius.circular(6));
         canvas.drawRRect(tagRect, Paint()..color = p.surface1);
         canvas.drawRRect(tagRect, Paint()
           ..color = p.caution.withValues(alpha: 0.45)
@@ -410,13 +403,13 @@ class _MelodyPainter extends CustomPainter {
     final base = Paint()
       ..color = p.lineStrong.withValues(alpha: 0.7)
       ..strokeWidth = 1;
-    for (var dx = 0.0; dx < size.width; dx += 8) {
-      canvas.drawLine(Offset(dx, y(0)), Offset(math.min(size.width, dx + 3), y(0)), base);
+    for (var dx = left; dx < right; dx += 8) {
+      canvas.drawLine(Offset(dx, y(0)), Offset(math.min(right, dx + 3), y(0)), base);
     }
-    if (melodyShown) {
+    if (melodyShown && row == 0) {
       final tp = TextPainter(text: TextSpan(text: 'usual pitch', style: caption.copyWith(fontSize: 11)), textDirection: TextDirection.ltr, textScaler: textScaler)
         ..layout();
-      tp.paint(canvas, Offset(0, y(0) - tp.height - 2));
+      tp.paint(canvas, Offset(left, y(0) - tp.height - 2));
     }
 
     if (melodyShown) {
@@ -452,13 +445,14 @@ class _MelodyPainter extends CustomPainter {
 
   /// The original: one melody line, bright where already heard.
   void _reference(Canvas canvas, List<List<(int, double)>> runs, double Function(int) x, double Function(double) y, int split) {
+    bool outside(int t) => t < unitStartUs || t > unitEndUs;
     final p = palette;
     final soft = [for (final r in runs) _soft(r)];
     // Short unvoiced gaps (consonants): a faint bridge keeps one line.
     for (var k = 0; k + 1 < soft.length; k++) {
       final a = soft[k].last, b = soft[k + 1].first;
       if (b.$1 - a.$1 > 300000) continue;
-      final heard = b.$1 <= split;
+      final heard = b.$1 <= split && !outside(b.$1);
       final pa = Offset(x(a.$1), y(a.$2)), pb = Offset(x(b.$1), y(b.$2));
       final paint = Paint()
         ..color = p.reference.withValues(alpha: heard ? 0.35 : 0.16)
@@ -470,10 +464,22 @@ class _MelodyPainter extends CustomPainter {
       }
     }
     for (final r in soft) {
-      for (final heard in [true, false]) {
-        final seg = r.where((e) => heard ? e.$1 <= split : e.$1 >= split).toList();
+      for (final (heard, practised) in [(true, true), (false, true), (false, false)]) {
+        final seg = [
+          for (final e in r)
+            if (practised == !outside(e.$1) && (!practised || (heard ? e.$1 <= split : e.$1 >= split))) e,
+        ];
         if (seg.length < 2) continue;
         final path = _smooth([for (final e in seg) Offset(x(e.$1), y(e.$2))]);
+        if (!practised) {
+          canvas.drawPath(path, Paint()
+            ..color = p.reference.withValues(alpha: 0.2)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round);
+          continue;
+        }
         if (heard) {
           canvas.drawPath(path, Paint()
             ..color = p.reference.withValues(alpha: 0.3)
@@ -528,13 +534,15 @@ class _MelodyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MelodyPainter old) =>
-      old.axis != axis ||
+      old.layout != layout ||
+      old.row != row ||
       old.playhead != playhead ||
       old.state != state ||
       old.overlay != overlay ||
       old.melodyShown != melodyShown ||
       old.cue != cue ||
       old.hoverWord != hoverWord ||
+      old.range != range ||
       old.palette != palette;
 }
 
@@ -560,23 +568,4 @@ class MelodyLegend extends StatelessWidget {
       if (showTake) ...[const SizedBox(width: Space.x4), key(p.learner, 'You', dashed: true)],
     ]);
   }
-}
-
-/// Switches between the melody graph and the real-time Timing view (S).
-class ViewSwitch extends StatelessWidget {
-  const ViewSwitch({super.key, required this.view, required this.onChanged});
-  final StageView view;
-  final ValueChanged<StageView> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: 'Melody lines your take up word by word; Timing keeps real time (S)',
-        child: EchoButton(
-          label: view == StageView.shape ? 'Timing view' : 'Melody view',
-          icon: view == StageView.shape ? LucideIcons.ruler : LucideIcons.audioLines,
-          size: EchoButtonSize.small,
-          variant: EchoButtonVariant.ghost,
-          onPressed: () => onChanged(view == StageView.shape ? StageView.timing : StageView.shape),
-        ),
-      );
 }

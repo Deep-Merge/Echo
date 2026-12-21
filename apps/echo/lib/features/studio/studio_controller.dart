@@ -43,7 +43,6 @@ enum PracticeMode {
 
 enum Phase { ready, preview, countdown, capture, checking, coach }
 
-enum StageView { shape, timing }
 
 enum PlaySource { original, mine, both }
 
@@ -136,7 +135,6 @@ class StudioState {
     this.loop,
     this.mode = PracticeMode.echo,
     this.phase = Phase.ready,
-    this.view = StageView.shape,
     this.source = PlaySource.original,
     this.repeats = 1,
     this.speed = 1.0,
@@ -160,7 +158,6 @@ class StudioState {
   final (int, int)? loop;
   final PracticeMode mode;
   final Phase phase;
-  final StageView view;
   final PlaySource source;
 
   /// Plays per press; 0 repeats until stopped.
@@ -200,7 +197,6 @@ class StudioState {
     Object? loop = _keep,
     PracticeMode? mode,
     Phase? phase,
-    StageView? view,
     PlaySource? source,
     int? repeats,
     double? speed,
@@ -220,7 +216,6 @@ class StudioState {
         loop: identical(loop, _keep) ? this.loop : loop as (int, int)?,
         mode: mode ?? this.mode,
         phase: phase ?? this.phase,
-        view: view ?? this.view,
         source: source ?? this.source,
         repeats: repeats ?? this.repeats,
         speed: speed ?? this.speed,
@@ -438,8 +433,6 @@ class StudioController extends Notifier<StudioState> {
     state = state.copyWith(mode: m, buildStep: 0, loop: null);
   }
 
-  void setView(StageView v) => state = state.copyWith(view: v);
-  void toggleView() => setView(state.view == StageView.shape ? StageView.timing : StageView.shape);
   void setSource(PlaySource s) => state = state.copyWith(source: s);
 
   /// A: original -> mine -> both.
