@@ -126,18 +126,20 @@ Practise a lesson: **Library → open a lesson** (lessons with flagged words ope
 | `←` / `→`, `↑` / `↓` | Previous / next group, sentence |
 | `1`–`5` | Repeat ×1, ×2, ×3, ×5, loop |
 | `[` / `]` | Slower / faster (0.5–1.25×, pitch kept) |
-| `S` | Shape / Timing view |
-| `H` | Hide hints |
+| `S` | Melody / Timing view |
+| `H` | Hide all hints, just read the text (again: bring back your last choice) |
 | `Esc` | Cancel (a take being recorded is discarded) or clear the loop |
 | `Ctrl Z` | Undo the last take |
 
-Mouse: click a word to hear it with 150 ms around it; drag across words to loop them; double-click to repeat a group; `Ctrl` + wheel zooms; hover reads time and relative pitch.
+Mouse: click a word (in the script or under the graph) to hear it with 150 ms around it; drag across the graph to loop words; double-click to repeat a group. In Timing view, `Ctrl` + wheel zooms and hover reads time and relative pitch.
+
+Hints (the **Hints** menu): stress, pauses, and rise and fall can each be switched off, and the choice is remembered. With rise and fall off, the original's pitch line stays hidden until you record; a take is always compared on both lines, whatever the hints.
 
 Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 165 Flutter tests and 93 worker tests pass; the Windows debug build runs.
+- 176 Flutter tests and 93 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

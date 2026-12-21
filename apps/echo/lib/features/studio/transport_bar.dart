@@ -32,108 +32,134 @@ class TransportBar extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     final recording = state.phase == Phase.capture;
-    Widget divider() => Container(
-      width: 1,
-      height: 24,
-      color: p.lineSubtle,
-      margin: const EdgeInsets.symmetric(horizontal: Space.x3),
-    );
+
+    final settings = [
+      if (hasTake)
+        SegmentedControl<PlaySource>(
+          segments: PlaySource.values,
+          value: state.source,
+          labelBuilder: (s) => switch (s) {
+            PlaySource.original => 'Original',
+            PlaySource.mine => 'Mine',
+            PlaySource.both => 'Both',
+          },
+          onChanged: controller.setSource,
+        ),
+      Tooltip(
+        message: 'Repeat count (1–5 keys)',
+        child: SegmentedControl<int>(
+          segments: repeatChoices,
+          value: state.repeats,
+          labelBuilder: (n) => n == 0 ? 'Loop' : '×$n',
+          onChanged: controller.setRepeats,
+        ),
+      ),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        EchoIconButton(icon: LucideIcons.minus, tooltip: 'Slower ([)', onPressed: () => controller.stepSpeed(-1)),
+        SizedBox(
+          width: context.scaled(52),
+          child: Text('${state.speed.toStringAsFixed(2)}×', textAlign: TextAlign.center, style: echo.text.mono),
+        ),
+        EchoIconButton(icon: LucideIcons.plus, tooltip: 'Faster (])', onPressed: () => controller.stepSpeed(1)),
+      ]),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('Gap', style: echo.text.caption),
+        const SizedBox(width: Space.x2),
+        EchoSelect<int>(
+          semanticLabel: 'Gap between repeats',
+          width: context.scaled(92),
+          value: state.gapMs,
+          options: [
+            for (final ms in const [0, 300, 600, 1000, 1500, 2000]) SelectOption(ms, '${(ms / 1000).toStringAsFixed(1)} s'),
+          ],
+          onChanged: controller.setGapMs,
+        ),
+      ]),
+    ];
+
+    final playing = state.playing;
+    final center = Row(mainAxisSize: MainAxisSize.min, children: [
+      EchoIconButton(icon: LucideIcons.chevronLeft, tooltip: 'Previous group (←)', onPressed: state.busy ? null : () => controller.stepGroup(-1)),
+      const SizedBox(width: Space.x2),
+      Pressable(
+        onPressed: state.busy && !playing ? null : controller.togglePlay,
+        tooltip: playing ? 'Stop (Space)' : 'Play (Space)',
+        semanticLabel: playing ? 'Stop' : 'Play',
+        borderRadius: BorderRadius.circular(999),
+        pressScale: 0.95,
+        builder: (context, s) => AnimatedContainer(
+          duration: echo.motion(Motion.fast),
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: s.hovered ? p.surface3 : p.surface2,
+            border: Border.all(color: p.lineStrong),
+          ),
+          child: Icon(playing ? LucideIcons.square : LucideIcons.play,
+              size: 20, color: s.enabled ? p.textPrimary : p.textTertiary),
+        ),
+      ),
+      const SizedBox(width: Space.x3),
+      EchoButton(
+        label: recording ? 'Stop' : 'Record',
+        icon: recording ? LucideIcons.square : LucideIcons.mic,
+        variant: EchoButtonVariant.record,
+        size: EchoButtonSize.large,
+        shortcut: 'R',
+        onPressed: state.phase == Phase.checking || state.mode == PracticeMode.listen && !recording ? null : controller.record,
+      ),
+      if (recording) ...[
+        const SizedBox(width: Space.x3),
+        SizedBox(
+          width: 72,
+          child: ValueListenableBuilder<double>(
+            valueListenable: level,
+            builder: (_, v, _) => LevelMeter(level: v, tone: Tone.record),
+          ),
+        ),
+      ],
+      const SizedBox(width: Space.x2),
+      EchoIconButton(icon: LucideIcons.chevronRight, tooltip: 'Next group (→)', onPressed: state.busy ? null : () => controller.stepGroup(1)),
+    ]);
+
+    final trailing = [
+      EchoIconButton(
+        icon: LucideIcons.undo2,
+        tooltip: 'Undo last take (Ctrl Z)',
+        onPressed: hasTake && !state.busy ? controller.undoTake : null,
+      ),
+      EchoIconButton(
+        icon: LucideIcons.star,
+        tooltip: favorite ? 'Remove from favorites' : 'Add to favorites',
+        selected: favorite,
+        color: favorite ? p.caution : null,
+        onPressed: onFavorite,
+      ),
+    ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
+      padding: const EdgeInsets.symmetric(horizontal: Space.x5, vertical: Space.x3),
       decoration: BoxDecoration(
         color: p.bgRaised,
         border: Border(top: BorderSide(color: p.lineSubtle)),
       ),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: Space.x2,
-        children: [
-          EchoIconButton(
-            icon: state.playing ? LucideIcons.square : LucideIcons.play,
-            tooltip: state.playing ? 'Stop (Space)' : 'Play (Space)',
-            onPressed: state.busy && !state.playing ? null : controller.togglePlay,
-          ),
-          const SizedBox(width: Space.x2),
-          SegmentedControl<PlaySource>(
-            segments: PlaySource.values,
-            value: hasTake ? state.source : PlaySource.original,
-            labelBuilder: (s) => switch (s) {
-              PlaySource.original => 'Original',
-              PlaySource.mine => 'Mine',
-              PlaySource.both => 'Both',
-            },
-            onChanged: hasTake ? controller.setSource : null,
-          ),
-          divider(),
-          Tooltip(
-            message: 'Repeat count (1–5 keys)',
-            child: SegmentedControl<int>(
-              segments: repeatChoices,
-              value: state.repeats,
-              labelBuilder: (n) => n == 0 ? 'Loop' : '×$n',
-              onChanged: controller.setRepeats,
-            ),
-          ),
-          divider(),
-          EchoIconButton(icon: LucideIcons.minus, tooltip: 'Slower ([)', onPressed: () => controller.stepSpeed(-1)),
-          SizedBox(
-            width: context.scaled(52),
-            child: Text('${state.speed.toStringAsFixed(2)}×', textAlign: TextAlign.center, style: echo.text.mono),
-          ),
-          EchoIconButton(icon: LucideIcons.plus, tooltip: 'Faster (])', onPressed: () => controller.stepSpeed(1)),
-          divider(),
-          Text('Gap', style: echo.text.caption),
-          const SizedBox(width: Space.x2),
-          EchoSelect<int>(
-            semanticLabel: 'Gap between repeats',
-            width: context.scaled(92),
-            value: state.gapMs,
-            options: [
-              for (final ms in const [0, 300, 600, 1000, 1500, 2000]) SelectOption(ms, '${(ms / 1000).toStringAsFixed(1)} s'),
-            ],
-            onChanged: controller.setGapMs,
-          ),
-          divider(),
-          EchoButton(
-            label: recording ? 'Stop' : 'Record',
-            icon: recording ? LucideIcons.square : LucideIcons.mic,
-            variant: EchoButtonVariant.record,
-            shortcut: 'R',
-            onPressed: state.phase == Phase.checking || state.mode == PracticeMode.listen && !recording ? null : controller.record,
-          ),
-          if (recording) ...[
-            const SizedBox(width: Space.x3),
-            SizedBox(
-              width: 72,
-              child: ValueListenableBuilder<double>(
-                valueListenable: level,
-                builder: (_, v, _) => LevelMeter(level: v, tone: Tone.record),
-              ),
-            ),
-          ],
-          const SizedBox(width: Space.x2),
-          EchoIconButton(
-            icon: LucideIcons.undo2,
-            tooltip: 'Undo last take (Ctrl Z)',
-            onPressed: hasTake && !state.busy ? controller.undoTake : null,
-          ),
-          divider(),
-          EchoIconButton(
-            icon: LucideIcons.star,
-            tooltip: favorite ? 'Remove from favorites' : 'Add to favorites',
-            selected: favorite,
-            color: favorite ? p.caution : null,
-            onPressed: onFavorite,
-          ),
-          EchoIconButton(
-            icon: state.hintsHidden ? LucideIcons.eyeOff : LucideIcons.eye,
-            tooltip: state.hintsHidden ? 'Show hints (H)' : 'Hide hints (H)',
-            selected: state.hintsHidden,
-            onPressed: controller.toggleHints,
-          ),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        // Wide: settings | play and record, centred | undo and favorite.
+        if (box.maxWidth >= context.scaled(1180)) {
+          return Row(children: [
+            Expanded(child: Wrap(spacing: Space.x3, runSpacing: Space.x2, crossAxisAlignment: WrapCrossAlignment.center, children: settings)),
+            center,
+            Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: trailing)),
+          ]);
+        }
+        return Wrap(
+          spacing: Space.x3,
+          runSpacing: Space.x2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [center, ...settings, ...trailing],
+        );
+      }),
     );
   }
 }

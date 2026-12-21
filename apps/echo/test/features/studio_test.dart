@@ -6,10 +6,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:echo/app/app.dart';
+import 'package:echo/features/studio/melody_graph.dart';
 import 'package:echo/features/studio/stage.dart';
 import 'package:echo/features/studio/stage_layout.dart';
 import 'package:echo/features/studio/studio_controller.dart';
 import 'package:echo/features/studio/studio_page.dart';
+import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/platform/studio_audio.dart';
 import 'package:echo/practice/prosody.dart';
 import 'package:echo/practice/take_analysis.dart';
@@ -17,6 +19,7 @@ import 'package:echo_native/echo_native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/golden_support.dart';
 import '../support/studio_support.dart';
@@ -38,6 +41,7 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   FakeTake? take,
   Size size = const Size(1440, 900),
   String theme = 'dark',
+  Map<String, Object> prefs = const {},
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -48,7 +52,7 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   final analyzed = <(String, String)>[];
   await tester.pumpWidget(ProviderScope(
     overrides: [
-      ...await appOverrides(data, theme: theme),
+      ...await appOverrides(data, theme: theme, prefs: prefs),
       studioAudioProvider.overrideWithValue(audio),
       takeAnalyzerProvider.overrideWithValue((path, text) async {
         analyzed.add((path, text));
@@ -61,8 +65,11 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   return (data, audio, analyzed);
 }
 
-/// A word label on the stage (the groups column shows the same words).
-Finder onStage(String text) => find.descendant(of: find.byType(StudioStage), matching: find.text(text));
+/// A word label under the melody graph (the script shows the same words).
+Finder onStage(String text) => find.descendant(of: find.byType(MelodyGraph), matching: find.text(text));
+
+/// A word in the script above the graph.
+Finder inScript(String text) => find.descendant(of: find.byType(StudioScript), matching: find.text(text));
 
 Future<void> key(WidgetTester tester, LogicalKeyboardKey k, {bool control = false}) async {
   if (control) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -84,7 +91,7 @@ void main() {
 
   testWidgets('an Echo round: listen twice, record, one cue anchored to the right word', (tester) async {
     final (data, audio, analyzed) = await pumpStudio(tester, take: fallingMorning);
-    expect(find.text('SENTENCE 1 OF 2 · ECHO MODE'), findsOneWidget);
+    expect(find.text('Sentence 1 of 2'), findsOneWidget);
     expect(audio.reference, endsWith('audio.wav'));
 
     await key(tester, LogicalKeyboardKey.enter);
@@ -150,7 +157,7 @@ void main() {
   testWidgets('keyboard map: sentences, groups, views, hints, repeats, speed', (tester) async {
     final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(find.text('SENTENCE 2 OF 2 · ECHO MODE'), findsOneWidget);
+    expect(find.text('Sentence 2 of 2'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.arrowUp);
     await key(tester, LogicalKeyboardKey.arrowRight); // first group
     await key(tester, LogicalKeyboardKey.space);
@@ -165,10 +172,56 @@ void main() {
     await key(tester, LogicalKeyboardKey.escape);
     await key(tester, LogicalKeyboardKey.keyS);
     await tester.pumpAndSettle();
-    expect(find.text('Timing view'), findsOneWidget);
+    expect(find.byType(StudioStage), findsOneWidget, reason: 'S switches to the real-time view');
+    expect(find.text('Melody view'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.keyH);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Show hints (H)'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('hints: each one switches off, H hides all, a take is still compared on the lines', (tester) async {
+    final (_, _, _) = await pumpStudio(tester, take: fallingMorning);
+    const hidden = 'Melody hidden. Record, then compare with the original.';
+    expect(find.text(hidden), findsNothing);
+    expect(find.byType(ScriptLegend), findsOneWidget);
+
+    await tester.tap(find.text('Hints'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rise and fall'));
+    await tester.pumpAndSettle();
+    expect(find.text(hidden), findsOneWidget, reason: "the original's line is a hint before you speak");
+    expect(find.text('voice rises'), findsNothing);
+    expect(find.text('Hints 2/3'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('studio.hints'), unorderedEquals(['stress', 'pauses']), reason: 'remembered for next time');
+
+    // H: just the text.
+    await key(tester, LogicalKeyboardKey.keyH);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show hints (H)'), findsOneWidget);
+    expect(find.byType(ScriptLegend), findsNothing);
+    expect(inScript('morning,'), findsOneWidget, reason: 'the words themselves always show');
+
+    // A take is compared, lines and all, whatever the hints.
+    await key(tester, LogicalKeyboardKey.keyR);
+    await settleRound(tester);
+    expect(find.text(hidden), findsNothing);
+    expect(find.descendant(of: find.byType(MelodyLegend), matching: find.text('You')), findsOneWidget);
+    expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
+
+    // H again brings back the set from before.
+    await key(tester, LogicalKeyboardKey.keyH);
+    await tester.pumpAndSettle();
+    expect(find.text('Hints 2/3'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('the hint choice carries over to the next visit', (tester) async {
+    await pumpStudio(tester, prefs: {'studio.hints': ['pauses']});
+    expect(find.text('Hints 1/3'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ScriptLegend), matching: find.text('pause')), findsOneWidget);
+    expect(find.text('emphasis'), findsNothing);
     await unmountApp(tester);
   });
 
@@ -258,6 +311,12 @@ void main() {
       for (final w in ['Good', 'morning,', 'everyone.']) {
         final label = tester.getRect(onStage(w));
         expect(label.width, greaterThan(0));
+        expect(tester.getRect(inScript(w)).width, greaterThan(0), reason: 'the script shows every word too');
+      }
+      // Graph labels never overlap.
+      final rects = [for (final w in ['Good', 'morning,', 'everyone.']) tester.getRect(onStage(w))];
+      for (var k = 1; k < rects.length; k++) {
+        expect(rects[k].left, greaterThanOrEqualTo(rects[k - 1].right - 0.5));
       }
       // Labels read in spoken order: rightwards on a line, then down.
       final at = [for (final w in ['Good', 'morning,', 'everyone.']) tester.getCenter(onStage(w))];

@@ -251,7 +251,8 @@ class _StageViewState extends State<StudioStage> {
                       cue: cue,
                       loop: st.loop,
                       endings: endings,
-                      hintsHidden: st.hintsHidden || st.concealed,
+                      showMelody: !st.concealed && (st.hint(Hint.melody) || overlay != null),
+                      showStress: !st.concealed && st.hint(Hint.stress),
                       concealed: st.concealed,
                       unit: unit,
                       playhead: widget.playhead,
@@ -274,9 +275,9 @@ class _StageViewState extends State<StudioStage> {
                   text: s.words[b.index].text,
                   concealed: st.concealed,
                   inUnit: b.index >= unit.first && b.index < unit.end,
-                  emphasized: !st.hintsHidden && emphasis.contains(b.index),
+                  emphasized: st.hint(Hint.stress) && emphasis.contains(b.index),
                   flagged: cueWords.contains(b.index),
-                  direction: st.hintsHidden ? null : endings[b.index],
+                  direction: st.hint(Hint.melody) ? endings[b.index] : null,
                   onTap: () => widget.controller.audition(st.sentence, b.index),
                   onDoubleTap: () => widget.controller.repeatGroup(s.groupOf(b.index)),
                 ),
@@ -388,7 +389,8 @@ class _GraphPainter extends CustomPainter {
     required this.cue,
     required this.loop,
     required this.endings,
-    required this.hintsHidden,
+    required this.showMelody,
+    required this.showStress,
     required this.concealed,
     required this.unit,
     required this.playhead,
@@ -407,7 +409,9 @@ class _GraphPainter extends CustomPainter {
   final Cue? cue;
   final (int, int)? loop;
   final Map<int, double> endings;
-  final bool hintsHidden;
+  /// The original's line: a hint before a take, always shown after one.
+  final bool showMelody;
+  final bool showStress;
   final bool concealed;
   final PracticeUnit unit;
   final ValueNotifier<int?> playhead;
@@ -452,7 +456,7 @@ class _GraphPainter extends CustomPainter {
         }
       }
     }
-    if (cue != null && !hintsHidden) {
+    if (cue != null && !concealed) {
       _band(canvas, cue!.refStartUs, cue!.refEndUs, p.caution.withValues(alpha: 0.16), height: graphHeight);
     }
 
@@ -464,7 +468,7 @@ class _GraphPainter extends CustomPainter {
       if (!concealed) _text(canvas, '${((b - a) / 1e6).toStringAsFixed(2)} s', Offset((x(a) + x(b)) / 2, graphHeight - 16), p.textTertiary, center: true);
     }
 
-    if (!hintsHidden) {
+    if (showMelody) {
       // Reference: solid line; never bridges an unvoiced gap.
       _runs(canvas, track.voicedRuns(r.t0, r.t1), Paint()
         ..color = p.reference
@@ -481,7 +485,7 @@ class _GraphPainter extends CustomPainter {
     }
     // The take: dashed learner line, so it differs by more than colour.
     final o = overlay;
-    if (o != null && !hintsHidden) {
+    if (o != null) {
       final paint = Paint()
         ..color = p.learner
         ..strokeWidth = 2.4
@@ -497,7 +501,7 @@ class _GraphPainter extends CustomPainter {
     final stripTop = graphHeight + 6;
     for (var i = r.first; i < r.end; i++) {
       for (final syl in words[i].syllablesOrWhole) {
-        final stressed = syl.stress == 1 && !hintsHidden;
+        final stressed = syl.stress == 1 && showStress;
         final h = stressed ? stripHeight - 4 : (stripHeight - 4) * 0.5;
         final rect = Rect.fromLTRB(x(syl.startUs) + 1, stripTop + (stripHeight - 4 - h), math.max(x(syl.startUs) + 3, x(syl.endUs) - 1), stripTop + stripHeight - 4);
         canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(2)),
@@ -611,7 +615,8 @@ class _GraphPainter extends CustomPainter {
       old.overlay != overlay ||
       old.cue != cue ||
       old.loop != loop ||
-      old.hintsHidden != hintsHidden ||
+      old.showMelody != showMelody ||
+      old.showStress != showStress ||
       old.hover != hover ||
       old.unit != unit ||
       old.palette != palette;

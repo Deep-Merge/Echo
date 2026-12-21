@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../app/clock.dart';
+import '../../app/preferences.dart';
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
 import '../../platform/studio_audio.dart';
@@ -45,6 +46,21 @@ enum Phase { ready, preview, countdown, capture, checking, coach }
 enum StageView { shape, timing }
 
 enum PlaySource { original, mine, both }
+
+/// What the Studio marks before you speak. Each can be switched off as the
+/// learner improves; with none, only the plain text shows until a take is
+/// compared. The comparison itself never depends on them.
+enum Hint {
+  stress('Stress', 'Bold, underlined words carry the emphasis'),
+  pauses('Pauses', '‖ where the speaker pauses'),
+  melody('Rise and fall', 'Arrows at group ends, and the original pitch line before you speak');
+
+  const Hint(this.label, this.description);
+  final String label;
+  final String description;
+}
+
+const _hintsKey = 'studio.hints';
 
 /// Audio around an auditioned word or cue, so its first and last sounds are heard.
 const contextUs = 150000;
@@ -118,7 +134,7 @@ class StudioState {
     this.repeats = 1,
     this.speed = 1.0,
     this.gapMs = 600,
-    this.hintsHidden = false,
+    this.hints = const {Hint.stress, Hint.pauses, Hint.melody},
     this.takes = const [],
     this.buildStep = 0,
     this.countdown = 0,
@@ -145,7 +161,11 @@ class StudioState {
 
   /// Silence between repeats, and before speaking in Echo mode.
   final int gapMs;
-  final bool hintsHidden;
+
+  /// Marks shown before speaking; see [Hint].
+  final Set<Hint> hints;
+  bool get hintsHidden => hints.isEmpty;
+  bool hint(Hint h) => hints.contains(h);
 
   /// This session's takes, oldest first.
   final List<TakeResult> takes;
@@ -174,7 +194,7 @@ class StudioState {
     int? repeats,
     double? speed,
     int? gapMs,
-    bool? hintsHidden,
+    Set<Hint>? hints,
     List<TakeResult>? takes,
     int? buildStep,
     int? countdown,
@@ -193,7 +213,7 @@ class StudioState {
         repeats: repeats ?? this.repeats,
         speed: speed ?? this.speed,
         gapMs: gapMs ?? this.gapMs,
-        hintsHidden: hintsHidden ?? this.hintsHidden,
+        hints: hints ?? this.hints,
         takes: takes ?? this.takes,
         buildStep: buildStep ?? this.buildStep,
         countdown: countdown ?? this.countdown,
@@ -257,8 +277,9 @@ class StudioController extends Notifier<StudioState> {
       }
     });
     final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
+    final hints = _savedHints();
     final load = _audio?.loadReference(l.audioPath);
-    if (load == null) return const StudioState();
+    if (load == null) return StudioState(hints: hints);
     _ready = load;
     load.then(
       (_) {
@@ -268,7 +289,33 @@ class StudioController extends Notifier<StudioState> {
         if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
       },
     );
-    return const StudioState(loadingAudio: true);
+    return StudioState(loadingAudio: true, hints: hints);
+  }
+
+  Set<Hint> _savedHints() {
+    final saved = ref.read(sharedPreferencesProvider).getStringList(_hintsKey);
+    if (saved == null) return Hint.values.toSet();
+    return {for (final n in saved) ...Hint.values.where((h) => h.name == n)};
+  }
+
+  /// The set H brings back after hiding everything.
+  Set<Hint>? _lastHints;
+
+  void setHints(Set<Hint> hints) {
+    state = state.copyWith(hints: Set.unmodifiable(hints));
+    ref.read(sharedPreferencesProvider).setStringList(_hintsKey, [for (final h in hints) h.name]);
+  }
+
+  void setHint(Hint h, bool on) => setHints(on ? {...state.hints, h} : ({...state.hints}..remove(h)));
+
+  /// H: hide every hint, or bring back the last set (all, if none was kept).
+  void toggleHints() {
+    if (state.hints.isNotEmpty) {
+      _lastHints = state.hints;
+      setHints(const {});
+    } else {
+      setHints(_lastHints ?? Hint.values.toSet());
+    }
   }
 
   // --- units ------------------------------------------------------------------
@@ -368,12 +415,11 @@ class StudioController extends Notifier<StudioState> {
 
   void setMode(PracticeMode m) {
     _reset(notice: null);
-    state = state.copyWith(mode: m, buildStep: 0, loop: null, hintsHidden: m == PracticeMode.blindRecall ? false : state.hintsHidden);
+    state = state.copyWith(mode: m, buildStep: 0, loop: null);
   }
 
   void setView(StageView v) => state = state.copyWith(view: v);
   void toggleView() => setView(state.view == StageView.shape ? StageView.timing : StageView.shape);
-  void toggleHints() => state = state.copyWith(hintsHidden: !state.hintsHidden);
   void setSource(PlaySource s) => state = state.copyWith(source: s);
 
   /// A: original -> mine -> both.

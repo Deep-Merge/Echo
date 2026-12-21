@@ -19,7 +19,9 @@ import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
 import 'coach_panel.dart';
 import 'groups_column.dart';
+import 'melody_graph.dart';
 import 'stage.dart';
+import 'studio_script.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
 import 'transport_bar.dart';
@@ -96,7 +98,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
   final _level = ValueNotifier<double>(0);
   final _focus = FocusNode(debugLabel: 'studio');
 
-  /// The learner's choice; null follows the window width.
+  /// The sentence list, slid in from the side; closed by default.
   bool? _showGroups;
   late final Ticker _ticker;
   late final StudioAudio? _audio;
@@ -200,7 +202,36 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ctl.undoTake,
     };
 
-    final sentenceCount = lesson.sentences.length;
+    final unit = ctl.unit;
+    final cue = take?.coaching.primary;
+    final flagged = cue == null || cue.positive ? const <int>{} : {...?cue.source?.words.map((i) => i + unit.first)};
+    final showGroups = _showGroups ?? false;
+    final graph = st.view == StageView.shape
+        ? MelodyGraph(
+            lesson: lesson,
+            state: st,
+            controller: ctl,
+            unit: unit,
+            take: take,
+            playhead: _playhead,
+            header: Row(mainAxisSize: MainAxisSize.min, children: [
+              MelodyLegend(showTake: take != null && !st.concealed),
+              const SizedBox(width: Space.x3),
+              ViewSwitch(view: st.view, onChanged: ctl.setView),
+            ]),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Text('Timing: real elapsed time', style: echo.text.label.copyWith(color: p.textSecondary)),
+              const Spacer(),
+              MelodyLegend(showTake: take != null && !st.concealed),
+              const SizedBox(width: Space.x3),
+              ViewSwitch(view: st.view, onChanged: ctl.setView),
+            ]),
+            const SizedBox(height: Space.x3),
+            StudioStage(lesson: lesson, state: st, controller: ctl, take: take, playhead: _playhead),
+          ]);
+
     return CallbackShortcuts(
       bindings: bindings,
       child: Focus(
@@ -213,109 +244,70 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    // Narrow windows give the stage the room; the groups fold away.
-                    final showGroups = _showGroups ?? box.maxWidth >= 1100;
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (showGroups) GroupsColumn(lesson: lesson, state: st, controller: ctl, status: status),
-                        Expanded(
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(Space.x5, Space.x5, Space.x5, Space.x6),
-                            children: [
-                              Row(
-                                children: [
-                                  EchoIconButton(
-                                    icon: LucideIcons.arrowLeft,
-                                    tooltip: 'Back to Library',
-                                    onPressed: () => context.go(Destination.library.path),
-                                  ),
-                                  EchoIconButton(
-                                    icon: showGroups ? LucideIcons.panelLeftClose : LucideIcons.panelLeftOpen,
-                                    tooltip: showGroups ? 'Hide groups' : 'Show groups',
-                                    onPressed: () => setState(() => _showGroups = !showGroups),
-                                  ),
-                                  const SizedBox(width: Space.x2),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'SENTENCE ${st.sentence + 1} OF $sentenceCount · ${st.mode.label.toUpperCase()} MODE',
-                                          style: echo.text.overline.copyWith(color: p.textTertiary),
-                                        ),
-                                        Text(lesson.title, style: echo.text.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                      ],
-                                    ),
-                                  ),
-                                  EchoIconButton(
-                                    icon: LucideIcons.pencil,
-                                    tooltip: 'Edit lesson',
-                                    onPressed: () => context.go(editorPath(lesson.lessonId)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: Space.x4),
-                              Wrap(
-                                spacing: Space.x3,
-                                runSpacing: Space.x2,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  SegmentedControl<PracticeMode>(
-                                    segments: PracticeMode.values,
-                                    value: st.mode,
-                                    labelBuilder: (m) => m.label,
-                                    onChanged: st.busy ? null : ctl.setMode,
-                                  ),
-                                  Tooltip(
-                                    message: 'Shape lines your take up word by word; Timing keeps real time (S)',
-                                    child: SegmentedControl<StageView>(
-                                      segments: StageView.values,
-                                      value: st.view,
-                                      labelBuilder: (v) => v == StageView.shape ? 'Shape view' : 'Timing view',
-                                      onChanged: ctl.setView,
-                                    ),
-                                  ),
-                                  _Legend(showTake: take != null && !st.concealed),
-                                  if (st.loop != null)
-                                    EchoButton(
-                                      label: 'Clear loop',
-                                      icon: LucideIcons.x,
-                                      size: EchoButtonSize.small,
-                                      variant: EchoButtonVariant.ghost,
-                                      shortcut: 'Esc',
-                                      onPressed: () => ctl.setLoop(null),
-                                    ),
-                                ],
-                              ),
-                              if (st.mode == PracticeMode.buildUp) ...[
-                                const SizedBox(height: Space.x3),
-                                Text(
-                                  'Step ${st.buildStep + 1} of ${ctl.buildSteps().length}: ${ctl.wordsOf(ctl.unit).map((w) => w.text).join(' ')}',
-                                  style: echo.text.bodySecondary,
-                                ),
-                              ],
-                              const SizedBox(height: Space.x5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The sentence list slides in from the side when asked for.
+                    ClipRect(
+                      child: AnimatedSize(
+                        duration: echo.motion(Motion.medium),
+                        curve: Motion.standard,
+                        alignment: Alignment.centerLeft,
+                        child: showGroups
+                            ? GroupsColumn(lesson: lesson, state: st, controller: ctl, status: status)
+                            : const SizedBox(width: 0),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
+                        children: [
+                          _header(context, st, ctl, showGroups),
+                          const SizedBox(height: Space.x6),
+                          StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
+                          if (st.hints.isNotEmpty && !st.concealed) ...[
+                            const SizedBox(height: Space.x3),
+                            ScriptLegend(hints: st.hints),
+                          ],
+                          if (st.mode == PracticeMode.buildUp) ...[
+                            const SizedBox(height: Space.x3),
+                            Text(
+                              'Step ${st.buildStep + 1} of ${ctl.buildSteps().length}: ${ctl.wordsOf(unit).map((w) => w.text).join(' ')}',
+                              style: echo.text.bodySecondary,
+                            ),
+                          ],
+                          const SizedBox(height: Space.x5),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: p.surface1,
+                              borderRadius: Radii.card,
+                              border: Border.all(color: p.lineSubtle),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x5, Space.x3),
+                            child: Stack(children: [
+                              graph,
                               if (st.phase == Phase.countdown)
-                                Center(
-                                  child: Text('${st.countdown}', style: echo.text.display.copyWith(color: p.learner)),
-                                )
-                              else
-                                StudioStage(lesson: lesson, state: st, controller: ctl, take: take, playhead: _playhead),
-                              const SizedBox(height: Space.x4),
-                              Text(
-                                'Click a word to hear it · drag across words to loop them · double-click to repeat a group · Ctrl + wheel to zoom',
-                                style: echo.text.caption,
-                              ),
-                            ],
+                                Positioned.fill(
+                                  child: ColoredBox(
+                                    color: p.surface1.withValues(alpha: 0.85),
+                                    child: Center(
+                                      child: Text('${st.countdown}', style: echo.text.display.copyWith(color: p.learner, fontSize: 64)),
+                                    ),
+                                  ),
+                                ),
+                            ]),
                           ),
-                        ),
-                        CoachPanel(state: st, controller: ctl, take: take),
-                      ],
-                    );
-                  },
+                          const SizedBox(height: Space.x4),
+                          CoachPanel(state: st, controller: ctl, take: take),
+                          const SizedBox(height: Space.x4),
+                          Text(
+                            'Click a word to hear it · drag across the graph to loop words · double-click a word to repeat its group',
+                            style: echo.text.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               TransportBar(
@@ -332,46 +324,134 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       ),
     );
   }
+
+  Widget _header(BuildContext context, StudioState st, StudioController ctl, bool showGroups) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final lesson = widget.lesson;
+    final s = lesson.sentences[st.sentence];
+    final speaker = s.speakerId == null ? null : lesson.speakerLabels[s.speakerId];
+    final title = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 620),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        EchoIconButton(
+          icon: LucideIcons.arrowLeft,
+          tooltip: 'Back to Library',
+          onPressed: () => context.go(Destination.library.path),
+        ),
+        const SizedBox(width: Space.x2),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(lesson.title.toUpperCase(),
+                style: echo.text.overline.copyWith(color: p.textTertiary), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: Space.x1),
+            Wrap(spacing: Space.x3, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: 'Sentence ${st.sentence + 1}', style: echo.text.displaySmall),
+                TextSpan(text: ' of ${lesson.sentences.length}', style: echo.text.displaySmall.copyWith(color: p.textTertiary)),
+              ])),
+              if (speaker != null) Pill(speaker, dot: true),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+    final controls = Wrap(
+      spacing: Space.x2,
+      runSpacing: Space.x2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SegmentedControl<PracticeMode>(
+          segments: PracticeMode.values,
+          value: st.mode,
+          labelBuilder: (m) => m.label,
+          onChanged: st.busy ? null : ctl.setMode,
+        ),
+        HintsButton(state: st, controller: ctl),
+        EchoButton(
+          label: 'Sentences',
+          icon: showGroups ? LucideIcons.panelLeftClose : LucideIcons.listOrdered,
+          variant: showGroups ? EchoButtonVariant.secondary : EchoButtonVariant.ghost,
+          onPressed: () => setState(() => _showGroups = !showGroups),
+        ),
+        if (st.loop != null)
+          EchoButton(
+            label: 'Clear loop',
+            icon: LucideIcons.x,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.ghost,
+            shortcut: 'Esc',
+            onPressed: () => ctl.setLoop(null),
+          ),
+        EchoIconButton(
+          icon: LucideIcons.pencil,
+          tooltip: 'Edit lesson',
+          onPressed: () => context.go(editorPath(lesson.lessonId)),
+        ),
+      ],
+    );
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.x4,
+      runSpacing: Space.x3,
+      children: [title, controls],
+    );
+  }
+}
+
+/// Which hints show before you speak: each on its own, or all off with H.
+class HintsButton extends StatelessWidget {
+  const HintsButton({super.key, required this.state, required this.controller});
+  final StudioState state;
+  final StudioController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final n = state.hints.length;
+    return MenuAnchor(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(p.surface2),
+        side: WidgetStatePropertyAll(BorderSide(color: p.lineStrong)),
+        shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: Radii.input)),
+      ),
+      menuChildren: [
+        for (final h in Hint.values)
+          CheckboxMenuButton(
+            value: state.hint(h),
+            onChanged: (v) => controller.setHint(h, v ?? false),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.x1),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(h.label, style: echo.text.body),
+                Text(h.description, style: echo.text.caption),
+              ]),
+            ),
+          ),
+        const Divider(height: 1),
+        MenuItemButton(
+          leadingIcon: Icon(n == 0 ? LucideIcons.eye : LucideIcons.eyeOff, size: 16, color: p.textSecondary),
+          trailingIcon: Text('H', style: echo.text.mono.copyWith(color: p.textTertiary)),
+          onPressed: controller.toggleHints,
+          child: Text(n == 0 ? 'Show hints' : 'Hide all hints, just read', style: echo.text.body),
+        ),
+      ],
+      builder: (context, menu, _) => Tooltip(
+        message: n == 0 ? 'Show hints (H)' : 'Hints (H hides all)',
+        child: EchoButton(
+          label: n == 0 ? 'Hints off' : (n == Hint.values.length ? 'Hints' : 'Hints $n/${Hint.values.length}'),
+          icon: n == 0 ? LucideIcons.eyeOff : LucideIcons.eye,
+          variant: EchoButtonVariant.ghost,
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      ),
+    );
+  }
 }
 
 final _favoriteProvider = StreamProvider.autoDispose.family<bool, String>((ref, lessonId) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).watchSingleOrNull().map((l) => l?.favorite ?? false);
 });
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.showTake});
-  final bool showTake;
-
-  @override
-  Widget build(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    Widget line(Color c, {bool dashed = false}) => SizedBox(
-      width: 22,
-      height: 3,
-      child: Row(
-        children: [
-          for (var i = 0; i < (dashed ? 3 : 1); i++) ...[
-            Expanded(child: Container(color: c)),
-            if (dashed && i < 2) const SizedBox(width: 3),
-          ],
-        ],
-      ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        line(p.reference),
-        const SizedBox(width: Space.x1),
-        Text('Original', style: echo.text.caption),
-        if (showTake) ...[
-          const SizedBox(width: Space.x3),
-          line(p.learner, dashed: true),
-          const SizedBox(width: Space.x1),
-          Text('You', style: echo.text.caption),
-        ],
-      ],
-    );
-  }
-}

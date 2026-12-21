@@ -8,8 +8,6 @@ import '../../practice/coach.dart';
 import '../../practice/compare.dart';
 import 'studio_controller.dart';
 
-const coachPanelWidth = 340.0;
-
 const _dimensionLabels = {
   Dimension.content: 'Words',
   Dimension.melody: 'Melody',
@@ -23,7 +21,8 @@ const _dimensionLabels = {
 
 String dimensionLabel(Dimension d) => _dimensionLabels[d]!;
 
-/// One cue at a time, with its three actions and the evidence behind it.
+/// Under the graph: what is happening now, or after a take the one thing
+/// to work on, with its three actions; the rest folds into Details.
 class CoachPanel extends StatelessWidget {
   const CoachPanel({super.key, required this.state, required this.controller, required this.take});
 
@@ -35,105 +34,102 @@ class CoachPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    return Container(
-      width: coachPanelWidth,
-      decoration: BoxDecoration(color: p.bgRaised, border: Border(left: BorderSide(color: p.lineSubtle))),
-      child: ListView(
-        padding: const EdgeInsets.all(Space.x5),
-        children: [
-          Row(children: [
-            Text('COACH', style: echo.text.overline.copyWith(color: p.textTertiary)),
-            const Spacer(),
-            _status(context),
+    final t = take;
+    if (state.busy || t == null) return _guide(context);
+    final cue = t.coaching.primary;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x4, Space.x4),
+      tone: p.surface1,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (state.notice != null) ...[
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
+          const SizedBox(height: Space.x3),
+        ],
+        _CueCard(cue: cue, controller: controller, primary: true),
+        if (t.content?.approximate ?? false) ...[
+          const SizedBox(height: Space.x3),
+          _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
+        ],
+        for (final w in t.warnings) ...[
+          const SizedBox(height: Space.x2),
+          _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
+        ],
+        const SizedBox(height: Space.x2),
+        _Expandable(
+          title: 'Details',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (t.coaching.matched.isNotEmpty) ...[
+              const SizedBox(height: Space.x2),
+              SectionHeader('What matched'),
+              for (final m in t.coaching.matched.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.x2),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(LucideIcons.check, size: 16, color: p.success),
+                    const SizedBox(width: Space.x2),
+                    Expanded(child: Text(m.observation, style: echo.text.bodySecondary)),
+                  ]),
+                ),
+            ],
+            if (t.coaching.more.isNotEmpty) ...[
+              const SizedBox(height: Space.x4),
+              SectionHeader('More observations (${t.coaching.more.length})'),
+              Wrap(spacing: Space.x3, runSpacing: Space.x3, children: [
+                for (final c in t.coaching.more)
+                  SizedBox(width: 340, child: _CueCard(cue: c, controller: controller, primary: false)),
+              ]),
+            ],
+            const SizedBox(height: Space.x4),
+            SectionHeader('Evidence'),
+            _Evidence(take: t, cue: cue),
           ]),
-          const SizedBox(height: Space.x4),
-          ..._body(context),
+        ),
+      ]),
+    );
+  }
+
+  /// No take yet, or a round in progress: one calm line.
+  Widget _guide(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final (title, message) = switch (state.phase) {
+      Phase.preview => ('Listen', 'Follow the melody. Your turn comes after the gap.'),
+      Phase.countdown => ('Get ready', 'Speak when the countdown ends.'),
+      Phase.capture => ('Speak now', 'Recording stops by itself when you finish. Press R to stop sooner.'),
+      Phase.checking => ('Comparing', 'Listening to your take and lining it up with the original.'),
+      _ => switch (state.mode) {
+          PracticeMode.listen => ('Listen first', 'Play the sentence, click any word to hear it, or drag across words to loop them.'),
+          PracticeMode.echo => ('Echo', 'Listen, then imitate. Press Enter to start.'),
+          PracticeMode.buildUp => ('Build up', 'Start with the last group and add one group at a time. Press Enter to start.'),
+          PracticeMode.blindRecall => ('Blind recall', 'Say the line from memory; words and melody appear after your take. Press Enter to start.'),
+        },
+    };
+    final status = _status();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.x1),
+      child: Wrap(
+        spacing: Space.x3,
+        runSpacing: Space.x2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ?status,
+          Text(title, style: echo.text.heading),
+          Text(message, style: echo.text.bodySecondary),
+          if (state.notice != null && !state.busy) Text(state.notice!, style: echo.text.caption.copyWith(color: p.textSecondary)),
         ],
       ),
     );
   }
 
-  Widget _status(BuildContext context) => switch (state.phase) {
+  Widget? _status() => switch (state.phase) {
         Phase.preview => const Pill('Listening', tone: Tone.reference, dot: true),
         Phase.countdown => Pill('Get ready · ${state.countdown}', tone: Tone.learner, dot: true),
         Phase.capture => const Pill('Recording', tone: Tone.record, dot: true),
         Phase.checking => const Pill('Comparing', tone: Tone.learner, dot: true),
         _ when state.loadingAudio => const Pill('Loading audio', tone: Tone.reference, dot: true),
         _ when take?.comparison.verdict == Verdict.insufficientEvidence => const Pill('Not enough to compare', tone: Tone.caution),
-        _ when state.mode == PracticeMode.listen => const Pill('Listening only'),
-        _ => const SizedBox.shrink(),
+        _ => null,
       };
-
-  List<Widget> _body(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    final t = take;
-    if (state.busy || t == null) {
-      final (title, message) = switch (state.phase) {
-        Phase.preview => ('Listen', 'Follow the melody under the words. Your turn comes after the gap.'),
-        Phase.countdown => ('Get ready', 'Speak when the countdown ends.'),
-        Phase.capture => ('Speak now', 'Recording stops by itself when you finish. Press R to stop sooner.'),
-        Phase.checking => ('Comparing', 'Listening to your take and lining it up with the original.'),
-        _ => switch (state.mode) {
-            PracticeMode.listen => ('Listen first', 'Play the sentence, click any word to hear it, or drag across words to loop them.'),
-            PracticeMode.echo => ('Echo', 'Listen twice, then imitate. Press Enter to start.'),
-            PracticeMode.buildUp => ('Build up', 'Start with the last group and add one group at a time. Press Enter to start.'),
-            PracticeMode.blindRecall => ('Blind recall', 'Say the line from memory; words and melody appear after your take. Press Enter to start.'),
-          },
-      };
-      return [
-        Text(title, style: echo.text.heading),
-        const SizedBox(height: Space.x2),
-        Text(message, style: echo.text.bodySecondary),
-        if (state.notice != null && !state.busy) ...[
-          const SizedBox(height: Space.x4),
-          Text(state.notice!, style: echo.text.caption.copyWith(color: p.textSecondary)),
-        ],
-      ];
-    }
-
-    final cue = t.coaching.primary;
-    return [
-      if (state.notice != null) ...[
-        Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
-        const SizedBox(height: Space.x3),
-      ],
-      _CueCard(cue: cue, controller: controller, primary: true),
-      if (t.content?.approximate ?? false) ...[
-        const SizedBox(height: Space.x3),
-        _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
-      ],
-      for (final w in t.warnings) ...[
-        const SizedBox(height: Space.x2),
-        _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
-      ],
-      if (t.coaching.matched.isNotEmpty) ...[
-        const SizedBox(height: Space.x5),
-        SectionHeader('What matched'),
-        for (final m in t.coaching.matched.take(3))
-          Padding(
-            padding: const EdgeInsets.only(top: Space.x2),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(LucideIcons.check, size: 16, color: p.success),
-              const SizedBox(width: Space.x2),
-              Expanded(child: Text(m.observation, style: echo.text.bodySecondary)),
-            ]),
-          ),
-      ],
-      if (t.coaching.more.isNotEmpty) ...[
-        const SizedBox(height: Space.x4),
-        _Expandable(
-          title: 'More observations (${t.coaching.more.length})',
-          child: Column(children: [
-            for (final c in t.coaching.more)
-              Padding(padding: const EdgeInsets.only(top: Space.x3), child: _CueCard(cue: c, controller: controller, primary: false)),
-          ]),
-        ),
-      ],
-      const SizedBox(height: Space.x2),
-      _Expandable(title: 'Evidence', child: _Evidence(take: t, cue: cue)),
-    ];
-  }
 }
 
 class _CueCard extends StatelessWidget {
@@ -148,51 +144,65 @@ class _CueCard extends StatelessWidget {
     final p = echo.palette;
     final tone = cue.positive ? Tone.success : (cue.category == Dimension.evidence ? Tone.caution : Tone.learner);
     final canHearMine = cue.takeStartUs != null || cue.positive;
-    return Panel(
-      padding: const EdgeInsets.all(Space.x4),
-      tone: primary ? p.surface1 : p.bgRaised,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Pill(dimensionLabel(cue.category), tone: tone, dot: true),
-        const SizedBox(height: Space.x3),
-        Text(cue.observation, style: primary ? echo.text.title : echo.text.body),
-        const SizedBox(height: Space.x2),
-        Text(cue.exercise, style: echo.text.bodySecondary),
-        if (primary) ...[
-          const SizedBox(height: Space.x4),
+    if (primary) {
+      return Wrap(
+        spacing: Space.x5,
+        runSpacing: Space.x3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Pill(dimensionLabel(cue.category), tone: tone, dot: true),
+              const SizedBox(height: Space.x2),
+              Text(cue.observation, style: echo.text.displaySmall.copyWith(fontSize: 22, height: 1.3)),
+              const SizedBox(height: Space.x1),
+              Text(cue.exercise, style: echo.text.bodySecondary),
+            ]),
+          ),
           Wrap(spacing: Space.x2, runSpacing: Space.x2, children: [
             EchoButton(
               label: 'Hear original',
               icon: LucideIcons.volume2,
-              size: EchoButtonSize.small,
               onPressed: () => cue.replay == ReplayAction.compare ? controller.hearBoth(cue) : controller.hearOriginal(cue),
             ),
             if (canHearMine)
               EchoButton(
                 label: 'Hear mine',
                 icon: LucideIcons.mic,
-                size: EchoButtonSize.small,
                 onPressed: () => controller.hearMine(cue),
               ),
             EchoButton(
               label: cue.replay == ReplayAction.recordPart ? 'Record again' : 'Try again',
               icon: LucideIcons.rotateCcw,
-              size: EchoButtonSize.small,
               variant: EchoButtonVariant.learner,
               shortcut: 'Enter',
               onPressed: controller.start,
             ),
           ]),
-        ] else
-          Padding(
-            padding: const EdgeInsets.only(top: Space.x2),
-            child: EchoButton(
-              label: 'Hear it',
-              icon: LucideIcons.volume2,
-              size: EchoButtonSize.small,
-              variant: EchoButtonVariant.ghost,
-              onPressed: () => controller.hearOriginal(cue),
-            ),
+        ],
+      );
+    }
+    return Panel(
+      padding: const EdgeInsets.all(Space.x4),
+      tone: p.bgRaised,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Pill(dimensionLabel(cue.category), tone: tone, dot: true),
+        const SizedBox(height: Space.x3),
+        Text(cue.observation, style: echo.text.body),
+        const SizedBox(height: Space.x2),
+        Text(cue.exercise, style: echo.text.bodySecondary),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.x2),
+          child: EchoButton(
+            label: 'Hear it',
+            icon: LucideIcons.volume2,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.ghost,
+            onPressed: () => controller.hearOriginal(cue),
           ),
+        ),
       ]),
     );
   }

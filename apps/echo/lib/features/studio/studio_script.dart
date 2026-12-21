@@ -1,0 +1,250 @@
+// The sentence as text to read from: large, wrapped like prose, never
+// squeezed by timing. The words being practiced are bright, the spoken word
+// is lit during playback, and the hints the learner keeps switched on mark
+// stress, pauses and the rise or fall at group ends.
+
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../design/theme.dart';
+import '../../design/tokens.dart';
+import 'sentence_marks.dart';
+import 'studio_controller.dart';
+import 'studio_data.dart';
+
+TextStyle scriptStyle(BuildContext context) =>
+    context.echo.text.display.copyWith(fontSize: 34, height: 1.45, fontWeight: FontWeight.w500, letterSpacing: -0.2);
+
+class StudioScript extends StatelessWidget {
+  const StudioScript({
+    super.key,
+    required this.lesson,
+    required this.state,
+    required this.controller,
+    required this.unit,
+    required this.playhead,
+    this.flagged = const {},
+  });
+
+  final StudioLesson lesson;
+  final StudioState state;
+  final StudioController controller;
+  final PracticeUnit unit;
+  final ValueNotifier<int?> playhead;
+
+  /// Words the coach's cue is about.
+  final Set<int> flagged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = lesson.sentences[state.sentence];
+    final marks = SentenceMarks.of(lesson, state.sentence);
+    return ValueListenableBuilder<int?>(
+      valueListenable: playhead,
+      builder: (context, t, _) {
+        final now = t == null || !state.playing ? null : _wordAt(s, t);
+        return Wrap(
+          spacing: 0,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (var i = 0; i < s.words.length; i++) ..._word(context, s, marks, i, now),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The word being heard: the last one that has started.
+  int? _wordAt(StudioSentence s, int t) {
+    if (t < s.words.first.startUs - 80000 || t > s.words.last.endUs + 80000) return null;
+    var k = 0;
+    for (var i = 0; i < s.words.length; i++) {
+      if (s.words[i].startUs <= t) k = i;
+    }
+    return k;
+  }
+
+  List<Widget> _word(BuildContext context, StudioSentence s, SentenceMarks marks, int i, int? now) {
+    final p = context.echo.palette;
+    final concealed = state.concealed;
+    final inUnit = i >= unit.first && i < unit.end;
+    final stressed = !concealed && state.hint(Hint.stress) && marks.emphasis.contains(i);
+    final ending = concealed || !state.hint(Hint.melody) ? null : marks.endingAt(i);
+    final pause = !concealed && state.hint(Hint.pauses) && marks.pausesAfter.contains(i);
+    final g = s.groupOf(i);
+    return [
+      _ScriptWord(
+        text: s.words[i].text,
+        inUnit: inUnit,
+        upcoming: inUnit && now != null && i > now,
+        current: now == i,
+        stressed: stressed,
+        flagged: !concealed && flagged.contains(i),
+        concealed: concealed,
+        ending: ending,
+        onTap: () => controller.audition(state.sentence, i),
+        onDoubleTap: () => controller.repeatGroup(g),
+      ),
+      if (ending != null)
+        Padding(
+          padding: const EdgeInsets.only(left: 2, right: 4),
+          child: Icon(
+            ending == 'rise' ? LucideIcons.arrowUpRight : LucideIcons.arrowDownRight,
+            size: MediaQuery.textScalerOf(context).scale(24),
+            color: inUnit ? p.reference : p.textTertiary,
+            semanticLabel: ending == 'rise' ? 'voice rises' : 'voice falls',
+          ),
+        ),
+      if (pause)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Semantics(
+            label: 'pause',
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var k = 0; k < 2; k++)
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  width: 2,
+                  height: MediaQuery.textScalerOf(context).scale(24),
+                  decoration: BoxDecoration(color: p.textTertiary, borderRadius: BorderRadius.circular(1)),
+                ),
+            ]),
+          ),
+        )
+      else
+        SizedBox(width: MediaQuery.textScalerOf(context).scale(4)),
+    ];
+  }
+}
+
+class _ScriptWord extends StatefulWidget {
+  const _ScriptWord({
+    required this.text,
+    required this.inUnit,
+    required this.upcoming,
+    required this.current,
+    required this.stressed,
+    required this.flagged,
+    required this.concealed,
+    required this.ending,
+    required this.onTap,
+    required this.onDoubleTap,
+  });
+
+  final String text;
+  final bool inUnit;
+  final bool upcoming;
+  final bool current;
+  final bool stressed;
+  final bool flagged;
+  final bool concealed;
+  final String? ending;
+  final VoidCallback onTap;
+  final VoidCallback onDoubleTap;
+
+  @override
+  State<_ScriptWord> createState() => _ScriptWordState();
+}
+
+class _ScriptWordState extends State<_ScriptWord> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final base = scriptStyle(context);
+    final color = !widget.inUnit ? p.textTertiary : (widget.upcoming ? p.textSecondary : p.textPrimary);
+    var style = base.copyWith(color: color);
+    if (widget.stressed) {
+      style = style.copyWith(
+        fontWeight: FontWeight.w600,
+        color: widget.inUnit ? Color.alphaBlend(p.reference.withValues(alpha: 0.85), p.textPrimary) : p.textTertiary,
+        decoration: TextDecoration.underline,
+        decorationColor: (widget.inUnit ? p.reference : p.textTertiary).withValues(alpha: 0.75),
+        decorationThickness: 2,
+      );
+    }
+    if (widget.flagged) {
+      style = style.copyWith(
+        decoration: TextDecoration.underline,
+        decorationColor: p.caution,
+        decorationStyle: TextDecorationStyle.dotted,
+        decorationThickness: 2.5,
+      );
+    }
+    final semantic = [
+      widget.text,
+      if (widget.stressed) 'stressed',
+      if (widget.ending != null) widget.ending == 'rise' ? 'voice rises' : 'voice falls',
+      if (widget.flagged) 'see coach',
+    ].join(', ');
+    final text = Text(widget.text, style: widget.concealed ? style.copyWith(color: Colors.transparent, decoration: TextDecoration.none) : style);
+    return Semantics(
+      button: true,
+      label: widget.concealed ? 'Hidden word' : semantic,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onDoubleTap: widget.onDoubleTap,
+          child: AnimatedContainer(
+            duration: echo.motion(Motion.fast),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              color: widget.current
+                  ? p.reference.withValues(alpha: 0.22)
+                  : (_hover && !widget.concealed ? p.surface2 : null),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: widget.concealed
+                ? Stack(alignment: Alignment.center, children: [
+                    text,
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        heightFactor: 0.3,
+                        child: DecoratedBox(decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.pill)),
+                      ),
+                    ),
+                  ])
+                : text,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the marks mean; only the hints that are on.
+class ScriptLegend extends StatelessWidget {
+  const ScriptLegend({super.key, required this.hints});
+  final Set<Hint> hints;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final st = echo.text.caption.copyWith(color: p.textTertiary);
+    Widget item(Widget mark, String t) => Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 6), Text(t, style: st)]);
+    return Wrap(spacing: Space.x5, runSpacing: Space.x1, children: [
+      if (hints.contains(Hint.stress))
+        item(
+            Text('Aa',
+                style: st.copyWith(fontWeight: FontWeight.w700, color: p.reference, decoration: TextDecoration.underline, decorationColor: p.reference)),
+            'emphasis'),
+      if (hints.contains(Hint.melody)) ...[
+        item(Icon(LucideIcons.arrowDownRight, size: 14, color: p.reference), 'voice falls'),
+        item(Icon(LucideIcons.arrowUpRight, size: 14, color: p.reference), 'voice rises'),
+      ],
+      if (hints.contains(Hint.pauses))
+        item(Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var k = 0; k < 2; k++) Container(margin: const EdgeInsets.symmetric(horizontal: 1), width: 2, height: 12, color: p.textTertiary),
+        ]), 'pause'),
+    ]);
+  }
+}
