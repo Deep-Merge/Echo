@@ -291,7 +291,6 @@ class FakeStudioAudio implements StudioAudio {
     );
   }
 
-  @override
   /// Thrown by the next [analyzeTake], once.
   Object? analyzeError;
 

@@ -589,6 +589,19 @@ class StudioController extends Notifier<StudioState> {
     ], takePath: take.path);
   }
 
+  /// The whole line the latest take was of: the original's, or the take itself.
+  void hearWhole({required bool mine}) {
+    final take = latestTake;
+    if (_audio == null) return;
+    if (mine) {
+      if (take == null) return;
+      _play([const PlayItem(Slot.take)], takePath: take.path);
+    } else {
+      final (s, e) = spanOf(take?.unit ?? unit);
+      _play([PlayItem(Slot.reference, startUs: s, endUs: e)]);
+    }
+  }
+
   /// Original then mine, for timing and pace cues.
   void hearBoth(Cue cue) {
     final take = latestTake;

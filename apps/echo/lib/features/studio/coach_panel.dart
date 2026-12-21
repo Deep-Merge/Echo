@@ -326,26 +326,7 @@ class _CueCard extends StatelessWidget {
               Text(cue.exercise, style: echo.text.bodySecondary),
             ]),
           ),
-          Wrap(spacing: Space.x2, runSpacing: Space.x2, children: [
-            EchoButton(
-              label: 'Hear original',
-              icon: LucideIcons.volume2,
-              onPressed: () => cue.replay == ReplayAction.compare ? controller.hearBoth(cue) : controller.hearOriginal(cue),
-            ),
-            if (canHearMine)
-              EchoButton(
-                label: 'Hear mine',
-                icon: LucideIcons.mic,
-                onPressed: () => controller.hearMine(cue),
-              ),
-            EchoButton(
-              label: cue.replay == ReplayAction.recordPart ? 'Record again' : 'Try again',
-              icon: LucideIcons.rotateCcw,
-              variant: EchoButtonVariant.learner,
-              shortcut: 'Enter',
-              onPressed: controller.start,
-            ),
-          ]),
+          _Listen(cue: cue, controller: controller, canHearMine: canHearMine),
         ],
       );
     }
@@ -370,6 +351,88 @@ class _CueCard extends StatelessWidget {
         ),
       ]),
     );
+  }
+}
+
+/// Two rows of listening: the spot the cue is about, then the whole line,
+/// each as the original and as yours; then Try again.
+class _Listen extends StatelessWidget {
+  const _Listen({required this.cue, required this.controller, required this.canHearMine});
+  final Cue cue;
+  final StudioController controller;
+  final bool canHearMine;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final spot = cue.words.isEmpty || cue.refEndUs <= cue.refStartUs
+        ? null
+        : cue.words.length <= 3
+            ? cue.words.join(' ')
+            : '${cue.words.first} … ${cue.words.last}';
+    Widget row(String label, List<Widget> buttons) => Wrap(
+          spacing: Space.x2,
+          runSpacing: Space.x2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(width: context.scaled(92), child: Text(label, style: echo.text.caption, overflow: TextOverflow.ellipsis)),
+            ...buttons,
+          ],
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (spot != null) ...[
+        row('Just ‘$spot’', [
+          EchoButton(
+            label: 'Original',
+            icon: LucideIcons.volume2,
+            size: EchoButtonSize.small,
+            tooltip: 'Hear ‘$spot’ from the original',
+            onPressed: () => controller.hearOriginal(cue),
+          ),
+          if (canHearMine)
+            EchoButton(
+              label: 'Mine',
+              icon: LucideIcons.mic,
+              size: EchoButtonSize.small,
+              tooltip: 'Hear ‘$spot’ from your take',
+              onPressed: () => controller.hearMine(cue),
+            ),
+          if (cue.replay == ReplayAction.compare && canHearMine)
+            EchoButton(
+              label: 'Both',
+              icon: LucideIcons.arrowLeftRight,
+              size: EchoButtonSize.small,
+              tooltip: 'Original, then yours',
+              onPressed: () => controller.hearBoth(cue),
+            ),
+        ]),
+        const SizedBox(height: Space.x2),
+      ],
+      row('Whole line', [
+        EchoButton(
+          label: 'Original',
+          icon: LucideIcons.volume2,
+          size: EchoButtonSize.small,
+          tooltip: 'Hear the whole line from the original',
+          onPressed: () => controller.hearWhole(mine: false),
+        ),
+        EchoButton(
+          label: 'Mine',
+          icon: LucideIcons.mic,
+          size: EchoButtonSize.small,
+          tooltip: 'Hear your whole take',
+          onPressed: () => controller.hearWhole(mine: true),
+        ),
+      ]),
+      const SizedBox(height: Space.x3),
+      EchoButton(
+        label: cue.replay == ReplayAction.recordPart ? 'Record again' : 'Try again',
+        icon: LucideIcons.rotateCcw,
+        variant: EchoButtonVariant.learner,
+        shortcut: 'Enter',
+        onPressed: controller.start,
+      ),
+    ]);
   }
 }
 

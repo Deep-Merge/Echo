@@ -106,8 +106,8 @@ void main() {
         reason: 'about half the original speech (1.5 s of words): pauses before that are reading, not the end');
     expect(analyzed.single.$2, 'Good morning, everyone.');
     expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
-    expect(find.text('Hear original'), findsOneWidget);
-    expect(find.text('Hear mine'), findsOneWidget);
+    expect(find.text('Just ‘morning’'), findsOneWidget);
+    expect(find.text('Whole line'), findsOneWidget);
 
     final attempts = await data.db.select(data.db.attempts).get();
     expect(attempts.single.mode, 'echo');
@@ -117,11 +117,20 @@ void main() {
     expect(jsonWords(feedback.first.wordsJson), ['morning']);
     expect(File(analyzed.single.$1).existsSync(), isTrue);
 
-    // Hear mine plays the same words from the take, with context.
-    await tester.tap(find.text('Hear mine'));
+    // Just 'morning' › Mine plays the same words from the take, with context.
+    await tester.tap(find.byTooltip('Hear ‘morning’ from your take'));
     await tester.pump();
     final mine = audio.lastPlan.single;
     expect((mine.slot, mine.startUs, mine.endUs), (Slot.take, 600000 - contextUs, 1100000 + contextUs));
+    // Whole line › Mine plays the whole take; › Original the whole line.
+    await tester.tap(find.byTooltip('Hear your whole take'));
+    await tester.pump();
+    expect(audio.lastPlan.single, isA<PlayItem>().having((i) => i.slot, 'slot', Slot.take).having((i) => i.endUs, 'end', 0));
+    await tester.tap(find.byTooltip('Hear the whole line from the original'));
+    await tester.pump();
+    final whole = audio.lastPlan.single;
+    expect((whole.slot, whole.startUs, whole.endUs), (Slot.reference, 500000 - unitLeadUs, 2000000 + unitTailUs));
+    await key(tester, LogicalKeyboardKey.space);
 
     // Ctrl+Z forgets the take everywhere.
     await key(tester, LogicalKeyboardKey.keyZ, control: true);
