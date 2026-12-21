@@ -26,9 +26,12 @@ class HeardWord {
 /// The worker's `take.analyze` result: what was said, when, and how it lines
 /// up with the expected words.
 class TakeAnalysis {
-  const TakeAnalysis({required this.durationUs, required this.text, required this.heard, required this.expected});
+  const TakeAnalysis({required this.durationUs, required this.text, required this.heard, required this.expected, this.approximate = false});
 
   final int durationUs;
+
+  /// True when the words weren't recognised, only assumed.
+  final bool approximate;
   final String text;
   final List<HeardWord> heard;
   final List<ExpectedWord> expected;
@@ -38,6 +41,29 @@ class TakeAnalysis {
         for (var i = 0; i < expected.length; i++)
           if (expected[i].op == WordOp.match) (i, expected[i].heard!),
       ];
+
+  /// When the take can't be transcribed (worker or model unavailable): the
+  /// expected words stretched linearly over the take's speech. Content is
+  /// unverified, so the coach keeps to phrase-level advice (spec §05.3).
+  factory TakeAnalysis.approximate(List<SpokenWord> expected, int speechStartUs, int speechEndUs) {
+    final r0 = expected.first.startUs, r1 = expected.last.endUs;
+    final scale = (speechEndUs - speechStartUs) / (r1 - r0).clamp(1, 1 << 62);
+    int at(int us) => speechStartUs + ((us - r0) * scale).round();
+    return TakeAnalysis(
+      durationUs: speechEndUs,
+      text: '',
+      approximate: true,
+      heard: [
+        for (var i = 0; i < expected.length; i++)
+          HeardWord(
+            SpokenWord(expected[i].text, at(expected[i].startUs), at(expected[i].endUs), probability: 0.8),
+            WordOp.match,
+            i,
+          ),
+      ],
+      expected: [for (var i = 0; i < expected.length; i++) ExpectedWord(expected[i].text, WordOp.match, i)],
+    );
+  }
 
   static int _us(Object? s) => ((s as num) * 1e6).round();
 

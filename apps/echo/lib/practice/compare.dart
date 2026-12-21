@@ -671,3 +671,22 @@ class _Engine {
     }
   }
 }
+
+// --- measures the Studio draws ------------------------------------------------
+
+/// Pitch movement over [startUs, endUs) in semitones (late third minus early
+/// third of reliable voiced frames); null without enough voicing.
+double? measuredMovement(ProsodyTrack track, int startUs, int endUs) => _Engine.direction(track, startUs, endUs)?.$1;
+
+/// The movement at the end of [word], from its last voiced syllable on.
+double? measuredEnding(ProsodyTrack track, SpokenWord word) => _Engine.ending(track, word)?.$1;
+
+/// 'rise', 'fall' or 'level'.
+String movementName(double semitones) => _Engine.dirName(semitones);
+
+/// Index into [words] of the clearly most prominent word, or null when no
+/// word stands out (or there is too little to judge).
+int? measuredEmphasis(ProsodyTrack track, List<SpokenWord> words) {
+  final top = _Engine.topWord(track, [for (var i = 0; i < words.length; i++) (i, words[i])]);
+  return top == null || top.$2 < 0.6 ? null : top.$1;
+}

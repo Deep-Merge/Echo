@@ -1,0 +1,281 @@
+// Studio behaviour with a fake engine and worker, including spec §11
+// regression items 6 (sync under seek, loop and speed) and 7 (graphs stay
+// under their words at any width and text size).
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:echo/app/app.dart';
+import 'package:echo/features/studio/stage.dart';
+import 'package:echo/features/studio/stage_layout.dart';
+import 'package:echo/features/studio/studio_controller.dart';
+import 'package:echo/features/studio/studio_page.dart';
+import 'package:echo/platform/studio_audio.dart';
+import 'package:echo/practice/prosody.dart';
+import 'package:echo/practice/take_analysis.dart';
+import 'package:echo_native/echo_native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/golden_support.dart';
+import '../support/studio_support.dart';
+
+/// "Good morning, everyone." with "morning" falling where the original rises.
+final fallingMorning = FakeTake(
+  [('Good', 0.3, 0.6), ('morning,', 0.6, 1.1), ('everyone.', 1.2, 1.8)],
+  (t) => t >= 0.3 && t < 0.6
+      ? 120
+      : t >= 0.6 && t < 1.1
+          ? 140 - 30 * (t - 0.6) / 0.5
+          : t >= 1.2 && t < 1.8
+              ? 135 - 35 * (t - 1.2) / 0.6
+              : 0,
+);
+
+Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
+  WidgetTester tester, {
+  FakeTake? take,
+  Size size = const Size(1440, 900),
+  String theme = 'dark',
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final data = TestData();
+  await seedStudioLesson(data);
+  final audio = FakeStudioAudio(take: take);
+  final analyzed = <(String, String)>[];
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      ...await appOverrides(data, theme: theme),
+      studioAudioProvider.overrideWithValue(audio),
+      takeAnalyzerProvider.overrideWithValue((path, text) async {
+        analyzed.add((path, text));
+        return audio.take!.content(text.split(' '));
+      }),
+    ],
+    child: EchoApp(initialLocation: studioPath('L1')),
+  ));
+  await tester.pumpAndSettle();
+  return (data, audio, analyzed);
+}
+
+/// A word label on the stage (the groups column shows the same words).
+Finder onStage(String text) => find.descendant(of: find.byType(StudioStage), matching: find.text(text));
+
+Future<void> key(WidgetTester tester, LogicalKeyboardKey k, {bool control = false}) async {
+  if (control) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(k);
+  if (control) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  await tester.pump();
+}
+
+/// Runs the fake clock through a whole Echo round.
+Future<void> settleRound(WidgetTester tester) async {
+  for (var i = 0; i < 200; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadGoldenFonts);
+
+  testWidgets('an Echo round: listen twice, record, one cue anchored to the right word', (tester) async {
+    final (data, audio, analyzed) = await pumpStudio(tester, take: fallingMorning);
+    expect(find.text('SENTENCE 1 OF 2 · ECHO MODE'), findsOneWidget);
+    expect(audio.reference, endsWith('audio.wav'));
+
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(audio.plans.single.$2, 2, reason: 'the unit is heard twice first');
+    final preview = audio.plans.single.$1.single;
+    expect((preview.startUs, preview.endUs), (500000 - unitLeadUs, 2000000 + unitTailUs));
+    await settleRound(tester);
+
+    expect(audio.captures, 1);
+    expect(analyzed.single.$2, 'Good morning, everyone.');
+    expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
+    expect(find.text('Hear original'), findsOneWidget);
+    expect(find.text('Hear mine'), findsOneWidget);
+
+    final attempts = await data.db.select(data.db.attempts).get();
+    expect(attempts.single.mode, 'echo');
+    expect(attempts.single.status, 'ok');
+    final feedback = await data.db.select(data.db.feedbackItems).get();
+    expect(feedback.first.templateId, startsWith('melody.opposite'));
+    expect(jsonWords(feedback.first.wordsJson), ['morning']);
+    expect(File(analyzed.single.$1).existsSync(), isTrue);
+
+    // Hear mine plays the same words from the take, with context.
+    await tester.tap(find.text('Hear mine'));
+    await tester.pump();
+    final mine = audio.lastPlan.single;
+    expect((mine.slot, mine.startUs, mine.endUs), (Slot.take, 600000 - contextUs, 1100000 + contextUs));
+
+    // Ctrl+Z forgets the take everywhere.
+    await key(tester, LogicalKeyboardKey.keyZ, control: true);
+    await tester.pumpAndSettle();
+    expect(await data.db.select(data.db.attempts).get(), isEmpty);
+    expect(await data.db.select(data.db.feedbackItems).get(), isEmpty);
+    expect(File(analyzed.single.$1).existsSync(), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('no speech in the take explains itself and is not compared', (tester) async {
+    final (data, _, analyzed) = await pumpStudio(tester, take: FakeTake(const [], (_) => 0, flags: {QualityFlag.noSpeech}));
+    await key(tester, LogicalKeyboardKey.keyR);
+    await settleRound(tester);
+    expect(find.text("I didn't hear any words in that take."), findsOneWidget);
+    expect(analyzed, isEmpty, reason: 'the signal check stops before the worker');
+    expect((await data.db.select(data.db.attempts).get()).single.status, 'no_speech');
+    await unmountApp(tester);
+  });
+
+  testWidgets('Esc during recording discards the take', (tester) async {
+    final (data, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    await key(tester, LogicalKeyboardKey.keyR);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(audio.isCapturing, isTrue);
+    await key(tester, LogicalKeyboardKey.escape);
+    await settleRound(tester);
+    expect(audio.isCapturing, isFalse);
+    expect(find.text('Recording discarded.'), findsOneWidget);
+    expect(await data.db.select(data.db.attempts).get(), isEmpty);
+    await unmountApp(tester);
+  });
+
+  testWidgets('keyboard map: sentences, groups, views, hints, repeats, speed', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(find.text('SENTENCE 2 OF 2 · ECHO MODE'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowRight); // first group
+    await key(tester, LogicalKeyboardKey.space);
+    final group = audio.lastPlan.single;
+    expect((group.startUs, group.endUs), (500000 - unitLeadUs, 1300000 + unitTailUs));
+    await key(tester, LogicalKeyboardKey.space); // stop
+    await key(tester, LogicalKeyboardKey.digit3);
+    await key(tester, LogicalKeyboardKey.bracketLeft);
+    await key(tester, LogicalKeyboardKey.space);
+    expect(audio.plans.last.$2, 3);
+    expect(audio.speeds.last, 0.9);
+    await key(tester, LogicalKeyboardKey.escape);
+    await key(tester, LogicalKeyboardKey.keyS);
+    await tester.pumpAndSettle();
+    expect(find.text('Timing view'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.keyH);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show hints (H)'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  group('regression 6: seek, loop and speed stay in sync', () {
+    testWidgets('dragging across words loops them with their first and last sounds', (tester) async {
+      final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+      final from = tester.getCenter(onStage('Good'));
+      final to = tester.getCenter(onStage('everyone.'));
+      await tester.dragFrom(from, to - from);
+      await tester.pumpAndSettle();
+      expect(find.text('Clear loop'), findsOneWidget);
+      for (final speed in [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.bracketRight]) {
+        await key(tester, LogicalKeyboardKey.space);
+        final item = audio.lastPlan.single;
+        expect((item.startUs, item.endUs), (500000 - unitLeadUs, 2000000 + unitTailUs), reason: 'the loop never changes with speed');
+        await key(tester, LogicalKeyboardKey.space);
+        await key(tester, speed);
+      }
+      expect(audio.speeds, [0.9, 0.85, 0.9]);
+      // Clicking a word plays it with context, without touching the loop.
+      await tester.tap(onStage('morning,'));
+      await tester.pump(const Duration(milliseconds: 400));
+      final word = audio.lastPlan.single;
+      expect((word.startUs, word.endUs), (800000 - contextUs, 1300000 + contextUs));
+      await unmountApp(tester);
+    });
+
+    test('the playhead follows media time in both views, whatever the speed', () {
+      // The engine reports media time (latency-compensated), so speed never
+      // shifts the playhead; take time maps through the comparison.
+      final words = const [SpokenWord('Good', 500000, 800000), SpokenWord('morning,', 800000, 1300000)];
+      expect(playheadRefUs(position: const Slotted(1000000), take: null, view: StageView.shape, unitWords: words), 1000000);
+      expect(playheadRefUs(position: const Slotted(null), take: null, view: StageView.shape, unitWords: words), isNull);
+    });
+  });
+
+  group('regression 7: words stay over their graphs', () {
+    final words = [
+      for (final (t, s, e) in [
+        ('I', 0.10, 0.18), ('have', 0.18, 0.36), ('been', 0.36, 0.48), ('looking', 0.55, 0.92), ('forward', 0.92, 1.30),
+        ('to', 1.30, 1.38), ('this', 1.38, 1.60), ('conversation', 1.75, 2.60), ('with', 2.60, 2.75), ('everyone.', 2.80, 3.40),
+      ])
+        SpokenWord(t, (s * 1e6).round(), (e * 1e6).round()),
+    ];
+    const groups = [(0, 3), (3, 7), (7, 10)];
+
+    for (final width in [520.0, 760.0, 1100.0]) {
+      for (final scale in [1.0, 1.6, 2.4]) {
+        test('width $width, text x$scale', () {
+          final l = StageLayout.compute(words: words, groups: groups, width: width, labelWidth: (t) => t.length * 11.0 * scale);
+          expect([for (final b in l.words) b.index], List.generate(words.length, (i) => i), reason: 'every word once, in order');
+          for (var r = 0; r < l.rows.length; r++) {
+            final boxes = l.words.where((b) => b.row == r).toList();
+            for (final b in boxes) {
+              expect(b.label.right, greaterThanOrEqualTo(b.x0 - 2), reason: '${words[b.index].text} label left of its word');
+              expect(b.label.left, lessThanOrEqualTo(b.x1 + 2), reason: '${words[b.index].text} label right of its word');
+              expect(b.label.left, greaterThanOrEqualTo(l.inset - 1));
+              expect(b.x1, lessThanOrEqualTo(width - l.inset + 1), reason: 'the graph fits the row');
+              expect(l.xOf(r, words[b.index].startUs), closeTo(b.x0, 0.01), reason: 'labels and graph share one axis');
+            }
+            for (var k = 1; k < boxes.length; k++) {
+              expect(boxes[k].label.left, greaterThanOrEqualTo(boxes[k - 1].label.right), reason: 'labels never overlap');
+            }
+          }
+          // Each word's whole interval is inside its row's time range, and no
+          // stretch of time is drawn on two rows.
+          for (final b in l.words) {
+            final row = l.rows[b.row];
+            expect(words[b.index].startUs >= row.t0 && words[b.index].endUs <= row.t1, isTrue, reason: '${words[b.index].text} outside its row');
+          }
+          for (var r = 1; r < l.rows.length; r++) {
+            expect(l.rows[r].t0, greaterThanOrEqualTo(l.rows[r - 1].t1));
+          }
+          // Rows break between groups whenever a group fits a row.
+          for (final row in l.rows.skip(1)) {
+            expect(groups.any((g) => g.$1 == row.first) || l.rows.length > groups.length, isTrue);
+          }
+        });
+      }
+    }
+
+    testWidgets('enlarged text in a narrow window: no overflow, every word visible', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpStudio(tester, size: const Size(1100, 800));
+      expect(tester.takeException(), isNull);
+      for (final w in ['Good', 'morning,', 'everyone.']) {
+        final label = tester.getRect(onStage(w));
+        expect(label.width, greaterThan(0));
+      }
+      // Labels read in spoken order: rightwards on a line, then down.
+      final at = [for (final w in ['Good', 'morning,', 'everyone.']) tester.getCenter(onStage(w))];
+      for (var k = 1; k < at.length; k++) {
+        final sameLine = (at[k].dy - at[k - 1].dy).abs() < 4;
+        expect(sameLine ? at[k].dx > at[k - 1].dx : at[k].dy > at[k - 1].dy, isTrue);
+      }
+      await unmountApp(tester);
+    });
+
+    test('approximate takes still produce a whole-phrase comparison only', () {
+      final a = TakeAnalysis.approximate(words, 200000, 3600000);
+      expect(a.approximate, isTrue);
+      expect(a.heard.first.word.startUs, 200000);
+      expect(a.heard.last.word.endUs, closeTo(3600000, 1));
+      expect(a.matches.length, words.length);
+    });
+  });
+}
+
+List<String> jsonWords(String json) => (jsonDecode(json) as List).cast<String>();

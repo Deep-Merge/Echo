@@ -67,6 +67,8 @@ class SegmentedControl<T> extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
                           labelBuilder?.call(s) ?? s.toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: echo.text.caption.copyWith(
                             color: s == value || st.hovered
                                 ? p.textPrimary

@@ -46,6 +46,15 @@ const _weights = <Goal, Map<Dimension, double>>{
 
 Goal goalFromName(String? name) => Goal.values.asNameMap()[name] ?? Goal.meetings;
 
+/// Observation kind per template family ('melody.opposite' -> 'opposite'),
+/// for counting recurring feedback from stored template ids.
+final Map<String, String> templateFamilies = {
+  for (final e in cueTemplates.entries)
+    for (final t in e.value) templateFamily(t.id): e.key,
+};
+
+String templateFamily(String templateId) => templateId.substring(0, templateId.lastIndexOf('.'));
+
 class Cue {
   const Cue({
     required this.templateId,
@@ -100,13 +109,15 @@ double priority(Observation o, Goal goal, {Set<String> recurring = const {}}) =>
 
 /// Picks the cue for a take. [words] are the reference words' texts;
 /// [variant] rotates wording between attempts; [recurring] holds kinds seen
-/// in at least two sessions.
+/// in at least two sessions; [approximate] means the take's words were not
+/// recognised, so word-level advice is withheld.
 Coaching coach(
   Comparison c, {
   required List<String> words,
   Goal goal = Goal.meetings,
   Set<String> recurring = const {},
   int variant = 0,
+  bool approximate = false,
 }) {
   Cue whole(String kind, {Map<String, Object?> values = const {}, ReplayAction replay = ReplayAction.retry}) =>
       _cue(kind, Dimension.evidence, const [], words: words, values: values, variant: variant, replay: replay, confidence: 1)!;
@@ -124,13 +135,17 @@ Coaching coach(
       o.dimension == Dimension.evidence ||
       (c.dimensions[o.dimension]?.coverage ?? 0) >= minDimensionCoverage;
 
+  // Without verified words, only whole-phrase observations are supported.
+  bool supported(Observation o) =>
+      !approximate || (o.dimension != Dimension.content && (o.words.length > 1 || o.dimension == Dimension.range || o.dimension == Dimension.pace));
+
   final candidates = [
     for (final o in c.observations)
-      if (!o.positive && o.confidence >= minCueConfidence && covered(o)) o,
+      if (!o.positive && o.confidence >= minCueConfidence && covered(o) && supported(o)) o,
   ]..sort((a, b) => priority(b, goal, recurring: recurring).compareTo(priority(a, goal, recurring: recurring)));
 
   final cues = [for (final o in candidates) ?fromObservation(o, words: words, variant: variant)];
-  final matched = _matches(c, words, variant);
+  final matched = approximate ? <Cue>[] : _matches(c, words, variant);
 
   if (cues.isNotEmpty) return Coaching(primary: cues.first, more: cues.skip(1).toList(), matched: matched);
   if (c.coverage < minDimensionCoverage) return Coaching(primary: whole('low_coverage'), matched: matched);
@@ -201,7 +216,12 @@ Cue? _cue(
   final ref = values['ref'] as String?, take = values['take'] as String?;
   final fill = <String, String>{
     for (final e in values.entries)
-      if (e.value != null) e.key: e.value is double ? (e.value as double).toStringAsFixed(1) : '${e.value}',
+      if (e.value != null)
+        e.key: switch (e.value) {
+          final double d => d.toStringAsFixed(1),
+          final String w => bareWord(w),
+          final v => '$v',
+        },
     if (ref != null) ...{
       'refVerb': _verbs[ref]!,
       'refNoun': _nouns[ref]!,
@@ -219,7 +239,7 @@ Cue? _cue(
     return Cue(
       templateId: t.id,
       category: dimension,
-      words: [for (final i in indices) if (i >= 0 && i < words.length) words[i]],
+      words: [for (final i in indices) if (i >= 0 && i < words.length) bareWord(words[i])],
       refStartUs: refSpan?.$1 ?? source?.refStartUs ?? 0,
       refEndUs: refSpan?.$2 ?? source?.refEndUs ?? 0,
       takeStartUs: source?.takeStartUs,
@@ -234,6 +254,10 @@ Cue? _cue(
   }
   return null;
 }
+
+/// A word as quoted in a cue: "morning," -> "morning" (apostrophes kept).
+String bareWord(String w) => w.replaceAll(_edges, '');
+final _edges = RegExp(r"^[^\w']+|[^\w']+$");
 
 final _placeholder = RegExp(r'\{(\w+)\}');
 

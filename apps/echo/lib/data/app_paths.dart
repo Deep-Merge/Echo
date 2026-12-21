@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 ///   media/     imported and recorded audio, content-addressed
 ///   jobs/      one working folder per import job (worker stages)
 ///   features/  pitch and intensity tracks
+///   takes/     the learner's recordings
 class AppPaths {
   AppPaths(this.root);
   final Directory root;
@@ -15,6 +16,7 @@ class AppPaths {
   Directory get media => _sub('media');
   Directory get jobs => _sub('jobs');
   Directory get features => _sub('features');
+  Directory get takes => _sub('takes');
 
   Directory jobDir(String jobId) => Directory(p.join(jobs.path, jobId));
 

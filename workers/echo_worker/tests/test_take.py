@@ -52,3 +52,9 @@ def test_silent_take_is_no_speech(tmp_path):
     with pytest.raises(WorkerError) as e:
         take.analyze(wav, "hello")
     assert e.value.code == ErrorCode.NO_SPEECH
+
+
+def test_a_contraction_said_in_full_pairs_with_its_first_word():
+    e, h = ops("I'd love to", "I would love to")
+    assert e == ["substitute", "match", "match"]
+    assert h == ["substitute", "insert", "match", "match"]

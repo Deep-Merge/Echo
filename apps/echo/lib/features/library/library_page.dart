@@ -11,6 +11,7 @@ import '../../data/jobs/job_runner.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
+import '../studio/studio_page.dart' show studioPath;
 import '../new_lesson/new_lesson_dialog.dart';
 import 'lesson_card.dart';
 import 'library_data.dart';
@@ -156,7 +157,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Future<void> _open(LessonSummary l) async {
     final db = ref.read(databaseProvider);
     await (db.update(db.lessons)..where((x) => x.id.equals(l.id))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc())));
-    if (mounted) context.go(editorPath(l.id));
+    // Lessons with flagged words open in the editor first; the rest go to practice.
+    if (mounted) context.go(l.needsReview ? editorPath(l.id) : studioPath(l.id));
   }
 
   Future<void> _rename(LessonSummary l) async {

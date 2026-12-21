@@ -1,0 +1,715 @@
+// The practice engine (plan §6): one state machine per open lesson.
+//
+//   ready -> preview (listen xN) -> countdown -> capture -> checking
+//         -> coach -> { try again | next | finish }
+//
+// Every flow carries a token; selecting another unit, Esc or leaving the
+// Studio bumps it, so late timers and analysis results are dropped.
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:echo_native/echo_native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+
+import '../../app/clock.dart';
+import '../../data/app_paths.dart';
+import '../../data/database_provider.dart';
+import '../../platform/studio_audio.dart';
+import '../../platform/worker/worker_client.dart';
+import '../../platform/worker/worker_provider.dart';
+import '../../practice/coach.dart';
+import '../../practice/compare.dart';
+import '../../practice/prosody.dart';
+import '../../practice/take_analysis.dart';
+import 'studio_data.dart';
+import 'studio_store.dart';
+
+enum PracticeMode {
+  listen('Listen', 'listen'),
+  echo('Echo', 'echo'),
+  buildUp('Build up', 'build_up'),
+  blindRecall('Blind recall', 'blind_recall');
+
+  const PracticeMode(this.label, this.dbName);
+  final String label;
+  final String dbName;
+}
+
+enum Phase { ready, preview, countdown, capture, checking, coach }
+
+enum StageView { shape, timing }
+
+enum PlaySource { original, mine, both }
+
+/// Audio around an auditioned word or cue, so its first and last sounds are heard.
+const contextUs = 150000;
+
+/// Padding around a played unit: onsets and released final consonants
+/// often sit just outside the aligned word edges.
+const unitLeadUs = 60000;
+const unitTailUs = 120000;
+
+const repeatChoices = [1, 2, 3, 5, 0]; // 0 = until stopped
+const speedChoices = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0, 1.1, 1.25];
+
+/// Words [first, end) of a sentence: what is played and practiced.
+@immutable
+class PracticeUnit {
+  const PracticeUnit(this.sentence, this.first, this.end);
+  final int sentence;
+  final int first;
+  final int end;
+
+  @override
+  bool operator ==(Object other) => other is PracticeUnit && other.sentence == sentence && other.first == first && other.end == end;
+  @override
+  int get hashCode => Object.hash(sentence, first, end);
+}
+
+/// One analysed take.
+class TakeResult {
+  const TakeResult({
+    required this.attemptId,
+    required this.unit,
+    required this.path,
+    required this.track,
+    required this.content,
+    required this.comparison,
+    required this.coaching,
+    required this.quality,
+    required this.mode,
+  });
+
+  final String attemptId;
+  final PracticeUnit unit;
+  final String path;
+
+  /// The take's frames relative to the learner's baseline; null when the
+  /// signal check stopped before analysis.
+  final ProsodyTrack? track;
+  final TakeAnalysis? content;
+  final Comparison comparison;
+  final Coaching coaching;
+  final QualityReport? quality;
+  final PracticeMode mode;
+
+  /// Quality issues worth mentioning even when the take was compared.
+  List<String> get warnings => [
+        for (final f in quality?.flags ?? const <QualityFlag>{})
+          if (f == QualityFlag.clipping || f == QualityFlag.tooQuiet || f == QualityFlag.noisy || f == QualityFlag.dropouts) f.label,
+      ];
+}
+
+@immutable
+class StudioState {
+  const StudioState({
+    this.sentence = 0,
+    this.group,
+    this.loop,
+    this.mode = PracticeMode.echo,
+    this.phase = Phase.ready,
+    this.view = StageView.shape,
+    this.source = PlaySource.original,
+    this.repeats = 1,
+    this.speed = 1.0,
+    this.gapMs = 600,
+    this.hintsHidden = false,
+    this.takes = const [],
+    this.buildStep = 0,
+    this.countdown = 0,
+    this.notice,
+    this.playing = false,
+  });
+
+  final int sentence;
+
+  /// Selected thought group; null practices the whole sentence.
+  final int? group;
+
+  /// A–B loop over reference time, set by dragging across words.
+  final (int, int)? loop;
+  final PracticeMode mode;
+  final Phase phase;
+  final StageView view;
+  final PlaySource source;
+
+  /// Plays per press; 0 repeats until stopped.
+  final int repeats;
+  final double speed;
+
+  /// Silence between repeats, and before speaking in Echo mode.
+  final int gapMs;
+  final bool hintsHidden;
+
+  /// This session's takes, oldest first.
+  final List<TakeResult> takes;
+
+  /// Build up: index into [StudioController.buildSteps].
+  final int buildStep;
+
+  /// Beats left before capture starts.
+  final int countdown;
+
+  /// A short line about what just happened or what to do.
+  final String? notice;
+  final bool playing;
+
+  StudioState copyWith({
+    int? sentence,
+    Object? group = _keep,
+    Object? loop = _keep,
+    PracticeMode? mode,
+    Phase? phase,
+    StageView? view,
+    PlaySource? source,
+    int? repeats,
+    double? speed,
+    int? gapMs,
+    bool? hintsHidden,
+    List<TakeResult>? takes,
+    int? buildStep,
+    int? countdown,
+    Object? notice = _keep,
+    bool? playing,
+  }) =>
+      StudioState(
+        sentence: sentence ?? this.sentence,
+        group: identical(group, _keep) ? this.group : group as int?,
+        loop: identical(loop, _keep) ? this.loop : loop as (int, int)?,
+        mode: mode ?? this.mode,
+        phase: phase ?? this.phase,
+        view: view ?? this.view,
+        source: source ?? this.source,
+        repeats: repeats ?? this.repeats,
+        speed: speed ?? this.speed,
+        gapMs: gapMs ?? this.gapMs,
+        hintsHidden: hintsHidden ?? this.hintsHidden,
+        takes: takes ?? this.takes,
+        buildStep: buildStep ?? this.buildStep,
+        countdown: countdown ?? this.countdown,
+        notice: identical(notice, _keep) ? this.notice : notice as String?,
+        playing: playing ?? this.playing,
+      );
+
+  bool get busy => phase == Phase.preview || phase == Phase.countdown || phase == Phase.capture || phase == Phase.checking;
+
+  /// Words and curve are hidden while recalling, until the take is analysed.
+  bool get concealed => mode == PracticeMode.blindRecall && phase != Phase.coach && phase != Phase.ready;
+}
+
+const _keep = Object();
+
+/// Transcribes and aligns a take (`take.analyze`); overridable in tests.
+typedef TakeAnalyzer = Future<TakeAnalysis> Function(String path, String text);
+
+final takeAnalyzerProvider = Provider<TakeAnalyzer>((ref) {
+  return (path, text) async {
+    final worker = ref.read(workerClientProvider);
+    if (worker == null) {
+      throw const WorkerException('worker_unavailable', "Echo's speech worker isn't installed.");
+    }
+    return TakeAnalysis.fromJson(await worker.call('take.analyze', {'path': path, 'text': text}));
+  };
+});
+
+final studioControllerProvider =
+    NotifierProvider.autoDispose.family<StudioController, StudioState, String>(StudioController.new);
+
+class StudioController extends Notifier<StudioState> {
+  StudioController(this.lessonId);
+  final String lessonId;
+
+  static const countdownBeat = Duration(milliseconds: 450);
+  static const poll = Duration(milliseconds: 40);
+
+  int _token = 0;
+  Timer? _playWatch;
+  LearnerProfile? _profile;
+  Set<String>? _recurring;
+
+  StudioLesson get lesson => ref.read(studioLessonProvider(lessonId)).requireValue;
+  StudioAudio? _audio;
+
+  @override
+  StudioState build() {
+    _audio = ref.watch(studioAudioProvider);
+    ref.onDispose(() {
+      _token++;
+      _playWatch?.cancel();
+      final a = _audio;
+      if (a != null) {
+        if (a.isCapturing) a.stopCapture();
+        a.stop();
+      }
+    });
+    final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
+    _audio?.loadReference(l.audioPath);
+    return const StudioState();
+  }
+
+  // --- units ------------------------------------------------------------------
+
+  StudioSentence get sentence => lesson.sentences[state.sentence];
+
+  /// Build up: last group, then the previous group added, up to the whole sentence.
+  List<PracticeUnit> buildSteps([int? sentenceIndex]) {
+    final si = sentenceIndex ?? state.sentence;
+    final s = lesson.sentences[si];
+    return [for (var k = s.groups.length - 1; k >= 0; k--) PracticeUnit(si, s.groups[k].first, s.words.length)];
+  }
+
+  PracticeUnit get unit {
+    final s = sentence;
+    if (state.mode == PracticeMode.buildUp) {
+      final steps = buildSteps();
+      return steps[state.buildStep.clamp(0, steps.length - 1)];
+    }
+    final g = state.group;
+    if (g == null || g >= s.groups.length) return PracticeUnit(state.sentence, 0, s.words.length);
+    return PracticeUnit(state.sentence, s.groups[g].first, s.groups[g].end);
+  }
+
+  List<SpokenWord> wordsOf(PracticeUnit u) => lesson.sentences[u.sentence].words.sublist(u.first, u.end);
+
+  /// The group's id when the unit is exactly one group, else the sentence's.
+  String segmentIdOf(PracticeUnit u) {
+    final s = lesson.sentences[u.sentence];
+    for (final g in s.groups) {
+      if (g.first == u.first && g.end == u.end) return s.groups.length == 1 ? s.id : g.id;
+    }
+    return s.id;
+  }
+
+  (int, int) spanOf(PracticeUnit u) {
+    final w = wordsOf(u);
+    return (math.max(0, w.first.startUs - unitLeadUs), w.last.endUs + unitTailUs);
+  }
+
+  TakeResult? get latestTake {
+    final u = unit;
+    for (final t in state.takes.reversed) {
+      if (t.unit == u) return t;
+    }
+    return null;
+  }
+
+  // --- selection ----------------------------------------------------------------
+
+  void _reset({String? notice}) {
+    _token++;
+    final a = _audio;
+    if (a != null) {
+      if (a.isCapturing) a.stopCapture();
+      a.stop();
+    }
+    _playWatch?.cancel();
+    state = state.copyWith(phase: Phase.ready, countdown: 0, playing: false, notice: notice);
+  }
+
+  void selectSentence(int i) {
+    if (i < 0 || i >= lesson.sentences.length) return;
+    _reset(notice: null);
+    state = state.copyWith(sentence: i, group: null, loop: null, buildStep: 0);
+  }
+
+  void selectGroup(int? g) {
+    _reset(notice: null);
+    state = state.copyWith(group: g, loop: null, buildStep: 0);
+  }
+
+  /// ←/→: through the groups, then on to the neighbouring sentence.
+  void stepGroup(int delta) {
+    final groups = sentence.groups.length;
+    final g = state.group;
+    if (g == null) {
+      if (delta > 0) {
+        selectGroup(0);
+      } else if (state.sentence > 0) {
+        selectSentence(state.sentence - 1);
+        selectGroup(lesson.sentences[state.sentence].groups.length - 1);
+      }
+      return;
+    }
+    final next = g + delta;
+    if (next >= 0 && next < groups) return selectGroup(next);
+    if (next >= groups && state.sentence + 1 < lesson.sentences.length) {
+      selectSentence(state.sentence + 1);
+      selectGroup(0);
+    } else if (next < 0) {
+      selectGroup(null);
+    }
+  }
+
+  void stepSentence(int delta) => selectSentence(state.sentence + delta);
+
+  void setMode(PracticeMode m) {
+    _reset(notice: null);
+    state = state.copyWith(mode: m, buildStep: 0, loop: null, hintsHidden: m == PracticeMode.blindRecall ? false : state.hintsHidden);
+  }
+
+  void setView(StageView v) => state = state.copyWith(view: v);
+  void toggleView() => setView(state.view == StageView.shape ? StageView.timing : StageView.shape);
+  void toggleHints() => state = state.copyWith(hintsHidden: !state.hintsHidden);
+  void setSource(PlaySource s) => state = state.copyWith(source: s);
+
+  /// A: original -> mine -> both.
+  void cycleSource() => setSource(PlaySource.values[(state.source.index + 1) % PlaySource.values.length]);
+
+  void setRepeats(int n) => state = state.copyWith(repeats: n);
+  void setGapMs(int ms) => state = state.copyWith(gapMs: ms.clamp(0, 3000));
+
+  void setSpeed(double v) {
+    final s = (v.clamp(0.5, 1.25) * 100).roundToDouble() / 100;
+    _audio?.speed = s;
+    state = state.copyWith(speed: s);
+  }
+
+  /// [ and ]: through the preset speeds.
+  void stepSpeed(int delta) {
+    var i = speedChoices.indexWhere((s) => s >= state.speed - 1e-6);
+    if (i < 0) i = speedChoices.length - 1;
+    setSpeed(speedChoices[(i + delta).clamp(0, speedChoices.length - 1)]);
+  }
+
+  void setLoop((int, int)? span) {
+    state = state.copyWith(loop: span == null || span.$2 - span.$1 < 40000 ? null : span);
+  }
+
+  // --- playback -----------------------------------------------------------------
+
+  void _watchPlayback() {
+    _playWatch?.cancel();
+    state = state.copyWith(playing: true);
+    _playWatch = Timer.periodic(poll, (t) {
+      if (_audio?.isPlaying ?? false) return;
+      t.cancel();
+      if (ref.mounted) state = state.copyWith(playing: false);
+    });
+  }
+
+  void _play(List<PlayItem> items, {int repeats = 1}) {
+    final a = _audio;
+    if (a == null || items.isEmpty) return;
+    a.playPlan(items, repeats: repeats, gapUs: state.gapMs * 1000);
+    _watchPlayback();
+  }
+
+  /// Space: play the unit (or the loop) from the chosen source; stop if playing.
+  void togglePlay() {
+    if (state.playing) return stop();
+    if (state.busy) return;
+    play();
+  }
+
+  void play() {
+    final a = _audio;
+    if (a == null) return;
+    final (s, e) = state.loop ?? spanOf(unit);
+    final take = latestTake;
+    final original = PlayItem(Slot.reference, startUs: s, endUs: e);
+    if (take != null && state.source != PlaySource.original) a.loadTake(take.path);
+    const mine = PlayItem(Slot.take);
+    final items = take == null
+        ? [original]
+        : switch (state.source) {
+            PlaySource.original => [original],
+            PlaySource.mine => [mine],
+            PlaySource.both => [original, mine],
+          };
+    _play(items, repeats: state.repeats);
+  }
+
+  void stop() {
+    _audio?.stop();
+    _playWatch?.cancel();
+    state = state.copyWith(playing: false);
+  }
+
+  /// Click a word: hear it with a little context.
+  void audition(int sentenceIndex, int word, {bool repeat = false}) {
+    if (state.busy) return;
+    final w = lesson.sentences[sentenceIndex].words[word];
+    _play([PlayItem(Slot.reference, startUs: math.max(0, w.startUs - contextUs), endUs: w.endUs + contextUs)],
+        repeats: repeat ? 0 : 1);
+  }
+
+  /// Double-click a group: repeat it until stopped.
+  void repeatGroup(int g) {
+    selectGroup(g);
+    final (s, e) = spanOf(unit);
+    _play([PlayItem(Slot.reference, startUs: s, endUs: e)], repeats: 0);
+  }
+
+  /// Coach "Hear original": the cue's span with context.
+  void hearOriginal(Cue cue) {
+    if (cue.refEndUs <= cue.refStartUs) return play();
+    _play([PlayItem(Slot.reference, startUs: math.max(0, cue.refStartUs - contextUs), endUs: cue.refEndUs + contextUs)]);
+  }
+
+  /// Coach "Hear mine": the same words in the latest take.
+  void hearMine(Cue cue) {
+    final take = latestTake;
+    final a = _audio;
+    if (take == null || a == null) return;
+    a.loadTake(take.path);
+    final s = cue.takeStartUs, e = cue.takeEndUs;
+    _play([
+      s == null || e == null
+          ? const PlayItem(Slot.take)
+          : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
+    ]);
+  }
+
+  /// Original then mine, for timing and pace cues.
+  void hearBoth(Cue cue) {
+    final take = latestTake;
+    final a = _audio;
+    if (take == null || a == null) return hearOriginal(cue);
+    a.loadTake(take.path);
+    final s = cue.takeStartUs, e = cue.takeEndUs;
+    _play([
+      PlayItem(Slot.reference, startUs: math.max(0, cue.refStartUs - contextUs), endUs: cue.refEndUs + contextUs),
+      s == null || e == null
+          ? const PlayItem(Slot.take)
+          : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
+    ]);
+  }
+
+  // --- practice flow ------------------------------------------------------------
+
+  /// Enter / Try again: the mode's whole round.
+  Future<void> start() async {
+    if (_audio == null) return;
+    if (state.phase == Phase.capture) return stopRecording();
+    if (state.busy) return;
+    stop();
+    final token = ++_token;
+    switch (state.mode) {
+      case PracticeMode.listen:
+        final (s, e) = spanOf(unit);
+        final whole = spanOf(PracticeUnit(state.sentence, 0, sentence.words.length));
+        // Whole sentence once, then the selected group looped.
+        _play([
+          PlayItem(Slot.reference, startUs: whole.$1, endUs: whole.$2),
+          if (state.group != null) PlayItem(Slot.reference, startUs: s, endUs: e),
+        ], repeats: state.group == null ? state.repeats : 1);
+      case PracticeMode.echo || PracticeMode.buildUp:
+        if (!await _preview(token, listens: math.max(1, state.repeats == 0 ? 2 : math.max(state.repeats, 2)))) return;
+        await _countdownAndCapture(token);
+      case PracticeMode.blindRecall:
+        await _countdownAndCapture(token);
+    }
+  }
+
+  /// R: record now (no preview); while recording, stop.
+  Future<void> record() async {
+    if (_audio == null) return;
+    if (state.phase == Phase.capture) return stopRecording();
+    if (state.busy) return;
+    stop();
+    await _countdownAndCapture(++_token);
+  }
+
+  void stopRecording() {
+    final a = _audio;
+    if (a != null && a.isCapturing) a.stopCapture();
+  }
+
+  /// Esc: abandon whatever is running; a take being recorded is discarded.
+  void cancel() => _reset(notice: state.phase == Phase.capture ? 'Recording discarded.' : null);
+
+  Future<bool> _waitUntil(int token, bool Function() done) {
+    final c = Completer<bool>();
+    Timer.periodic(poll, (t) {
+      if (token != _token || !ref.mounted) {
+        t.cancel();
+        c.complete(false);
+      } else if (done()) {
+        t.cancel();
+        c.complete(true);
+      }
+    });
+    return c.future;
+  }
+
+  Future<bool> _delay(int token, Duration d) async {
+    await Future<void>.delayed(d);
+    return token == _token && ref.mounted;
+  }
+
+  Future<bool> _preview(int token, {required int listens}) async {
+    final a = _audio!;
+    final (s, e) = spanOf(unit);
+    state = state.copyWith(phase: Phase.preview, notice: 'Listen');
+    a.playPlan([PlayItem(Slot.reference, startUs: s, endUs: e)], repeats: listens, gapUs: state.gapMs * 1000);
+    state = state.copyWith(playing: true);
+    if (!await _waitUntil(token, () => !a.isPlaying)) return false;
+    state = state.copyWith(playing: false);
+    return _delay(token, Duration(milliseconds: state.gapMs));
+  }
+
+  Future<void> _countdownAndCapture(int token) async {
+    final a = _audio!;
+    for (var beat = 3; beat > 0; beat--) {
+      state = state.copyWith(phase: Phase.countdown, countdown: beat, notice: null);
+      if (!await _delay(token, countdownBeat)) return;
+    }
+    final target = unit;
+    final words = wordsOf(target);
+    final maxUs = (words.last.endUs - words.first.startUs) * 3 + 4000000;
+    try {
+      a.startCapture(trailingSilenceUs: 700000);
+    } catch (e) {
+      state = state.copyWith(phase: Phase.ready, countdown: 0, notice: "The microphone didn't start: $e");
+      return;
+    }
+    state = state.copyWith(phase: Phase.capture, countdown: 0, notice: 'Speak now');
+    final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
+    if (a.isCapturing) a.stopCapture();
+    if (!finished) return;
+    await _analyse(token, target);
+  }
+
+  Future<void> _analyse(int token, PracticeUnit target) async {
+    final a = _audio!;
+    state = state.copyWith(phase: Phase.checking, notice: 'Comparing…');
+    final db = ref.read(databaseProvider);
+    final paths = ref.read(appPathsProvider);
+    _profile ??= await loadLearnerProfile(db);
+    _recurring ??= await recurringKinds(db);
+    if (token != _token || !ref.mounted) return;
+
+    final attemptId = const Uuid().v4();
+    paths.takes.createSync(recursive: true);
+    final path = p.join(paths.takes.path, '$attemptId.wav');
+    final quality = a.takeQuality();
+    a.saveTake(path);
+
+    final words = wordsOf(target);
+    final texts = [for (final w in words) w.text];
+    ProsodyTrack? track;
+    TakeAnalysis? content;
+    Comparison comparison;
+    final status = attemptStatus(quality);
+    if (status == 'no_speech' || status == 'interrupted') {
+      comparison = Comparison(verdict: Verdict.insufficientEvidence, reason: status == 'no_speech' ? 'no_speech' : 'no_voice', coverage: 0);
+    } else {
+      final analysis = await a.analyzeTake();
+      if (token != _token || !ref.mounted) return;
+      final pitch = analysis.pitch;
+      track = ProsodyTrack(
+        hopUs: pitch.hopUs,
+        hz: pitch.hz,
+        confidence: pitch.confidence,
+        intensityDb: analysis.intensityDb,
+        baselineHz: _profile!.baselineHz ?? (pitch.medianHz > 0 ? pitch.medianHz : 150),
+      );
+      try {
+        content = await ref.read(takeAnalyzerProvider)(path, texts.join(' '));
+      } on WorkerException {
+        final s0 = analysis.speechStartUs, s1 = analysis.speechEndUs;
+        content = s0 == null || s1 == null || s1 <= s0 ? null : TakeAnalysis.approximate(words, s0, s1);
+      }
+      if (token != _token || !ref.mounted) return;
+      final s = lesson.sentences[target.sentence];
+      comparison = content == null
+          ? const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_speech', coverage: 0)
+          : compare(
+              reference: Utterance(
+                words: words,
+                track: lesson.track(s.speakerId),
+                groups: [
+                  for (final g in s.groups)
+                    if (g.end > target.first && g.first < target.end)
+                      (math.max(g.first, target.first) - target.first, math.min(g.end, target.end) - target.first),
+                ],
+              ),
+              take: track,
+              content: content,
+            );
+    }
+
+    final previous = state.takes.where((t) => t.unit == target).length;
+    final coaching = coach(
+      comparison,
+      words: texts,
+      goal: _profile!.goal,
+      recurring: _recurring!,
+      variant: previous,
+      approximate: content?.approximate ?? false,
+    );
+    final result = TakeResult(
+      attemptId: attemptId,
+      unit: target,
+      path: path,
+      track: track,
+      content: content,
+      comparison: comparison,
+      coaching: coaching,
+      quality: quality,
+      mode: state.mode,
+    );
+    try {
+      await saveAttempt(
+        db,
+        paths,
+        attemptId: attemptId,
+        segmentId: segmentIdOf(target),
+        revisionId: lesson.revisionId,
+        mode: state.mode.dbName,
+        speed: state.speed,
+        takePath: path,
+        quality: quality,
+        comparison: comparison,
+        coaching: coaching,
+        now: ref.read(clockProvider)(),
+      );
+    } catch (e) {
+      debugPrint('Echo: saving the take failed: $e');
+    }
+    if (token != _token || !ref.mounted) return;
+
+    var buildStep = state.buildStep;
+    String? notice;
+    if (state.mode == PracticeMode.buildUp && coaching.primary.positive && buildStep + 1 < buildSteps(target.sentence).length) {
+      buildStep++;
+      notice = 'Matched. Next: add the group before it.';
+    }
+    state = state.copyWith(phase: Phase.coach, takes: [...state.takes, result], buildStep: buildStep, notice: notice);
+  }
+
+  /// Ctrl+Z: forget the latest take of this unit.
+  Future<void> undoTake() async {
+    final take = latestTake;
+    if (take == null || state.busy) return;
+    stop();
+    state = state.copyWith(takes: [...state.takes]..remove(take), phase: Phase.ready, notice: 'Take removed.');
+    try {
+      await deleteAttempt(ref.read(databaseProvider), ref.read(appPathsProvider), take.attemptId);
+    } catch (e) {
+      debugPrint('Echo: removing the take failed: $e');
+      final f = File(take.path);
+      if (f.existsSync()) f.deleteSync();
+    }
+  }
+
+  /// Continue: next group, then the next sentence.
+  void next() {
+    if (state.mode == PracticeMode.buildUp) {
+      final steps = buildSteps();
+      if (state.buildStep + 1 < steps.length) {
+        _reset(notice: null);
+        state = state.copyWith(buildStep: state.buildStep + 1);
+        return;
+      }
+      return stepSentence(1);
+    }
+    if (state.group != null && state.group! + 1 < sentence.groups.length) return selectGroup(state.group! + 1);
+    stepSentence(1);
+  }
+}

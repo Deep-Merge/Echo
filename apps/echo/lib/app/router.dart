@@ -60,6 +60,11 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
               Destination.diagnostics => const DiagnosticsPage(),
             }),
             routes: [
+              if (d == Destination.studio)
+                GoRoute(
+                  path: ':lessonId',
+                  pageBuilder: (context, state) => _page(context, state, StudioPage(lessonId: state.pathParameters['lessonId'])),
+                ),
               if (d == Destination.library)
                 GoRoute(
                   path: ':lessonId/edit',

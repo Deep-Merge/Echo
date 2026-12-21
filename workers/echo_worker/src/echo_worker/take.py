@@ -9,6 +9,7 @@ never steer the comparison.
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -41,13 +42,20 @@ def match_words(expected: Sequence[str], heard: Sequence[str]) -> tuple[list[dic
     e = [_key(w) for w in expected]
     h = [_key(w) for w in heard]
     n, m = len(e), len(h)
-    cost = np.zeros((n + 1, m + 1), dtype=np.int32)
+
+    # A substitution costs less between similar spellings, so "I'd" pairs
+    # with "I" (not "would") in "I would", keeping anchors on the right word.
+    def sub(a: str, b: str) -> float:
+        if a == b and a:
+            return 0.0
+        return 1.0 - 0.5 * SequenceMatcher(None, a, b).ratio()
+
+    cost = np.zeros((n + 1, m + 1), dtype=np.float64)
     cost[:, 0] = np.arange(n + 1)
     cost[0, :] = np.arange(m + 1)
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            sub = 0 if e[i - 1] == h[j - 1] and e[i - 1] else 1
-            cost[i, j] = min(cost[i - 1, j - 1] + sub, cost[i - 1, j] + 1, cost[i, j - 1] + 1)
+            cost[i, j] = min(cost[i - 1, j - 1] + sub(e[i - 1], h[j - 1]), cost[i - 1, j] + 1, cost[i, j - 1] + 1)
 
     exp_ops: list[dict] = [{"heard": None, "op": "omit"} for _ in range(n)]
     heard_ops: list[dict] = [{"expected": None, "op": "insert"} for _ in range(m)]
@@ -55,13 +63,13 @@ def match_words(expected: Sequence[str], heard: Sequence[str]) -> tuple[list[dic
     while i > 0 or j > 0:
         if i > 0 and j > 0:
             same = e[i - 1] == h[j - 1] and e[i - 1] != ""
-            if cost[i, j] == cost[i - 1, j - 1] + (0 if same else 1):
+            if np.isclose(cost[i, j], cost[i - 1, j - 1] + sub(e[i - 1], h[j - 1])):
                 op = "match" if same else "substitute"
                 exp_ops[i - 1] = {"heard": j - 1, "op": op}
                 heard_ops[j - 1] = {"expected": i - 1, "op": op}
                 i, j = i - 1, j - 1
                 continue
-        if j > 0 and (i == 0 or cost[i, j] == cost[i, j - 1] + 1):
+        if j > 0 and (i == 0 or np.isclose(cost[i, j], cost[i, j - 1] + 1)):
             j -= 1  # an extra heard word
             continue
         i -= 1  # an expected word that wasn't said
