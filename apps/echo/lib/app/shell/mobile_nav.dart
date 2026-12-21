@@ -1,10 +1,98 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../destinations.dart';
+import '../router.dart' show shellNavigatorKey;
+
+/// A phone: the page fills the screen above the tab bar; only the editor
+/// takes the whole screen. Owns Android's back button.
+class MobileShell extends StatefulWidget {
+  const MobileShell({super.key, required this.location, required this.current, required this.onSelect, required this.child});
+
+  final String location;
+  final Destination current;
+  final ValueChanged<Destination> onSelect;
+  final Widget child;
+
+  /// A second back press within this exits.
+  static const exitWindow = Duration(seconds: 2);
+
+  @override
+  State<MobileShell> createState() => _MobileShellState();
+}
+
+class _MobileShellState extends State<MobileShell> {
+  DateTime? _lastBack;
+
+  /// Back closes a sheet or dialog first, then steps back through the app:
+  /// a lesson (Studio or editor) to the Library, any other place to Today.
+  /// On Today the first press says how to leave; the second leaves.
+  Future<bool> _back() async {
+    final router = GoRouter.of(context);
+    // A sheet, dialog or menu on top closes first. (Not the router's own pop:
+    // a lesson's address sits under /studio, which would reopen the lesson.)
+    for (final nav in [router.routerDelegate.navigatorKey.currentState, shellNavigatorKey.currentState]) {
+      if (nav != null && _popupOnTop(nav)) {
+        nav.pop();
+        return true;
+      }
+    }
+    final loc = widget.location;
+    final inLesson = loc.endsWith('/edit') || RegExp(r'^/studio/[^/]+').hasMatch(loc);
+    if (inLesson) {
+      router.go(Destination.library.path);
+      return true;
+    }
+    if (widget.current != Destination.today) {
+      router.go(Destination.today.path);
+      return true;
+    }
+    final now = DateTime.now();
+    final last = _lastBack;
+    if (last != null && now.difference(last) < MobileShell.exitWindow) {
+      await SystemNavigator.pop();
+      return true;
+    }
+    _lastBack = now;
+    EchoToast.show(context, 'Press back again to exit', duration: MobileShell.exitWindow);
+    return true;
+  }
+
+  static bool _popupOnTop(NavigatorState nav) {
+    var popup = false;
+    // The predicate sees the top route first; returning true stops there
+    // without popping anything.
+    nav.popUntil((route) {
+      popup = route is PopupRoute;
+      return true;
+    });
+    return popup;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.echo.palette;
+    final immersive = widget.location.endsWith('/edit');
+    return BackButtonListener(
+      onBackButtonPressed: _back,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ColoredBox(
+          color: p.bgRaised,
+          child: Column(children: [
+            Expanded(child: SafeArea(bottom: immersive, child: widget.child)),
+            if (!immersive) MobileNavBar(current: widget.current, onSelect: widget.onSelect),
+          ]),
+        ),
+      ),
+    );
+  }
+}
 
 /// The phone's tab bar: four places and More (Progress, Phone & PC, Settings).
 class MobileNavBar extends StatelessWidget {

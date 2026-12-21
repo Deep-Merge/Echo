@@ -5,7 +5,7 @@ import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/studio_mobile.dart';
 import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/platform/device.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,10 +38,10 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('phone Studio: full screen, the big button runs the round, the card opens the assessment', (tester) async {
+  testWidgets('phone Studio: the tabs stay, the big button runs the round, the card opens the assessment', (tester) async {
     await pumpStudio(tester, take: fallingMorning, size: _phone, extra: [isPhoneProvider.overrideWithValue(true)]);
     expect(find.byType(MobileStudio), findsOneWidget);
-    expect(find.byType(MobileNavBar), findsNothing, reason: 'practice takes the whole screen');
+    expect(find.byType(MobileNavBar), findsOneWidget, reason: 'the tabs stay in the Studio');
 
     await tester.tap(find.text('Listen & speak'));
     await settleRound(tester);
@@ -52,6 +52,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AssessmentPanel), findsOneWidget);
     expect(find.byType(ScoreBreakdown), findsOneWidget);
+
+    // Android back: closes the sheet, then leaves the lesson for the Library.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AssessmentPanel), findsNothing);
+    expect(find.byType(MobileStudio), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MobileStudio), findsNothing);
+    expect(find.text('Library'), findsWidgets);
+    await unmountApp(tester);
+  });
+
+  testWidgets('Android back: other places go to Today; on Today it takes two presses to leave', (tester) async {
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final exits = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') exits.add(call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(TestData()), isPhoneProvider.overrideWithValue(true)],
+      child: const EchoApp(initialLocation: '/review'),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Good evening'), findsOneWidget, reason: 'back to Today');
+    expect(exits, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Press back again to exit'), findsOneWidget);
+    expect(exits, isEmpty, reason: 'one press never leaves');
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(exits, ['SystemNavigator.pop'], reason: 'the second press within two seconds leaves');
     await unmountApp(tester);
   });
 

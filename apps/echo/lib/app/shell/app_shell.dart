@@ -90,21 +90,7 @@ class AppShell extends ConsumerWidget {
     ]);
 
     if (context.compact) {
-      // A phone: the page fills the screen above the tab bar. Practice
-      // (the Studio) and the editor take the whole screen.
-      final immersive = current == Destination.studio || location.endsWith('/edit');
-      return DeviceWatcher(
-        child: Material(
-          type: MaterialType.transparency,
-          child: ColoredBox(
-            color: p.bgRaised,
-            child: Column(children: [
-              Expanded(child: SafeArea(bottom: immersive, child: child)),
-              if (!immersive) MobileNavBar(current: current, onSelect: go),
-            ]),
-          ),
-        ),
-      );
+      return DeviceWatcher(child: MobileShell(location: location, current: current, onSelect: go, child: child));
     }
 
     return DeviceWatcher(

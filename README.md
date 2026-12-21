@@ -101,7 +101,8 @@ While the PC is reachable, each take goes to it for the word check (Clarity); ot
 
 On a phone (any window narrower than 600 dp) Echo has its own layout:
 - Tabs at the bottom: Today, Library, Studio, Review, and More for Progress, Phone & PC and Settings.
-- The Studio fills the screen. One sentence is shown at a time; swipe it or use the arrows to move. The melody spans the full width.
+- The Studio keeps the tabs. One sentence is shown at a time; swipe it or use the arrows to move. The melody spans the full width.
+- Android's back button closes an open sheet first, then steps back: a lesson to the Library, any other place to Today. On Today, press back twice within two seconds to leave Echo.
 - One big button runs the round: listen, then speak. Original and Mine sit on either side of it.
 - After a take, a card shows the match, the aspect percentages and the one thing to fix. Tap it for the whole assessment in a sheet. Speed, repeats, countdown, gap, hints and text size are in the sliders sheet.
 
@@ -172,7 +173,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 233 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 234 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

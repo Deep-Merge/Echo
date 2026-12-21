@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../design/theme.dart';
 import '../design/tokens.dart';
+
 import '../features/link/link_page.dart';
 import '../features/diagnostics/diagnostics_page.dart';
 import '../features/editor/editor_page.dart';
@@ -15,6 +16,9 @@ import '../features/studio/studio_page.dart';
 import '../features/today/today_page.dart';
 import 'destinations.dart';
 import 'shell/app_shell.dart';
+
+/// The navigator the pages (and the sheets and dialogs they open) live in.
+final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
 /// Screen change: the old page clears at once, the new one fades in with a
 /// short upward settle.
@@ -61,6 +65,7 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
   initialLocation: initialLocation ?? Destination.today.path,
   routes: [
     ShellRoute(
+      navigatorKey: shellNavigatorKey,
       builder: (context, state, child) =>
           AppShell(location: state.uri.path, child: child),
       routes: [
