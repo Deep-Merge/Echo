@@ -46,6 +46,12 @@ def media_probe(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     return probe(Path(_param(params, "path", str)))
 
 
+def media_extract_audio(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
+    from .decode import extract_audio
+
+    return extract_audio(Path(_param(params, "path", str)), Path(_param(params, "dest", str)), check=ctx.check)
+
+
 def lesson_stage(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     """Run one pipeline stage for the job in `job_dir` (see pipeline.py)."""
     stage = _param(params, "stage", str)
@@ -87,6 +93,7 @@ def register_all(server: Server) -> None:
     server.register("models.download", models_download)
     server.register("models.remove", models_remove)
     server.register("media.probe", media_probe, inline=True)
+    server.register("media.extract_audio", media_extract_audio)
     server.register("lesson.stage", lesson_stage)
     server.register("align.range", align_range, lane="interactive")
     server.register("take.analyze", take_analyze, lane="interactive")

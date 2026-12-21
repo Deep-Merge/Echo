@@ -109,7 +109,7 @@ Not yet verified / known limitations:
 - The pitch tracker was checked against Praat on **one synthetic voice**. It needs real human recordings across voices, microphones and noise before its thresholds are trusted.
 - No word alignment yet, so no Shape view, word labels or coaching cues (M1).
 - No pitch-preserving speed change (planned: Signalsmith Stretch, MIT).
-- M4A/MP4 are not supported in the audio lab (miniaudio decodes WAV, MP3 and FLAC). Lesson import (D3) decodes them in the worker.
+- M4A/MP4 are not supported in the audio lab (miniaudio decodes WAV, MP3 and FLAC). Lesson import decodes them in the worker. From a video (MP4, MOV, MKV, WebM, AVI) only the audio track is kept: it is copied out unchanged into a Matroska audio file, and the picture is never stored.
 - Microphone access on Windows follows Settings → Privacy → Microphone; a denial shows as a capture error.
 
 ## D4 status (2026-12-20)
@@ -145,7 +145,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 183 Flutter tests and 93 worker tests pass; the Windows debug build runs.
+- 186 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

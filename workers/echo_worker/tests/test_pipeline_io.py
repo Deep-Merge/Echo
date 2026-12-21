@@ -69,3 +69,75 @@ def test_cluster_groups_by_direction():
     assert result.labels == [0, 0, 1, 0, 1]
     assert min(result.similarity_to_own) > 0.8
     assert cluster([], []).labels == []
+
+
+def _video_with_speechlike_audio(path, seconds=2.0):
+    """An MP4 with a video track and an AAC tone, like a screen recording."""
+    import av
+
+    rate = 44100
+    with av.open(str(path), "w") as out:
+        v = out.add_stream("mpeg4", rate=25)
+        v.codec_context.width, v.codec_context.height, v.codec_context.pix_fmt = 160, 120, "yuv420p"
+        a = out.add_stream("aac", rate=rate)
+        for i in range(int(seconds * 25)):
+            img = np.full((120, 160, 3), i * 5 % 255, np.uint8)
+            for p in v.encode(av.VideoFrame.from_ndarray(img, format="rgb24")):
+                out.mux(p)
+        t = np.arange(int(seconds * rate))
+        x = (np.sin(t * 2 * np.pi * 220 / rate) * 0.4).astype(np.float32)
+        for k in range(0, x.size, 1024):
+            fr = av.AudioFrame.from_ndarray(x[k : k + 1024].reshape(1, -1), format="fltp", layout="mono")
+            fr.sample_rate = rate
+            for p in a.encode(fr):
+                out.mux(p)
+        for p in a.encode(None):
+            out.mux(p)
+        for p in v.encode(None):
+            out.mux(p)
+
+
+def test_extract_audio_keeps_the_sound_and_drops_the_video(tmp_path):
+    from echo_worker.decode import decode, extract_audio, probe
+
+    video = tmp_path / "talk.mp4"
+    _video_with_speechlike_audio(video)
+    assert probe(video)["has_video"]
+
+    out = extract_audio(video, tmp_path / "talk.mka")
+    info = probe(out["path"])
+    assert not info["has_video"]
+    assert info["codec"] == "aac", "copied, not re-encoded"
+    assert info["duration"] == pytest.approx(probe(video)["duration"], abs=0.05)
+    assert out["bytes"] < video.stat().st_size
+    rate = probe(video)["audio_bit_rate"]
+    assert rate and rate / 8 * info["duration"] == pytest.approx(out["bytes"], rel=0.25), "the import dialog's storage estimate"
+
+    a, b = decode(video), decode(out["path"])
+    assert abs(a.size - b.size) <= 16000 * 0.03
+    n = min(a.size, b.size)
+    assert np.max(np.abs(a[:n] - b[:n])) < 1e-3, "the same samples"
+
+    again = extract_audio(video, tmp_path / "again.mka")
+    assert (tmp_path / "again.mka").read_bytes() == (tmp_path / "talk.mka").read_bytes(), "same file, same bytes (dedupe)"
+    assert again["bytes"] == out["bytes"]
+
+
+def test_extract_audio_without_audio_says_so(tmp_path):
+    import av
+
+    from echo_worker.decode import extract_audio
+
+    silent = tmp_path / "silent.mp4"
+    with av.open(str(silent), "w") as out:
+        v = out.add_stream("mpeg4", rate=25)
+        v.codec_context.width, v.codec_context.height, v.codec_context.pix_fmt = 160, 120, "yuv420p"
+        for i in range(10):
+            for p in v.encode(av.VideoFrame.from_ndarray(np.zeros((120, 160, 3), np.uint8), format="rgb24")):
+                out.mux(p)
+        for p in v.encode(None):
+            out.mux(p)
+    with pytest.raises(WorkerError) as e:
+        extract_audio(silent, tmp_path / "x.mka")
+    assert "no audio track" in e.value.message
+    assert not (tmp_path / "x.mka").exists()

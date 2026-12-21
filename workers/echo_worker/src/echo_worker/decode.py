@@ -32,12 +32,43 @@ def probe(path: str | Path) -> dict:
                 "channels": audio.codec_context.channels,
                 "codec": audio.codec_context.name,
                 "has_video": any(s.type == "video" for s in container.streams),
+                "audio_bit_rate": audio.bit_rate or audio.codec_context.bit_rate or None,
                 "format": container.format.name,
             }
     except WorkerError:
         raise
     except Exception as e:  # noqa: BLE001 - av raises many types
         raise _decode_error(path, e) from None
+
+
+def extract_audio(path: str | Path, dest: str | Path, *, check: Callable[[], None] = lambda: None) -> dict:
+    """Copy the first audio track of `path` into a Matroska audio file `dest`,
+    unchanged (no re-encoding), leaving out video, pictures and subtitles.
+
+    A video lesson then keeps only what Echo uses: its sound.
+    """
+    import av
+
+    dest = Path(dest)
+    try:
+        with av.open(str(path)) as src:
+            stream = next((s for s in src.streams if s.type == "audio"), None)
+            if stream is None:
+                raise WorkerError(ErrorCode.DECODE_FAILED, "This file has no audio track.", "Choose a file with speech in it.")
+            with av.open(str(dest), "w", format="matroska", options={"fflags": "+bitexact"}) as out:
+                track = out.add_stream_from_template(stream)
+                for packet in src.demux(stream):
+                    check()
+                    if packet.dts is None:  # the demuxer's end-of-stream marker
+                        continue
+                    packet.stream = track
+                    out.mux(packet)
+    except BaseException as e:
+        dest.unlink(missing_ok=True)
+        if isinstance(e, WorkerError) or not isinstance(e, Exception):
+            raise
+        raise _decode_error(path, e) from None
+    return {"path": str(dest), "bytes": dest.stat().st_size}
 
 
 def decode(

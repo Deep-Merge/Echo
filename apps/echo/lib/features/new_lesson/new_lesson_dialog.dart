@@ -45,7 +45,7 @@ enum NewLessonTab { file, script, record, pack }
 
 /// What the worker found in a chosen file.
 class ProbedFile {
-  const ProbedFile({required this.path, required this.bytes, this.duration, this.format, this.codec, this.hasVideo = false, this.sampleRate, this.channels});
+  const ProbedFile({required this.path, required this.bytes, this.duration, this.format, this.codec, this.hasVideo = false, this.sampleRate, this.channels, this.audioBitRate});
 
   factory ProbedFile.fromJson(String path, int bytes, Map<String, dynamic> j) => ProbedFile(
         path: path,
@@ -56,6 +56,7 @@ class ProbedFile {
         hasVideo: j['has_video'] == true,
         sampleRate: (j['sample_rate'] as num?)?.toInt(),
         channels: (j['channels'] as num?)?.toInt(),
+        audioBitRate: (j['audio_bit_rate'] as num?)?.toInt(),
       );
 
   final String path;
@@ -67,8 +68,19 @@ class ProbedFile {
   final int? sampleRate;
   final int? channels;
 
+  /// Bits per second of the audio track, when the file says.
+  final int? audioBitRate;
+
+  /// What Echo keeps of the file: all of an audio file, only the audio
+  /// track of a video.
+  int get storedBytes {
+    final rate = audioBitRate, d = duration;
+    if (!hasVideo || rate == null || rate <= 0 || d == null) return bytes;
+    return (rate / 8 * d).round().clamp(0, bytes);
+  }
+
   /// The stored copy, the 16 kHz mono working audio and the pitch track.
-  int get storageBytes => bytes + ((duration ?? 0) * (32000 + 2000)).round();
+  int get storageBytes => storedBytes + ((duration ?? 0) * (32000 + 2000)).round();
 }
 
 class NewLessonDialog extends ConsumerStatefulWidget {
@@ -326,7 +338,7 @@ class _Facts extends StatelessWidget {
       ('Format', [
         paths.extension(probe.path).replaceFirst('.', '').toUpperCase(),
         if (probe.codec != null) probe.codec!.toUpperCase(),
-        if (probe.hasVideo) 'video (audio only is used)',
+        if (probe.hasVideo) 'video: only the sound is kept',
       ].where((s) => s.isNotEmpty).join(' · ')),
       ('Preparing takes', d == null ? 'Unknown' : 'about ${formatDuration(estimateSeconds(d, speed), rough: true)} on this PC'),
       ('Storage needed', formatBytes(probe.storageBytes)),

@@ -42,6 +42,9 @@ enum ImportStep {
 const pipelineVersion = 'd3.1';
 const importOperation = 'import';
 
+/// Files whose picture Echo leaves out, keeping only the sound.
+const videoExtensions = {'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'};
+
 /// Live view of one job for the UI.
 @immutable
 class JobView {
@@ -304,6 +307,28 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     }
   }
 
+  /// For a video file, its audio track copied into a file of its own (in
+  /// [jobDir]), so Echo doesn't store the picture; null for audio files, or
+  /// when that fails (the whole file is then stored, and decoding reports
+  /// any real problem).
+  Future<File?> _audioTrackOf(File source, Directory jobDir) async {
+    if (!videoExtensions.contains(p.extension(source.path).toLowerCase().replaceFirst('.', ''))) return null;
+    final worker = ref.read(workerClientProvider);
+    if (worker == null) return null;
+    await jobDir.create(recursive: true);
+    final dest = File(p.join(jobDir.path, 'source-audio.mka'));
+    final call = worker.start('media.extract_audio', {'path': source.path, 'dest': dest.path});
+    _call = call;
+    try {
+      await call.result;
+      return dest;
+    } on WorkerException catch (e) {
+      if (e.cancelled) rethrow;
+      debugPrint('Import: keeping the whole file, the audio track could not be copied: $e');
+      return null;
+    }
+  }
+
   Future<void> _runStep(
     ImportStep step,
     String jobId,
@@ -318,7 +343,11 @@ class JobRunner extends Notifier<Map<String, JobView>> {
         if (!await source.exists()) {
           throw WorkerException('decode_failed', 'The file is no longer at ${source.path}.', 'Move it back, or import it again.');
         }
-        final stored = await MediaStore(_paths).import(source, onProgress: onFraction, isCancelled: () => _cancelRequested.contains(jobId));
+        // From a video, keep only the sound: its audio track, unchanged.
+        final audioOnly = await _audioTrackOf(source, jobDir);
+        final stored = await MediaStore(_paths).import(audioOnly ?? source,
+            onProgress: onFraction, isCancelled: () => _cancelRequested.contains(jobId));
+        if (audioOnly != null) await audioOnly.delete().catchError((_) => audioOnly);
         cp.data['media'] = {'path': stored.relativePath, 'sha256': stored.sha256, 'bytes': stored.bytes};
         await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(inputHash: Value(stored.sha256)));
       case ImportStep.prepare:

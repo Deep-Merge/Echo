@@ -123,6 +123,9 @@ class ScriptedWorker implements WorkerTransport {
   ];
   static final installedModels = <String>{'whisper-small.en', 'charsiu-en-fc10ms', 'wespeaker-resnet34'};
 
+  /// `media.extract_audio` fails (a codec Matroska can't hold, say).
+  static bool extractFails = false;
+
   /// What `media.probe` answers.
   static Map<String, dynamic> probeResult = {
     'duration': 754.2,
@@ -178,6 +181,14 @@ class ScriptedWorker implements WorkerTransport {
     if (msg['method'] == 'models.remove') {
       installedModels.remove(params['model']);
       return _emit({'id': id, 'result': {}});
+    }
+    if (msg['method'] == 'media.extract_audio') {
+      calls.add('extract_audio');
+      if (extractFails) return _emit({'id': id, 'error': {'code': 'decode_failed', 'message': "Echo can't read this file."}});
+      // The "audio track": the first quarter of the file.
+      final bytes = File(params['path'] as String).readAsBytesSync();
+      File(params['dest'] as String).writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 4));
+      return _emit({'id': id, 'result': {'path': params['dest'], 'bytes': bytes.length ~/ 4}});
     }
     if (msg['method'] == 'media.probe') {
       calls.add('probe');

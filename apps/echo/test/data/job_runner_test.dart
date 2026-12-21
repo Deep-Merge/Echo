@@ -25,6 +25,7 @@ void main() {
     db = EchoDatabase(NativeDatabase.memory());
     source = File(p.join(root.path, 'my_meeting-clip.m4a'))..writeAsBytesSync(List.generate(4096, (i) => i % 256));
     ScriptedWorker.calls.clear();
+    ScriptedWorker.extractFails = false;
   });
   tearDown(() async {
     await db.close();
@@ -102,6 +103,39 @@ void main() {
     final job = await db.select(db.jobs).getSingle();
     expect(job.stage, 'needs_review');
     expect(job.inputHash, media.checksum);
+  });
+
+  test('from a video, only the audio track is stored', () async {
+    final video = File(p.join(root.path, 'team call.mp4'))..writeAsBytesSync(List.generate(8192, (i) => i % 251));
+    final c = app();
+    final lessonId = await c.read(jobRunnerProvider.notifier).startImport(video.path, sourceType: 'video');
+    expect((await settle(c, lessonId)).state, JobState.done);
+    expect(ScriptedWorker.calls.first, 'extract_audio');
+    expect(ScriptedWorker.calls.skip(1), ['prepare', 'transcribe', 'align', 'speakers', 'segment']);
+
+    final media = await db.select(db.mediaItems).getSingle();
+    expect(media.relativePath, endsWith('.mka'));
+    final stored = File(p.join(root.path, 'data', media.relativePath));
+    expect(stored.lengthSync(), 2048, reason: 'the audio track, not the 8 KB video');
+    expect(Directory(p.join(root.path, 'data')).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('source-audio.mka')), isEmpty,
+        reason: 'the extracted file is moved into storage, not left in the job folder');
+  });
+
+  test('if the audio track cannot be copied out, the whole video is stored', () async {
+    ScriptedWorker.extractFails = true;
+    final video = File(p.join(root.path, 'odd.mkv'))..writeAsBytesSync(List.generate(8192, (i) => i % 251));
+    final c = app();
+    final lessonId = await c.read(jobRunnerProvider.notifier).startImport(video.path, sourceType: 'video');
+    expect((await settle(c, lessonId)).state, JobState.done);
+    final media = await db.select(db.mediaItems).getSingle();
+    expect(File(p.join(root.path, 'data', media.relativePath)).readAsBytesSync(), video.readAsBytesSync());
+  });
+
+  test('audio files are stored whole, without asking the worker', () async {
+    final c = app();
+    final lessonId = await c.read(jobRunnerProvider.notifier).startImport(source.path);
+    await settle(c, lessonId);
+    expect(ScriptedWorker.calls, isNot(contains('extract_audio')));
   });
 
   test('killing the app mid-job resumes from the unfinished step', () async {
