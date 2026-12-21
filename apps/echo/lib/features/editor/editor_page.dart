@@ -333,7 +333,7 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
             _Overview(doc: doc, selected: _s, durationUs: waveform?.durationUs, playheadUs: _playheadUs, onSelect: (s) => _select(s)),
             const SizedBox(height: Space.x2),
             Container(
-              height: 168,
+              height: 186,
               decoration: BoxDecoration(color: p.surface1, borderRadius: Radii.card, border: Border.all(color: p.lineSubtle)),
               clipBehavior: Clip.antiAlias,
               child: WaveformEditor(

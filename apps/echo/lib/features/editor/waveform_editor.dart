@@ -66,7 +66,10 @@ class WaveformEditor extends StatefulWidget {
   final void Function(int startUs, int endUs) onPlay;
 
   static const padUs = 600000;
-  static const labelLane = 26.0;
+  /// Two rows of word labels: a word whose full text doesn't fit on the
+  /// first row drops to the second, so short, fast words keep their spelling.
+  static const labelLane = 44.0;
+  static const labelRow = 21.0;
 
   @override
   State<WaveformEditor> createState() => _WaveformEditorState();
@@ -310,6 +313,9 @@ class _WaveformPainter extends CustomPainter {
     // Word lane.
     canvas.drawRect(Rect.fromLTRB(0, waveH, size.width, size.height), Paint()..color = lane);
     final flat = [for (final grp in sent.groups) ...grp];
+    // Where each label row is taken up to, left to right.
+    final rowEnd = [double.negativeInfinity, double.negativeInfinity];
+    const labelGap = 6.0;
     var k = -1;
     for (var g = 0; g < sent.groups.length; g++) {
       for (var i = 0; i < sent.groups[g].length; i++) {
@@ -326,21 +332,40 @@ class _WaveformPainter extends CustomPainter {
           canvas.drawRect(Rect.fromLTRB(l, waveH, r, size.height), Paint()..color = line.withValues(alpha: 0.25));
         }
         canvas.drawLine(Offset(l, waveH + 4), Offset(l, size.height - 4), Paint()..color = textDim.withValues(alpha: 0.4));
-        final tp = TextPainter(
-          text: TextSpan(text: word.text, style: labelStyle.copyWith(color: isSel ? text : text.withValues(alpha: 0.85))),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-          ellipsis: '…',
-        )..layout(maxWidth: math.max(0, slotR - slotL - 4));
-        final ty = waveH + (WaveformEditor.labelLane - tp.height) / 2;
-        // Even "…" can be wider than a very short word's slot (TextPainter
-        // keeps one glyph); then show no label rather than overprint the
-        // neighbour. The selected word is named under the toolbar.
-        if (tp.width <= slotR - slotL - 2) {
-          final tx = (l + (r - l - tp.width) / 2).clamp(slotL + 2, math.max(slotL + 2, slotR - 2 - tp.width)).toDouble();
-          tp.paint(canvas, Offset(tx, ty));
+        final style = labelStyle.copyWith(color: isSel ? text : text.withValues(alpha: 0.85));
+        TextPainter painter(double maxWidth) => TextPainter(
+              text: TextSpan(text: word.text, style: style),
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              ellipsis: '…',
+            )..layout(maxWidth: math.max(0, maxWidth));
+        // The whole word, centred under it, on the first row it fits on.
+        final full = painter(double.infinity);
+        final centred = ((l + r - full.width) / 2).clamp(2.0, math.max(2.0, size.width - 2 - full.width)).toDouble();
+        var row = rowEnd.indexWhere((end) => centred >= end + labelGap);
+        TextPainter? tp = full;
+        var tx = centred;
+        if (row < 0) {
+          // No room on either row: shorten it on the row with more space.
+          row = rowEnd[0] <= rowEnd[1] ? 0 : 1;
+          final from = math.max(slotL + 2, rowEnd[row] + labelGap);
+          tp = painter(slotR - 2 - from);
+          tx = from;
+          // Even "…" can be wider than the space left (TextPainter keeps one
+          // glyph); then show no label rather than overprint the neighbour.
+          // The selected word is named under the toolbar.
+          if (tp.width > slotR - 2 - from) tp = null;
         }
-        if (word.uncertain) _wavy(canvas, l + 2, r - 2, ty + tp.height + 1, caution);
+        final ty = waveH + 2 + row * WaveformEditor.labelRow + (WaveformEditor.labelRow - full.height) / 2;
+        if (tp != null) {
+          tp.paint(canvas, Offset(tx, ty));
+          rowEnd[row] = tx + tp.width;
+        }
+        // A word to check is underlined where its label is.
+        if (word.uncertain) {
+          final (ua, ub) = tp == null ? (l + 2, r - 2) : (tx, tx + tp.width);
+          _wavy(canvas, ua, ub, ty + full.height + 1, caution);
+        }
       }
     }
 
