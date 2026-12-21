@@ -225,6 +225,11 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
         ctl.cancel();
       },
       const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ctl.undoTake,
+      const SingleActivator(LogicalKeyboardKey.equal, control: true): () => ctl.zoomGraph(1),
+      const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true): () => ctl.zoomGraph(1),
+      const SingleActivator(LogicalKeyboardKey.minus, control: true): () => ctl.zoomGraph(-1),
+      const SingleActivator(LogicalKeyboardKey.numpadSubtract, control: true): () => ctl.zoomGraph(-1),
+      const SingleActivator(LogicalKeyboardKey.digit0, control: true): () => ctl.setGraphZoom(1.0),
     };
 
     final unit = ctl.unit;
@@ -238,7 +243,11 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       unit: unit,
       take: take,
       playhead: _playhead,
-      header: MelodyLegend(showTake: take != null && !st.concealed),
+      header: Row(mainAxisSize: MainAxisSize.min, children: [
+        MelodyLegend(showTake: take != null && !st.concealed),
+        const SizedBox(width: Space.x4),
+        GraphZoom(zoom: st.graphZoom, onZoom: ctl.zoomGraph, onReset: () => ctl.setGraphZoom(1.0)),
+      ]),
     );
 
     return CallbackShortcuts(

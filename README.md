@@ -130,6 +130,7 @@ Practise a lesson: **Library → open a lesson** (lessons with flagged words ope
 | `H` | Hide all hints, just read the text (again: bring back your last choice) |
 | `Esc` | Cancel (a take being recorded is discarded) or clear the loop |
 | `Ctrl Z` | Undo the last take |
+| `Ctrl −` / `Ctrl +` / `Ctrl 0` | Zoom the graph out / in / back to 100% (also Ctrl + mouse wheel, or the buttons by the legend); zooming out fits more of a sentence on screen |
 
 The graph shows the whole sentence on real time, wrapped into rows like lines of text: a short word gets a short stretch of line, pauses show as grey bands with ‖, and the practised part is bright while the rest is faint. After a take your line (peach, dashed) is drawn over the same words.
 
@@ -145,7 +146,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 190 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 191 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

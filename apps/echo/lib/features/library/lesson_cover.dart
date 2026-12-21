@@ -70,8 +70,10 @@ class _CoverPainter extends CustomPainter {
     final lo = finite[(finite.length * 0.05).floor()], hi = finite[((finite.length - 1) * 0.95).floor()];
     final range = math.max(4.0, hi - lo);
     final mid = (hi + lo) / 2;
-    final padX = size.width * 0.08, h = size.height * 0.56;
-    final baseline = size.height * (0.52 + (rnd.nextDouble() - 0.5) * 0.1);
+    // The lower part of the cover, clear of the status badge and the menu
+    // in its top corners: from 38 % to 90 % of the height.
+    final padX = size.width * 0.08, h = size.height * 0.46;
+    final baseline = size.height * (0.64 + (rnd.nextDouble() - 0.5) * 0.04);
 
     final path = Path();
     var drawing = false;
@@ -82,7 +84,7 @@ class _CoverPainter extends CustomPainter {
         continue;
       }
       final x = padX + (size.width - 2 * padX) * i / math.max(1, values.length - 1);
-      final y = baseline - ((v - mid) / range) * h;
+      final y = baseline - ((v - mid) / range).clamp(-0.55, 0.55) * h;
       if (drawing) {
         path.lineTo(x, y);
       } else {

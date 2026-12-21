@@ -7,8 +7,12 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/coach.dart';
@@ -67,7 +71,8 @@ class _MelodyGraphState extends State<MelodyGraph> {
     final st = widget.state;
     final s = widget.lesson.sentences[st.sentence];
     final marks = SentenceMarks.of(widget.lesson, st.sentence);
-    final labelStyle = echo.text.body.copyWith(fontSize: 15);
+    final zoom = st.graphZoom;
+    final labelStyle = echo.text.body.copyWith(fontSize: math.max(10.0, 15 * zoom));
     final track = widget.lesson.track(s.speakerId);
 
     return LayoutBuilder(builder: (context, box) {
@@ -78,17 +83,18 @@ class _MelodyGraphState extends State<MelodyGraph> {
             textScaler: scaler,
           )..layout())
               .width;
-      final labelH = scaler.scale(24);
+      final labelH = scaler.scale(24 * math.max(0.7, zoom));
       final layout = StageLayout.compute(
         words: s.words,
         groups: [for (final g in s.groups) (g.first, g.end)],
         width: width,
         labelWidth: measure,
         labelHeight: labelH,
+        zoom: zoom,
         inset: 8,
       );
       final plotTop = scaler.scale(22);
-      final plotH = rowPlotHeight(layout.rows.length);
+      final plotH = rowPlotHeight(layout.rows.length) * zoom;
       final rowH = plotTop + plotH + labelH + 10;
       const rowGap = Space.x4;
       final overlay = st.concealed ? null : TakeOverlay.of(widget.take, widget.controller.wordsOf(widget.unit));
@@ -118,7 +124,14 @@ class _MelodyGraphState extends State<MelodyGraph> {
         return best;
       }
 
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      return Listener(
+        // Ctrl + mouse wheel zooms, as in a browser.
+        onPointerSignal: (e) {
+          if (e is PointerScrollEvent && HardwareKeyboard.instance.isControlPressed && e.scrollDelta.dy != 0) {
+            widget.controller.zoomGraph(e.scrollDelta.dy < 0 ? 1 : -1);
+          }
+        },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text(title(), style: echo.text.label.copyWith(color: p.textSecondary)),
           const Spacer(),
@@ -201,7 +214,7 @@ class _MelodyGraphState extends State<MelodyGraph> {
             ),
           ),
         ),
-      ]);
+      ]));
     });
   }
 
@@ -567,6 +580,45 @@ class MelodyLegend extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       key(p.reference, 'Original'),
       if (showTake) ...[const SizedBox(width: Space.x4), key(p.learner, 'You', dashed: true)],
+    ]);
+  }
+}
+
+/// Zoom for the melody graph: smaller to see more of a sentence at once.
+class GraphZoom extends StatelessWidget {
+  const GraphZoom({super.key, required this.zoom, required this.onZoom, required this.onReset});
+  final double zoom;
+  final void Function(int delta) onZoom;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      EchoIconButton(
+        icon: LucideIcons.zoomOut,
+        tooltip: 'Zoom out: more of the sentence (Ctrl −)',
+        size: 28,
+        iconSize: 16,
+        onPressed: zoom > graphZooms.first ? () => onZoom(-1) : null,
+      ),
+      Tooltip(
+        message: 'Back to 100% (Ctrl 0)',
+        child: TextButton(
+          onPressed: zoom == 1.0 ? null : onReset,
+          style: TextButton.styleFrom(minimumSize: const Size(44, 28), padding: const EdgeInsets.symmetric(horizontal: 4)),
+          child: Text('${(zoom * 100).round()}%',
+              style: echo.text.mono.copyWith(fontSize: 12, color: zoom == 1.0 ? p.textTertiary : p.textPrimary)),
+        ),
+      ),
+      EchoIconButton(
+        icon: LucideIcons.zoomIn,
+        tooltip: 'Zoom in (Ctrl +)',
+        size: 28,
+        iconSize: 16,
+        onPressed: zoom < graphZooms.last ? () => onZoom(1) : null,
+      ),
     ]);
   }
 }

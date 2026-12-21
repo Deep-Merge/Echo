@@ -63,6 +63,11 @@ enum Hint {
 
 const _hintsKey = 'studio.hints';
 const _countdownKey = 'studio.countdownMs';
+const _zoomKey = 'studio.graphZoom';
+
+/// Graph zoom steps: below 1 fits more of a sentence on screen (smaller
+/// words, shorter rows), above 1 spreads it out.
+const graphZooms = [0.5, 0.6, 0.75, 0.9, 1.0, 1.25, 1.5];
 
 /// How far the mouse must travel across the graph before a drag makes a loop.
 const loopDragMin = 24.0;
@@ -141,6 +146,7 @@ class StudioState {
     this.speed = 1.0,
     this.gapMs = 600,
     this.countdownMs = 1000,
+    this.graphZoom = 1.0,
     this.hints = const {Hint.stress, Hint.pauses, Hint.melody},
     this.takes = const [],
     this.buildStep = 0,
@@ -170,6 +176,9 @@ class StudioState {
 
   /// Countdown before recording starts (0: none).
   final int countdownMs;
+
+  /// How large the melody graph is drawn; one of [graphZooms].
+  final double graphZoom;
 
   /// Marks shown before speaking; see [Hint].
   final Set<Hint> hints;
@@ -203,6 +212,7 @@ class StudioState {
     double? speed,
     int? gapMs,
     int? countdownMs,
+    double? graphZoom,
     Set<Hint>? hints,
     List<TakeResult>? takes,
     int? buildStep,
@@ -222,6 +232,7 @@ class StudioState {
         speed: speed ?? this.speed,
         gapMs: gapMs ?? this.gapMs,
         countdownMs: countdownMs ?? this.countdownMs,
+        graphZoom: graphZoom ?? this.graphZoom,
         hints: hints ?? this.hints,
         takes: takes ?? this.takes,
         buildStep: buildStep ?? this.buildStep,
@@ -287,9 +298,11 @@ class StudioController extends Notifier<StudioState> {
     final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
     final hints = _savedHints();
     final countdownMs = ref.read(sharedPreferencesProvider).getInt(_countdownKey) ?? 1000;
+    final zoom = ref.read(sharedPreferencesProvider).getDouble(_zoomKey) ?? 1.0;
+    final graphZoom = graphZooms.contains(zoom) ? zoom : 1.0;
     final at = l.resumeSentence.clamp(0, l.sentences.length - 1);
     final load = _audio?.loadReference(l.audioPath);
-    if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs);
+    if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom);
     _ready = load;
     load.then(
       (_) {
@@ -299,7 +312,7 @@ class StudioController extends Notifier<StudioState> {
         if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
       },
     );
-    return StudioState(sentence: at, loadingAudio: true, hints: hints, countdownMs: countdownMs);
+    return StudioState(sentence: at, loadingAudio: true, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom);
   }
 
   Set<Hint> _savedHints() {
@@ -468,6 +481,19 @@ class StudioController extends Notifier<StudioState> {
     }
   }
   void setGapMs(int ms) => state = state.copyWith(gapMs: ms.clamp(0, 3000));
+
+  /// One [graphZooms] step out (-1) or in (+1).
+  void zoomGraph(int delta) {
+    var i = graphZooms.indexOf(state.graphZoom);
+    if (i < 0) i = graphZooms.indexOf(1.0);
+    setGraphZoom(graphZooms[(i + delta).clamp(0, graphZooms.length - 1)]);
+  }
+
+  void setGraphZoom(double z) {
+    if (!graphZooms.contains(z) || z == state.graphZoom) return;
+    state = state.copyWith(graphZoom: z);
+    ref.read(sharedPreferencesProvider).setDouble(_zoomKey, z);
+  }
 
   void setCountdownMs(int ms) {
     state = state.copyWith(countdownMs: ms.clamp(0, 5000));

@@ -25,6 +25,7 @@ import 'package:echo/practice/prosody.dart';
 import 'package:echo/practice/take_analysis.dart';
 import 'package:echo_native/echo_native.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,6 +151,33 @@ void main() {
     await data.db.customStatement("UPDATE comparisons SET metrics_json = '{\"cue\":\"match.melody\"}'");
     l = await summary();
     expect(PracticeProgress.text(l), '1 of 2 practised · 1 matched');
+    await unmountApp(tester);
+  });
+
+  testWidgets('the melody graph zooms out to show more at once, and remembers it', (tester) async {
+    await pumpStudio(tester, take: fallingMorning);
+    double graphHeight() => tester.getSize(find.byType(MelodyGraph)).height;
+    double labelSize() => tester.widget<Text>(onStage('morning,')).style!.fontSize!;
+    final (h100, f100) = (graphHeight(), labelSize());
+    expect(find.text('100%'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.minus, control: true);
+    await key(tester, LogicalKeyboardKey.minus, control: true);
+    await tester.pumpAndSettle();
+    expect(find.text('75%'), findsOneWidget);
+    expect(graphHeight(), lessThan(h100));
+    expect(labelSize(), lessThan(f100));
+
+    await tester.tap(find.byTooltip('Zoom in (Ctrl +)'));
+    await tester.pumpAndSettle();
+    expect(find.text('90%'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getDouble('studio.graphZoom'), 0.9, reason: 'kept for next time');
+
+    await key(tester, LogicalKeyboardKey.digit0, control: true);
+    await tester.pumpAndSettle();
+    expect(find.text('100%'), findsOneWidget);
+    expect(graphHeight(), h100);
     await unmountApp(tester);
   });
 
