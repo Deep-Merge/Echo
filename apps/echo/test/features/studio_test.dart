@@ -10,6 +10,7 @@ import 'package:echo/design/components/components.dart';
 import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
 import 'package:echo/features/studio/stage_layout.dart';
+import 'package:echo/features/studio/sentences_column.dart';
 import 'package:echo/features/studio/studio_controller.dart';
 import 'package:echo/features/studio/studio_page.dart';
 import 'package:echo/features/studio/studio_script.dart';
@@ -328,6 +329,19 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('the Sentences panel lists whole sentences, not comma groups', (tester) async {
+    await pumpStudio(tester, take: fallingMorning);
+    await tester.tap(find.widgetWithText(EchoButton, 'Sentences'));
+    await tester.pumpAndSettle();
+    final panel = find.byType(SentencesColumn);
+    expect(find.descendant(of: panel, matching: find.text('Good morning, everyone.')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('1.1')), findsNothing, reason: 'no group rows');
+    await tester.tap(find.descendant(of: panel, matching: find.text('2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sentence 2 of 2'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('a click that wobbles is not a loop; Play says what it plays and ✕ goes back to the sentence', (tester) async {
     final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
     expect(find.text('Whole sentence'), findsNothing, reason: 'said only when practice is narrowed');
@@ -430,6 +444,28 @@ void main() {
         });
       }
     }
+
+    test('a group too long for one row splits evenly, never leaving one word alone', () {
+      // Sentence 2 of the user's lesson, second group, in a narrow graph.
+      final long = [
+        for (final (t, st, e) in [
+          ('and', 2.12, 2.30), ("I'm", 2.30, 2.42), ('pretty', 2.42, 2.80), ('sure', 2.80, 3.05), ('her', 3.05, 3.18),
+          ('first', 3.18, 3.50), ('question', 3.50, 3.98), ('is', 3.98, 4.10), ('why', 4.10, 4.30), ('the', 4.30, 4.38),
+          ('launch', 4.38, 4.70), ('moved', 4.70, 4.95), ('two', 4.95, 5.15), ('weeks.', 5.15, 5.60),
+        ])
+          SpokenWord(t, (st * 1e6).round(), (e * 1e6).round()),
+      ];
+      for (final width in [500.0, 640.0, 820.0]) {
+        final l = StageLayout.compute(words: long, groups: [(0, long.length)], width: width, labelWidth: (t) => t.length * 9.0);
+        if (l.rows.length < 2) continue;
+        final durations = [for (final r in l.rows) long[r.end - 1].endUs - long[r.first].startUs];
+        final shortest = durations.reduce((a, b) => a < b ? a : b), longest = durations.reduce((a, b) => a > b ? a : b);
+        expect(shortest, greaterThan(longest * 0.4), reason: 'width $width: rows $durations are not even');
+        for (final r in l.rows) {
+          expect(r.end - r.first, greaterThan(1), reason: 'width $width: a word alone on a row');
+        }
+      }
+    });
 
     testWidgets('enlarged text in a narrow window: no overflow, every word visible', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;

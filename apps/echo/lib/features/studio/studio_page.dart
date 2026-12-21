@@ -18,7 +18,7 @@ import '../../design/tokens.dart';
 import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
 import 'coach_panel.dart';
-import 'groups_column.dart';
+import 'sentences_column.dart';
 import 'melody_graph.dart';
 import 'take_overlay.dart';
 import 'studio_script.dart';
@@ -237,7 +237,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         curve: Motion.standard,
                         alignment: Alignment.centerLeft,
                         child: showGroups
-                            ? GroupsColumn(lesson: lesson, state: st, controller: ctl, status: status)
+                            ? SentencesColumn(lesson: lesson, state: st, controller: ctl, status: status)
                             : const SizedBox(width: 0),
                       ),
                     ),

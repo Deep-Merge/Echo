@@ -101,17 +101,43 @@ class StageLayout {
     bool force = false,
   }) {
     final spanUs = (usable / pps * 1e6).floor();
-    // Break units: groups, split further at words when a group is too long.
+    // Break units: groups; a group too long for a row is split into even
+    // parts (not filled greedily, which can leave one word on its own row).
     final units = <(int, int)>[];
+    int spanOf(int a, int b) => words[b - 1].endUs - words[a].startUs + leadUs * 2;
     for (final (a, b) in groups.isEmpty ? [(0, words.length)] : groups) {
-      var s = a;
-      for (var i = a + 1; i < b; i++) {
-        if (words[i].endUs - words[s].startUs + leadUs * 2 > spanUs) {
-          units.add((s, i));
-          s = i;
-        }
+      if (spanOf(a, b) <= spanUs) {
+        units.add((a, b));
+        continue;
       }
-      units.add((s, b));
+      List<(int, int)>? parts;
+      for (var k = (spanOf(a, b) / spanUs).ceil(); k <= b - a && parts == null; k++) {
+        final target = (words[b - 1].endUs - words[a].startUs) / k;
+        final cut = <(int, int)>[];
+        var s = a;
+        for (var i = a + 1; i < b && cut.length < k - 1; i++) {
+          // Break before the word whose middle passes the next even mark.
+          if ((words[i].startUs + words[i].endUs) / 2 - words[a].startUs >= target * (cut.length + 1)) {
+            cut.add((s, i));
+            s = i;
+          }
+        }
+        cut.add((s, b));
+        if (cut.every((u) => spanOf(u.$1, u.$2) <= spanUs)) parts = cut;
+      }
+      if (parts == null) {
+        // A single word longer than a row: greedy, as a last resort.
+        parts = [];
+        var s = a;
+        for (var i = a + 1; i < b; i++) {
+          if (spanOf(s, i + 1) > spanUs) {
+            parts.add((s, i));
+            s = i;
+          }
+        }
+        parts.add((s, b));
+      }
+      units.addAll(parts);
     }
     final spans = <(int, int)>[];
     var first = units.first.$1, end = units.first.$2;
