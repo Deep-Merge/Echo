@@ -233,15 +233,26 @@ class LinkClient {
         return j['lessonId'] as String;
       });
 
-  /// Sends an idiom set for the PC to voice; the new lesson's id.
-  Future<String> sendScript(Map<String, dynamic> set) => _guard(() async {
-        final req = await _open('POST', '/scripts');
+  /// Sends an idiom set for the PC to voice; the lesson's id. With
+  /// [lessonId], the PC edits that lesson and voices it again.
+  Future<String> sendScript(Map<String, dynamic> set, {String? lessonId}) => _guard(() async {
+        final req = await _open('POST', '/scripts', {'lesson': ?lessonId});
         final body = utf8.encode(jsonEncode(set));
         req.headers.contentType = ContentType.json;
         req.contentLength = body.length;
         req.add(body);
         final j = await _readJson(await req.close().timeout(const Duration(seconds: 30)));
         return j['lessonId'] as String;
+      });
+
+  /// Example sentences for a phrase, written on the PC.
+  Future<Map<String, dynamic>> suggest(Map<String, dynamic> request) => _guard(() async {
+        final req = await _open('POST', '/suggest');
+        final body = utf8.encode(jsonEncode(request));
+        req.headers.contentType = ContentType.json;
+        req.contentLength = body.length;
+        req.add(body);
+        return _readJson(await req.close().timeout(const Duration(seconds: 100)));
       });
 
   void close() => _http.close(force: true);

@@ -67,6 +67,9 @@ class StudioLesson {
   /// The sentence the learner was on when they last left this lesson.
   final int resumeSentence;
 
+  /// Made from an idiom set: edited as idioms, not in the Editor.
+  bool get isIdioms => sentences.any((s) => s.note != null);
+
   late final _tracks = <String?, ProsodyTrack>{};
 
   /// The reference frames relative to [speakerId]'s own baseline.
@@ -169,7 +172,11 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
         if (sp.baselineHz != null && sp.baselineHz! > 0) sp.id: sp.baselineHz!,
     },
     sentences: sentences,
-    speakerLabels: {for (final sp in speakers) sp.id: sp.label},
+    // Only the voices of this version: a lesson voiced again keeps its old one for history.
+    speakerLabels: {
+      for (final sp in speakers)
+        if (sentences.any((s) => s.speakerId == sp.id)) sp.id: sp.label,
+    },
     resumeSentence: resumeIndex(lesson.lastPositionJson, sentences),
   );
 }

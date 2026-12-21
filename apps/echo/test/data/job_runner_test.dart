@@ -148,6 +148,53 @@ void main() {
     expect(await c.read(importSpeedProvider.future), defaultImportSpeed);
   });
 
+  test('an idiom lesson edited: voiced again in its own job, earlier practice kept', () async {
+    final c = app();
+    const first = IdiomSet(title: 'Greetings', idioms: [Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.'])]);
+    final lessonId = await c.read(jobRunnerProvider.notifier).startScript(first);
+    await settle(c, lessonId);
+    final before = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
+    final firstSentence = await (db.select(db.segments)..where((s) => s.revisionId.equals(before.activeRevisionId!))).get();
+    await db.into(db.attempts).insert(AttemptsCompanion.insert(
+          id: 'take-1',
+          segmentId: firstSentence.first.id,
+          revisionId: before.activeRevisionId!,
+          mode: 'echo',
+          status: 'ok',
+          createdAt: DateTime.utc(2026, 12, 20),
+        ));
+
+    // What the editor opens with.
+    final read = await idiomSetOf(db, lessonId);
+    expect(read?.title, 'Greetings');
+    expect(read?.idioms.single.phrase, 'good morning');
+
+    ScriptedWorker.calls.clear();
+    const second = IdiomSet(title: 'Greetings, again', voice: 'am_puck', idioms: [
+      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
+      Idiom(phrase: 'shall we', meaning: 'let us start', examples: ['Shall we begin?']),
+    ]);
+    expect(await c.read(jobRunnerProvider.notifier).revoice(lessonId, second), lessonId);
+    final view = await settle(c, lessonId);
+    expect(view.state, JobState.done);
+    expect(ScriptedWorker.calls, ['synthesize', 'prepare', 'transcribe', 'align', 'speakers', 'segment'], reason: 'every step again');
+    expect(ScriptedWorker.lastScript?['voice'], 'am_puck');
+    expect(await db.select(db.jobs).get(), hasLength(1), reason: 'the same job: the lesson has one');
+
+    final after = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
+    expect((after.title, after.status), ('Greetings, again', 'ready'));
+    expect(after.activeRevisionId, isNot(before.activeRevisionId));
+    expect((await db.select(db.revisions).get()).map((r) => r.id), unorderedEquals([before.activeRevisionId, after.activeRevisionId]));
+    expect((await db.select(db.attempts).getSingle()).id, 'take-1', reason: 'practice on the first version stays');
+    expect((await idiomSetOf(db, lessonId))?.idioms, hasLength(2));
+
+    // The Studio shows only the voice of the current version.
+    final studio = await loadStudioLesson(db, AppPaths(Directory(p.join(root.path, 'data'))), lessonId);
+    expect(studio.revisionId, after.activeRevisionId);
+    expect(studio.speakerLabels, hasLength(1));
+    expect(studio.isIdioms, isTrue);
+  });
+
   test('the same file imported twice: two lessons, each listed once, deleted on its own', () async {
     final c = app();
     final a = await c.read(jobRunnerProvider.notifier).startImport(source.path);

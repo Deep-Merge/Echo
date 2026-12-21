@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/clock.dart';
 import '../../data/jobs/job_runner.dart';
 import '../../platform/worker/worker_client.dart';
 import '../../design/components/components.dart';
@@ -25,6 +26,7 @@ class LessonCard extends ConsumerWidget {
     this.onCancel,
     this.onRename,
     this.onDelete,
+    this.onEditIdioms,
   });
 
   static const coverHeight = 140.0;
@@ -44,6 +46,9 @@ class LessonCard extends ConsumerWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onCancel;
   final VoidCallback? onRename;
+
+  /// An idiom lesson: change its idioms and voice it again.
+  final VoidCallback? onEditIdioms;
   final VoidCallback? onDelete;
 
   @override
@@ -52,7 +57,8 @@ class LessonCard extends ConsumerWidget {
         ? null
         : ref.watch(coverContourProvider(lesson.featuresPath!)).value;
     final menu = _menu(context);
-    Widget card(PressState s) => _card(context, s, contour, menu);
+    final now = ref.watch(clockProvider)();
+    Widget card(PressState s) => _card(context, s, contour, menu, now);
     return Semantics(
       container: true,
       label: '${lesson.title}. ${_statusText()}',
@@ -81,6 +87,7 @@ class LessonCard extends ConsumerWidget {
     PressState s,
     Float32List? contour,
     Widget menu,
+    DateTime now,
   ) {
     final echo = context.echo;
     final p = echo.palette;
@@ -131,12 +138,28 @@ class LessonCard extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: Space.x1),
-                  Text(
-                    _facts(),
-                    style: echo.text.caption.copyWith(color: p.textSecondary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        _facts(),
+                        style: echo.text.caption.copyWith(color: p.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: Space.x2),
+                    Tooltip(
+                      message: 'Created ${longDate(lesson.createdAt.toLocal())}',
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(LucideIcons.calendar, size: 12, color: p.textTertiary),
+                        const SizedBox(width: 4),
+                        Text(
+                          shortDate(lesson.createdAt.toLocal(), now),
+                          style: echo.text.caption.copyWith(color: p.textTertiary),
+                        ),
+                      ]),
+                    ),
+                  ]),
                   if (lesson.openable && lesson.sentences > 0) ...[
                     const SizedBox(height: Space.x3),
                     PracticeProgress(lesson: lesson),
@@ -184,6 +207,7 @@ class LessonCard extends ConsumerWidget {
     final p = context.echo.palette;
     final items = <(String, IconData, VoidCallback?)>[
       if (lesson.openable) ('Practice', LucideIcons.mic, onPractice),
+      if (lesson.openable && onEditIdioms != null) ('Edit idioms', LucideIcons.quote, onEditIdioms),
       if (lesson.openable) ('Open editor', LucideIcons.squarePen, onEdit),
       if (lesson.preparing) ('Cancel import', LucideIcons.circleX, onCancel),
       if (lesson.failed) ('Try again', LucideIcons.rotateCw, onRetry),

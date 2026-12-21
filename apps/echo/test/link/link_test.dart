@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:echo/assist/example_writer.dart';
 import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
@@ -23,6 +24,12 @@ class _Pc {
   final List<(String, String)> analyzed;
   final List<(String, String, String)> imported;
   final List<IdiomSet> scripts;
+
+  /// The lesson each set edits (null: a new lesson), in step with [scripts].
+  static final editing = <String?>[];
+
+  /// What /suggest was asked; the phrase 'no key' fails as a missing key.
+  static final suggested = <String>[];
 
   FoundPc get found => FoundPc('Desk', '127.0.0.1', server.port);
 
@@ -46,9 +53,15 @@ class _Pc {
         imported.add((File(path).readAsStringSync(), title, type));
         return 'L-new';
       },
-      startScript: (set) async {
+      startScript: (set, {lessonId}) async {
         scripts.add(set);
-        return 'L-idioms';
+        editing.add(lessonId);
+        return lessonId ?? 'L-idioms';
+      },
+      suggest: ({required phrase, meaning = '', topic = '', existing = const []}) async {
+        suggested.add('$phrase|$meaning|$topic|${existing.join('/')}');
+        if (phrase == 'no key') throw const SuggestException('no key', needsKey: true);
+        return const Suggestion(meaning: 'check in briefly', examples: ['Can we touch base Monday?']);
       },
     );
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -181,6 +194,25 @@ void main() {
       throwsA(isA<LinkException>().having((e) => e.message, 'message', 'Idiom 1 has no phrase.')),
     );
     expect(pc.scripts, hasLength(1));
+  });
+
+  test('the phone edits an idiom lesson, and asks the PC for examples', () async {
+    _Pc.editing.clear();
+    _Pc.suggested.clear();
+    final pc = await _Pc.start();
+    final client = LinkClient(await pairPc(pc.found, pc.pairing.code, 'Pixel'));
+    addTearDown(client.close);
+    const set = IdiomSet(title: 'Teamwork', idioms: [Idiom(phrase: 'touch base', examples: ['Let’s touch base.'])]);
+    expect(await client.sendScript(set.toJson(), lessonId: 'L9'), 'L9');
+    expect(_Pc.editing, ['L9']);
+
+    final s = await client.suggest({'phrase': 'touch base', 'meaning': '', 'topic': 'Teamwork', 'existing': ['Let’s touch base.']});
+    expect(Suggestion.fromJson(s).examples, ['Can we touch base Monday?']);
+    expect(_Pc.suggested, ['touch base||Teamwork|Let’s touch base.']);
+    await expectLater(
+      client.suggest({'phrase': 'no key'}),
+      throwsA(isA<LinkException>().having((e) => e.message, 'message', contains('on your PC: Settings › Writing help'))),
+    );
   });
 
   test('without the PC the phone gets a clear offline error', () async {

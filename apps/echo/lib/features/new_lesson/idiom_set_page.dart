@@ -1,7 +1,9 @@
-// A new idiom set: phrases for an interview, each with its meaning and the
+// An idiom set: phrases for an interview, each with its meaning and the
 // sentences you will say it in. Echo voices them in an American English
-// voice (offline, on the PC) and makes them a lesson. Typed card by card, or
-// pasted as text; the draft is kept until the lesson is made.
+// voice (offline, on the PC) and makes them a lesson. Typed card by card,
+// pasted as text, or with examples suggested by Claude; the draft is kept
+// until the lesson is made. The same page edits a lesson made this way,
+// which is then voiced again.
 
 import 'dart:async';
 import 'dart:convert';
@@ -14,6 +16,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/destinations.dart';
 import '../../app/preferences.dart';
+import '../../assist/example_writer.dart';
+import '../../data/database_provider.dart';
 import '../../data/jobs/job_runner.dart';
 import '../../data/lessons/idiom_set.dart';
 import '../../design/components/components.dart';
@@ -23,7 +27,7 @@ import '../../link/phone_link.dart';
 import '../../platform/device.dart';
 
 const idiomSetPath = '/library/idioms/new';
-const _draftKey = 'idioms.draft';
+String idiomEditPath(String lessonId) => '/library/$lessonId/idioms';
 
 /// The fields of one idiom card.
 class _Card {
@@ -45,7 +49,10 @@ class _Card {
 }
 
 class IdiomSetPage extends ConsumerStatefulWidget {
-  const IdiomSetPage({super.key});
+  const IdiomSetPage({super.key, this.lessonId});
+
+  /// Edit this lesson's idioms; null makes a new lesson.
+  final String? lessonId;
 
   @override
   ConsumerState<IdiomSetPage> createState() => _IdiomSetPageState();
@@ -59,26 +66,64 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   bool _starting = false;
   Timer? _save;
 
+  /// Cards waiting for Claude's examples.
+  final _suggesting = <_Card>{};
+
+  /// Editing: the set as the lesson has it (to tell whether anything changed);
+  /// null until it has loaded.
+  IdiomSet? _original;
+  bool get _editing => widget.lessonId != null;
+  bool get _loading => _editing && _original == null;
+  String? _loadError;
+
+  String get _draftKey => _editing ? 'idioms.edit.${widget.lessonId}' : 'idioms.draft';
+
   @override
   void initState() {
     super.initState();
-    final draft = ref.read(sharedPreferencesProvider).getString(_draftKey);
-    IdiomSet? set;
-    try {
-      if (draft != null) set = IdiomSet.fromJson((jsonDecode(draft) as Map).cast<String, dynamic>());
-    } on Object {
-      set = null;
+    _title.addListener(_changed);
+    final draft = _readDraft();
+    if (!_editing) {
+      _fill(draft);
+    } else {
+      // The lesson as it is, unless an unsaved edit of it is waiting.
+      unawaited(idiomSetOf(ref.read(databaseProvider), widget.lessonId!).then((set) {
+        if (!mounted) return;
+        if (set == null) return setState(() => _loadError = 'This lesson was not made from idioms.');
+        setState(() => _original = set);
+        _fill(draft ?? set);
+      }));
     }
+  }
+
+  IdiomSet? _readDraft() {
+    final draft = ref.read(sharedPreferencesProvider).getString(_draftKey);
+    try {
+      return draft == null ? null : IdiomSet.fromJson((jsonDecode(draft) as Map).cast<String, dynamic>());
+    } on Object {
+      return null;
+    }
+  }
+
+  void _fill(IdiomSet? set) {
     _title.text = set?.title ?? '';
     _voice = voiceById(set?.voice).id;
     _speed = set?.speed ?? 1.0;
-    _cards.addAll([for (final i in set?.idioms ?? const <Idiom>[]) _Card(i)]);
+    for (final c in _cards) {
+      c.dispose();
+    }
+    _cards
+      ..clear()
+      ..addAll([for (final i in set?.idioms ?? const <Idiom>[]) _Card(i)]);
     if (_cards.isEmpty) _cards.add(_Card());
-    _title.addListener(_changed);
     for (final c in _cards) {
       _listen(c);
     }
+    if (mounted) setState(() {});
   }
+
+  /// Editing: anything different from the lesson as it is.
+  bool get _changedFromLesson => !_editing || jsonEncode(_set.tidy().toJson()) != jsonEncode(_original?.tidy().toJson());
 
   @override
   void dispose() {
@@ -107,9 +152,10 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   }
 
   void _keepDraft() {
+    if (_loading) return;
     final prefs = ref.read(sharedPreferencesProvider);
     final set = _set;
-    if (set.title.trim().isEmpty && set.idioms.every((i) => i.isEmpty)) {
+    if ((set.title.trim().isEmpty && set.idioms.every((i) => i.isEmpty)) || !_changedFromLesson) {
       prefs.remove(_draftKey);
     } else {
       prefs.setString(_draftKey, jsonEncode(set.toJson()));
@@ -127,6 +173,27 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
     c.dispose();
     if (_cards.isEmpty) _add();
     _changed();
+  }
+
+  /// Claude writes examples for [c] (and its meaning, if empty); they are
+  /// added under the examples already there, to keep or delete.
+  Future<void> _suggest(_Card c) async {
+    final phrase = c.phrase.text.trim();
+    if (phrase.isEmpty || _suggesting.contains(c)) return;
+    setState(() => _suggesting.add(c));
+    try {
+      final idiom = c.idiom.trimmed();
+      final s = await ref.read(exampleWriterProvider)(phrase: phrase, meaning: idiom.meaning, topic: _title.text.trim(), existing: idiom.examples);
+      if (!mounted || !_cards.contains(c)) return;
+      if (c.meaning.text.trim().isEmpty && s.meaning.isNotEmpty) c.meaning.text = s.meaning;
+      final mine = c.examples.text.trimRight();
+      c.examples.text = [if (mine.isNotEmpty) mine, ...s.examples].join('\n');
+      _changed();
+    } on SuggestException catch (e) {
+      if (mounted) EchoToast.show(context, e.message, icon: e.needsKey ? LucideIcons.keyRound : LucideIcons.circleAlert, tone: Tone.record);
+    } finally {
+      if (mounted) setState(() => _suggesting.remove(c));
+    }
   }
 
   Future<void> _paste() async {
@@ -150,13 +217,15 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
 
   Future<void> _make() async {
     final set = _set;
-    if (set.problem != null || _starting) return;
+    if (set.problem != null || _starting || _loading || !_changedFromLesson) return;
     setState(() => _starting = true);
     final router = GoRouter.of(context);
     try {
       if (ref.read(isPhoneProvider)) {
         // The phone has no voice of its own: the PC makes the lesson.
-        await ref.read(phoneLinkProvider.notifier).sendScript(set.tidy());
+        await ref.read(phoneLinkProvider.notifier).sendScript(set.tidy(), lessonId: widget.lessonId);
+      } else if (_editing) {
+        await ref.read(jobRunnerProvider.notifier).revoice(widget.lessonId!, set);
       } else {
         await ref.read(jobRunnerProvider.notifier).startScript(set);
       }
@@ -170,7 +239,8 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
     _save?.cancel();
     await ref.read(sharedPreferencesProvider).remove(_draftKey);
     if (!mounted) return;
-    EchoToast.show(context, 'Voicing “${set.tidy().title.isEmpty ? 'your idioms' : set.tidy().title}”. It appears in the Library.',
+    final name = set.tidy().title.isEmpty ? 'your idioms' : set.tidy().title;
+    EchoToast.show(context, _editing ? 'Voicing “$name” again. Your earlier practice is kept.' : 'Voicing “$name”. It appears in the Library.',
         icon: LucideIcons.audioLines);
     router.go(Destination.library.path);
   }
@@ -184,9 +254,13 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
     final problem = set.problem;
     final phone = ref.watch(isPhoneProvider);
     final linked = !phone || ref.watch(phoneLinkProvider).pc != null;
-    final canMake = problem == null && linked && !_starting;
+    final canMake = problem == null && linked && !_starting && !_loading && _changedFromLesson;
+    if (_loadError != null) {
+      return PageScaffold(title: 'Edit idioms', child: EmptyState(icon: LucideIcons.circleAlert, title: _loadError!, message: 'Open it in the Editor instead.'));
+    }
+    if (_loading) return const PageScaffold(title: 'Edit idioms', child: SizedBox.shrink());
     final make = EchoButton(
-      label: _starting ? 'Starting…' : 'Make lesson',
+      label: _starting ? 'Starting…' : (_editing ? 'Save and re-voice' : 'Make lesson'),
       icon: LucideIcons.audioLines,
       variant: EchoButtonVariant.primary,
       shortcut: 'Ctrl Enter',
@@ -196,10 +270,12 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.enter, control: true): _make},
       child: PageScaffold(
-        overline: 'NEW LESSON',
-        title: 'Idiom set',
-        subtitle: 'Phrases you want to use, each with its meaning and sentences you would say it in. '
-            'Echo voices them in an American English voice and makes them a lesson. Five or six idioms a lesson works well.',
+        overline: _editing ? 'IDIOM LESSON' : 'NEW LESSON',
+        title: _editing ? 'Edit idioms' : 'Idiom set',
+        subtitle: _editing
+            ? 'Change, add or remove idioms and examples. Echo voices the lesson again; your earlier practice stays in its history.'
+            : 'Phrases you want to use, each with its meaning and sentences you would say it in. '
+                'Echo voices them in an American English voice and makes them a lesson. Five or six idioms a lesson works well.',
         scrollable: true,
         maxContentWidth: 860,
         actions: [
@@ -255,7 +331,14 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
           ]),
           const SizedBox(height: Space.x2),
           for (var k = 0; k < _cards.length; k++) ...[
-            _IdiomCard(key: _cards[k].key, number: k + 1, card: _cards[k], onRemove: () => _remove(_cards[k])),
+            _IdiomCard(
+              key: _cards[k].key,
+              number: k + 1,
+              card: _cards[k],
+              onRemove: () => _remove(_cards[k]),
+              suggesting: _suggesting.contains(_cards[k]),
+              onSuggest: _cards[k].phrase.text.trim().isEmpty ? null : () => _suggest(_cards[k]),
+            ),
             const SizedBox(height: Space.x3),
           ],
           Align(
@@ -332,10 +415,21 @@ class _VoiceChip extends StatelessWidget {
 }
 
 class _IdiomCard extends StatelessWidget {
-  const _IdiomCard({super.key, required this.number, required this.card, required this.onRemove});
+  const _IdiomCard({
+    super.key,
+    required this.number,
+    required this.card,
+    required this.onRemove,
+    required this.suggesting,
+    required this.onSuggest,
+  });
   final int number;
   final _Card card;
   final VoidCallback onRemove;
+
+  /// Claude is writing examples for this card.
+  final bool suggesting;
+  final VoidCallback? onSuggest;
 
   @override
   Widget build(BuildContext context) {
@@ -369,6 +463,30 @@ class _IdiomCard extends StatelessWidget {
           label: 'Examples for idiom $number',
           lines: 3,
         ),
+        const SizedBox(height: Space.x2),
+        Row(children: [
+          EchoButton(
+            label: suggesting ? 'Writing…' : 'Suggest examples',
+            icon: LucideIcons.sparkles,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.ghost,
+            onPressed: suggesting ? null : onSuggest,
+          ),
+          if (suggesting) ...[
+            const SizedBox(width: Space.x2),
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.reference)),
+          ],
+          const Spacer(),
+          if (!suggesting && !context.compact)
+            Flexible(
+              child: Text(
+                'Written by Claude. Keep, change or delete them.',
+                style: echo.text.caption.copyWith(color: p.textTertiary, fontSize: 11),
+                textAlign: TextAlign.end,
+                maxLines: 2,
+              ),
+            ),
+        ]),
       ]),
     );
   }

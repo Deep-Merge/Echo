@@ -1,8 +1,12 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:echo/app/app.dart';
+import 'package:echo/assist/example_writer.dart';
+import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
+import 'package:echo/design/components/components.dart';
 import 'package:echo/features/new_lesson/idiom_set_page.dart';
 import 'package:echo/features/studio/idiom_heading.dart';
 import 'package:echo/link/link_client.dart';
@@ -23,11 +27,38 @@ class _Runner extends JobRunner {
   static final started = <IdiomSet>[];
   @override
   Map<String, JobView> build() => const {};
+  static final revoiced = <(String, IdiomSet)>[];
   @override
   Future<String> startScript(IdiomSet set) async {
     started.add(set);
     return 'L-new';
   }
+
+  @override
+  Future<String> revoice(String lessonId, IdiomSet set) async {
+    revoiced.add((lessonId, set));
+    return lessonId;
+  }
+}
+
+const _saved = IdiomSet(title: 'Week 1', voice: 'am_michael', speed: 0.9, idioms: [
+  Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
+]);
+
+/// An idiom lesson as the PC keeps it: the lesson and the job with its set.
+Future<void> seedIdiomLesson(TestData d, {String id = 'L9'}) async {
+  final now = DateTime.utc(2026, 12, 18);
+  await d.db.into(d.db.lessons).insert(LessonsCompanion.insert(id: id, title: _saved.title, sourceType: 'script', status: const Value('ready'), createdAt: now));
+  await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
+        id: 'J$id',
+        operation: importOperation,
+        inputHash: '',
+        pipelineVersion: pipelineVersion,
+        stage: 'done',
+        checkpointJson: Value(jsonEncode({'script': _saved.toJson(), 'done': <String>[]})),
+        lessonId: Value(id),
+        updatedAt: now,
+      ));
 }
 
 /// A phone paired with a PC; sets sent to it are recorded.
@@ -36,7 +67,7 @@ class _PairedPhone extends PhoneLink {
   @override
   PhoneLinkState build() => const PhoneLinkState(pc: LinkedPc(name: 'DESK-PC', host: '192.168.1.45', port: 47821, token: 't'));
   @override
-  Future<void> sendScript(IdiomSet set) async => sent.add(set);
+  Future<void> sendScript(IdiomSet set, {String? lessonId}) async => sent.add(set);
 }
 
 Future<void> pumpIdioms(
@@ -45,18 +76,21 @@ Future<void> pumpIdioms(
   String theme = 'dark',
   Map<String, Object> prefs = const {},
   List<Override> extra = const [],
+  String location = idiomSetPath,
+  Future<void> Function(TestData data)? seed,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = TestData();
+  if (seed != null) await tester.runAsync(() => seed(data));
   await tester.pumpWidget(ProviderScope(
     overrides: [
       ...await appOverrides(data, theme: theme, prefs: prefs),
       jobRunnerProvider.overrideWith(_Runner.new),
       ...extra,
     ],
-    child: const EchoApp(initialLocation: idiomSetPath),
+    child: EchoApp(initialLocation: location),
   ));
   await tester.pumpAndSettle();
 }
@@ -67,6 +101,7 @@ void main() {
   setUpAll(loadGoldenFonts);
   setUp(() {
     _Runner.started.clear();
+    _Runner.revoiced.clear();
     _PairedPhone.sent.clear();
   });
 
@@ -178,6 +213,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('IDIOM 2 OF 2  ·  EXAMPLE 1 OF 1'), findsOneWidget);
     expect(find.text('shall we   suggests doing something together', findRichText: true), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('edit an idiom lesson: it opens as it is, and Save re-voices it', (tester) async {
+    await pumpIdioms(tester, location: idiomEditPath('L9'), seed: seedIdiomLesson);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit idioms'), findsWidgets);
+    expect(tester.widget<EditableText>(field('Phrase of idiom 1')).controller.text, 'touch base');
+    expect(tester.widget<EditableText>(field('Examples for idiom 1')).controller.text, 'Let’s touch base next week.');
+    final save = find.widgetWithText(EchoButton, 'Save and re-voice');
+    expect(tester.widget<EchoButton>(save).onPressed, isNull, reason: 'nothing changed yet');
+
+    await tester.tap(find.text('Add idiom'));
+    await tester.pump();
+    await tester.enterText(field('Phrase of idiom 2'), 'loop in');
+    await tester.enterText(field('Examples for idiom 2'), 'I’ll loop you in.');
+    await tester.pump();
+    expect(tester.widget<EchoButton>(save).onPressed, isNotNull);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final (id, set) = _Runner.revoiced.single;
+    expect(id, 'L9');
+    expect(set.tidy().idioms.map((i) => i.phrase), ['touch base', 'loop in']);
+    expect((set.voice, set.speed), ('am_michael', 0.9), reason: 'the voice it had');
+    expect(_Runner.started, isEmpty, reason: 'not a new lesson');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('idioms.draft'), isNull, reason: 'the draft of a new set is left alone');
+    await unmountApp(tester);
+  });
+
+  testWidgets('Suggest examples: Claude’s sentences are added, and an empty meaning filled', (tester) async {
+    final asked = <Map<String, Object>>[];
+    Future<Suggestion> writer({required String phrase, String meaning = '', String topic = '', List<String> existing = const []}) async {
+      asked.add({'phrase': phrase, 'meaning': meaning, 'topic': topic, 'existing': existing});
+      if (phrase == 'nope') throw const SuggestException('Add your Anthropic API key in Settings › Writing help first.', needsKey: true);
+      return const Suggestion(meaning: 'check in briefly', examples: ['Can we touch base on Monday?', 'I wanted to touch base about the role.']);
+    }
+
+    await pumpIdioms(tester, extra: [exampleWriterProvider.overrideWithValue(writer)]);
+    final suggest = find.widgetWithText(EchoButton, 'Suggest examples');
+    expect(tester.widget<EchoButton>(suggest).onPressed, isNull, reason: 'a phrase first');
+    await tester.enterText(find.descendant(of: find.byType(TextField).first, matching: find.byType(EditableText)), 'Interview: teamwork');
+    await tester.enterText(field('Phrase of idiom 1'), 'touch base');
+    await tester.enterText(field('Examples for idiom 1'), 'My own one.');
+    await tester.pump();
+    await tester.tap(suggest);
+    await tester.pumpAndSettle();
+
+    expect(asked.single, {'phrase': 'touch base', 'meaning': '', 'topic': 'Interview: teamwork', 'existing': ['My own one.']});
+    expect(tester.widget<EditableText>(field('Meaning of idiom 1')).controller.text, 'check in briefly');
+    expect(tester.widget<EditableText>(field('Examples for idiom 1')).controller.text,
+        'My own one.\nCan we touch base on Monday?\nI wanted to touch base about the role.');
+
+    await tester.enterText(field('Phrase of idiom 1'), 'nope');
+    await tester.pump();
+    await tester.tap(suggest);
+    await tester.pump();
+    expect(find.text('Add your Anthropic API key in Settings › Writing help first.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
     await unmountApp(tester);
   });
 }

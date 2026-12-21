@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/preferences.dart';
 import '../data/app_paths.dart';
 import '../data/database_provider.dart';
+import '../assist/example_writer.dart';
 import '../data/lessons/idiom_set.dart';
 import '../platform/device.dart';
 import 'link_client.dart';
@@ -266,12 +267,24 @@ class PhoneLink extends Notifier<PhoneLinkState> {
   /// here by itself once the PC has prepared it.
   /// Sends [set] to the PC, which voices it and makes it a lesson; the
   /// phone downloads the lesson when it is ready. Throws [LinkException].
-  Future<void> sendScript(IdiomSet set) async {
+  Future<void> sendScript(IdiomSet set, {String? lessonId}) async {
     final c = _client;
     if (c == null) throw const LinkException('not_paired', 'Pair with Echo on your PC first.');
-    final id = await c.sendScript(set.toJson());
+    final id = await c.sendScript(set.toJson(), lessonId: lessonId);
     _awaiting.add(id);
     if (ref.mounted) await refresh();
+  }
+
+  /// Example sentences for a phrase: the PC asks Claude with its own key.
+  Future<Suggestion> suggest({required String phrase, String meaning = '', String topic = '', List<String> existing = const []}) async {
+    final c = _client;
+    if (c == null) throw const SuggestException('Pair with Echo on your PC first: it writes the examples.');
+    try {
+      final j = await c.suggest({'phrase': phrase, 'meaning': meaning, 'topic': topic, 'existing': existing});
+      return Suggestion.fromJson(j);
+    } on LinkException catch (e) {
+      throw SuggestException(e.offline ? "Your PC can't be reached. Open Echo on it, on the same Wi-Fi." : e.message);
+    }
   }
 
   Future<void> upload(XFile file) async {

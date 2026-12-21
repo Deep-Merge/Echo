@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/preferences.dart';
+import '../../assist/example_writer.dart';
+import '../../platform/device.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
@@ -16,6 +18,7 @@ import '../../platform/worker/worker_models.dart';
 import '../new_lesson/new_lesson_dialog.dart' show formatBytes;
 
 part 'models_section.dart';
+part 'writing_section.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -28,7 +31,7 @@ class SettingsPage extends ConsumerWidget {
 
     return PageScaffold(
       title: 'Settings',
-      subtitle: 'Audio, appearance, processing and your data.',
+      subtitle: 'Audio, appearance, processing, writing help and your data.',
       scrollable: true,
       maxContentWidth: 860,
       child: Column(
@@ -68,6 +71,7 @@ class SettingsPage extends ConsumerWidget {
           ),
           _AudioSection(engineError: engineError),
           const _ModelsSection(),
+          const _WritingSection(),
           _Section(
             title: 'About',
             rows: [

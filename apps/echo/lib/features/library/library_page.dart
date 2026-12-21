@@ -14,7 +14,7 @@ import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../studio/studio_page.dart' show studioPath;
-import '../new_lesson/idiom_set_page.dart' show idiomSetPath;
+import '../new_lesson/idiom_set_page.dart' show idiomEditPath, idiomSetPath;
 import '../new_lesson/new_lesson_dialog.dart';
 import 'lesson_card.dart';
 import 'library_data.dart';
@@ -151,6 +151,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             onCancel: jobId == null ? null : () => runner.cancel(jobId),
                             onRename: () => _rename(l),
                             onDelete: () => _delete(l),
+                            onEditIdioms: l.sourceType == 'script' ? () => context.go(idiomEditPath(l.id)) : null,
                           );
                         },
                       ),

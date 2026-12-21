@@ -16,6 +16,7 @@ import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/score.dart';
+import '../new_lesson/idiom_set_page.dart' show idiomEditPath;
 import 'coach_panel.dart';
 import 'idiom_heading.dart';
 import 'melody_graph.dart';
@@ -252,7 +253,7 @@ class _Header extends StatelessWidget {
           onPressed: () => showEchoSheet<void>(
             context,
             title: 'Practice settings',
-            builder: (_) => _Settings(lessonId: lesson.lessonId, favorite: favorite, onFavorite: onFavorite),
+            builder: (_) => _Settings(lessonId: lesson.lessonId, idioms: lesson.isIdioms, favorite: favorite, onFavorite: onFavorite),
           ),
         ),
       ]),
@@ -617,8 +618,11 @@ class _RecordButton extends StatelessWidget {
 // ------------------------------------------------------------ settings ---
 
 class _Settings extends ConsumerWidget {
-  const _Settings({required this.lessonId, required this.favorite, required this.onFavorite});
+  const _Settings({required this.lessonId, required this.idioms, required this.favorite, required this.onFavorite});
   final String lessonId;
+
+  /// An idiom lesson, which can be edited from here.
+  final bool idioms;
   final bool favorite;
   final VoidCallback onFavorite;
 
@@ -694,6 +698,17 @@ class _Settings extends ConsumerWidget {
         ),
         if (st.takes.isNotEmpty)
           EchoButton(label: 'Undo last take', icon: LucideIcons.undo2, variant: EchoButtonVariant.ghost, onPressed: st.busy ? null : ctl.undoTake),
+        if (idioms)
+          EchoButton(
+            label: 'Edit idioms',
+            icon: LucideIcons.quote,
+            variant: EchoButtonVariant.ghost,
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.of(context).pop();
+              router.go(idiomEditPath(lessonId));
+            },
+          ),
       ]),
     ]);
   }

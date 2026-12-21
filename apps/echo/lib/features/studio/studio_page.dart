@@ -17,6 +17,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
+import '../new_lesson/idiom_set_page.dart' show idiomEditPath;
 import '../new_lesson/new_lesson_dialog.dart' show showNewLessonDialog;
 import 'coach_panel.dart';
 import 'idiom_heading.dart';
@@ -485,6 +486,12 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             variant: EchoButtonVariant.ghost,
             shortcut: 'Esc',
             onPressed: () => ctl.setLoop(null),
+          ),
+        if (lesson.isIdioms)
+          EchoIconButton(
+            icon: LucideIcons.quote,
+            tooltip: 'Edit idioms',
+            onPressed: () => context.go(idiomEditPath(lesson.lessonId)),
           ),
         EchoIconButton(
           icon: LucideIcons.pencil,

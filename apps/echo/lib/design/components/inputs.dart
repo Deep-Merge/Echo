@@ -151,9 +151,13 @@ class EchoTextField extends StatelessWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.focusNode,
+    this.obscure = false,
   });
 
   final TextEditingController? controller;
+
+  /// A secret: what is typed is hidden.
+  final bool obscure;
   final String? hint;
   final IconData? icon;
   final Widget? trailing;
@@ -171,6 +175,9 @@ class EchoTextField extends StatelessWidget {
       borderSide: BorderSide(color: c, width: w),
     );
     return TextField(
+      obscureText: obscure,
+      autocorrect: !obscure,
+      enableSuggestions: !obscure,
       controller: controller,
       autofocus: autofocus,
       focusNode: focusNode,

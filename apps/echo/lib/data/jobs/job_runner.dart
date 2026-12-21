@@ -205,6 +205,54 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     return lessonId;
   }
 
+  /// Replaces the idioms of script lesson [lessonId] with [set] and voices
+  /// it again, in the same job (so the lesson's audio stays where every
+  /// reader looks for it). Earlier revisions, and the practice on them, are
+  /// kept; the new one becomes current. Returns [lessonId].
+  Future<String> revoice(String lessonId, IdiomSet set) async {
+    final tidy = set.tidy();
+    final job = await (_db.select(_db.jobs)
+          ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
+          ..limit(1))
+        .getSingleOrNull();
+    if (job == null) throw StateError('This lesson has no voice job.');
+    if (_running == job.id || _queue.contains(job.id)) {
+      throw const WorkerException('busy', 'This lesson is still being voiced.', 'Wait until it is ready, then edit it again.');
+    }
+    final revisions = await (_db.select(_db.revisions)..where((r) => r.lessonId.equals(lessonId))).get();
+    // Everything the worker made from the old script is made again.
+    final dir = _paths.jobDir(job.id);
+    for (final name in ['synth.wav', 'script.json', 'probe.json', 'audio.wav', 'transcript.json', 'transcript.partial.jsonl', 'aligned.json', 'speakers.json', 'lesson.json']) {
+      final f = File(p.join(dir.path, name));
+      if (await f.exists()) await f.delete();
+    }
+    final title = tidy.title.isEmpty ? null : tidy.title;
+    await _db.transaction(() async {
+      await (_db.update(_db.jobs)..where((j) => j.id.equals(job.id))).write(JobsCompanion(
+        stage: const Value('queued'),
+        progress: const Value(0),
+        error: const Value(null),
+        checkpointJson: Value(_Checkpoint({
+          'script': tidy.toJson(),
+          'title': ?title,
+          'done': <String>[],
+          'keepRevisions': [for (final r in revisions) r.id],
+        }).encode()),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ));
+      await (_db.update(_db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(
+        status: const Value('preparing'),
+        title: title == null ? const Value.absent() : Value(title),
+      ));
+    });
+    _enqueue(job.id, lessonId);
+    return lessonId;
+  }
+
+  /// The idiom set a script lesson was voiced from, to edit it; null for a
+  /// recording. Speed and voice come with it.
+  Future<IdiomSet?> scriptOf(String lessonId) => idiomSetOf(_db, lessonId);
+
   /// Picks up every job that didn't finish (call once at startup).
   Future<void> resumeAll() async {
     if (_resumed) return;
@@ -486,13 +534,22 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       features = FeatureFile.parse(await File(_paths.absolute(featuresRel)).readAsBytes());
     }
     // A step can run twice after a crash between saving and the checkpoint:
-    // drop any revision an earlier attempt wrote for this lesson.
+    // drop any revision an earlier attempt wrote for this lesson. A lesson
+    // voiced again keeps the revisions it had (and the practice on them).
+    final keep = {...(cp.data['keepRevisions'] as List? ?? const []).cast<String>()};
     await _db.transaction(() async {
       final existing = await (_db.select(_db.revisions)..where((r) => r.lessonId.equals(lessonId))).get();
       for (final r in existing) {
-        await (_db.delete(_db.revisions)..where((x) => x.id.equals(r.id))).go();
+        if (!keep.contains(r.id)) await (_db.delete(_db.revisions)..where((x) => x.id.equals(r.id))).go();
       }
-      await (_db.delete(_db.speakers)..where((s) => s.lessonId.equals(lessonId))).go();
+      // Speakers no kept sentence still refers to.
+      final used = keep.isEmpty
+          ? const <String>{}
+          : {
+              for (final s in await (_db.select(_db.segments)..where((s) => s.revisionId.isIn(keep) & s.speakerId.isNotNull())).get())
+                s.speakerId!,
+            };
+      await (_db.delete(_db.speakers)..where((s) => s.lessonId.equals(lessonId) & s.id.isNotIn(used))).go();
     });
     final mediaId = 'media-${media['sha256']}';
     await _db.into(_db.mediaItems).insert(
@@ -572,6 +629,27 @@ class JobRunner extends Notifier<Map<String, JobView>> {
 }
 
 final jobRunnerProvider = NotifierProvider<JobRunner, Map<String, JobView>>(JobRunner.new);
+
+/// The idiom set lesson [lessonId] was voiced from: its job's script on the
+/// PC; on a phone (no job), read back from the current revision.
+Future<IdiomSet?> idiomSetOf(EchoDatabase db, String lessonId) async {
+  final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingleOrNull();
+  if (lesson == null || lesson.sourceType != 'script') return null;
+  final job = await (db.select(db.jobs)
+        ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
+        ..limit(1))
+      .getSingleOrNull();
+  final script = job == null ? null : _Checkpoint.parse(job.checkpointJson).data['script'];
+  if (script is Map) {
+    final set = IdiomSet.fromJson(script.cast<String, dynamic>());
+    return IdiomSet(title: lesson.title, voice: set.voice, speed: set.speed, idioms: set.idioms);
+  }
+  final rev = lesson.activeRevisionId == null
+      ? null
+      : await (db.select(db.revisions)..where((r) => r.id.equals(lesson.activeRevisionId!))).getSingleOrNull();
+  if (rev?.originalText == null) return null;
+  return IdiomSet(title: lesson.title, voice: voiceById(rev!.voice).id, idioms: parseIdioms(rev.originalText!));
+}
 
 /// Seconds of preparation per second of audio on this PC: the median over
 /// finished imports, or a conservative guess before the first one.

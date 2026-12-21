@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/preferences.dart';
 import '../data/app_paths.dart';
 import '../data/database_provider.dart';
+import '../assist/example_writer.dart';
 import '../data/jobs/job_runner.dart';
 import '../platform/worker/worker_client.dart';
 import '../platform/worker/worker_provider.dart';
@@ -145,7 +146,11 @@ class PcLink extends Notifier<PcLinkState> {
         return worker.call('take.analyze', {'path': path, 'text': text});
       },
       startImport: (path, title, type) => ref.read(jobRunnerProvider.notifier).startImport(path, title: title, sourceType: type),
-      startScript: (set) => ref.read(jobRunnerProvider.notifier).startScript(set),
+      startScript: (set, {lessonId}) => lessonId == null
+          ? ref.read(jobRunnerProvider.notifier).startScript(set)
+          : ref.read(jobRunnerProvider.notifier).revoice(lessonId, set),
+      suggest: ({required phrase, meaning = '', topic = '', existing = const []}) =>
+          ref.read(exampleWriterProvider)(phrase: phrase, meaning: meaning, topic: topic, existing: existing),
       onActivity: (phone, what) {
         if (!ref.mounted) return;
         _changed(); // keeps "last seen"

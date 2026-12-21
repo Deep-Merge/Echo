@@ -97,6 +97,11 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
                 ),
               if (d == Destination.library)
                 GoRoute(
+                  path: ':lessonId/idioms',
+                  pageBuilder: (context, state) => _page(context, state, IdiomSetPage(lessonId: state.pathParameters['lessonId'])),
+                ),
+              if (d == Destination.library)
+                GoRoute(
                   path: ':lessonId/edit',
                   onExit: (context, state) => confirmLeaveEditor(context, state.pathParameters['lessonId']!),
                   pageBuilder: (context, state) => _page(context, state, EditorPage(lessonId: state.pathParameters['lessonId']!)),
