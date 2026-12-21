@@ -259,11 +259,10 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                       ),
                     ),
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
-                        children: [
-                          _header(context, st, ctl, showGroups),
-                          const SizedBox(height: Space.x6),
+                      child: LayoutBuilder(builder: (context, box) {
+                        // Wide: the assessment gets its own column beside the graph.
+                        final wide = box.maxWidth >= context.scaled(1080);
+                        final main = <Widget>[
                           StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
                           if (st.hints.isNotEmpty && !st.concealed) ...[
                             const SizedBox(height: Space.x3),
@@ -297,15 +296,55 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                                 ),
                             ]),
                           ),
-                          const SizedBox(height: Space.x4),
-                          CoachPanel(state: st, controller: ctl, take: take),
+                          if (!wide) ...[
+                            const SizedBox(height: Space.x4),
+                            CoachPanel(state: st, controller: ctl, take: take),
+                          ],
                           const SizedBox(height: Space.x4),
                           Text(
                             'Click a word to hear it · drag across the graph to loop words · double-click a word to repeat its group',
                             style: echo.text.caption,
                           ),
-                        ],
-                      ),
+                        ];
+                        if (!wide) {
+                          return ListView(
+                            padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
+                            children: [_header(context, st, ctl, showGroups), const SizedBox(height: Space.x6), ...main],
+                          );
+                        }
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, 0),
+                            child: _header(context, st, ctl, showGroups),
+                          ),
+                          Expanded(
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.fromLTRB(Space.x6, Space.x6, Space.x5, Space.x5),
+                                  children: main,
+                                ),
+                              ),
+                              Container(
+                                width: context.scaled(380).clamp(360, 520).toDouble(),
+                                margin: const EdgeInsets.fromLTRB(0, Space.x6, Space.x6, Space.x5),
+                                decoration: BoxDecoration(
+                                  color: p.surface1,
+                                  borderRadius: Radii.card,
+                                  border: Border.all(color: p.lineSubtle),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: Radii.card,
+                                  child: ListView(
+                                    padding: const EdgeInsets.all(Space.x5),
+                                    children: [AssessmentPanel(state: st, controller: ctl, take: take)],
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ]);
+                      }),
                     ),
                   ],
                 ),

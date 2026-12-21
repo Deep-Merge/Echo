@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:echo/app/app.dart';
+import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
 import 'package:echo/features/studio/stage.dart';
 import 'package:echo/features/studio/stage_layout.dart';
@@ -216,6 +217,31 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyH);
     await tester.pumpAndSettle();
     expect(find.text('Hints 2/3'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('wide window: the assessment sits beside the graph, aspect by aspect', (tester) async {
+    await pumpStudio(tester, take: fallingMorning);
+    expect(find.byType(AssessmentPanel), findsOneWidget);
+    expect(find.byType(CoachPanel), findsNothing);
+    expect(find.text('AFTER YOUR TAKE'), findsOneWidget, reason: 'the aspects are listed before the first take');
+
+    await key(tester, LogicalKeyboardKey.keyR);
+    await settleRound(tester);
+    final panel = tester.getRect(find.byType(AssessmentPanel));
+    final graph = tester.getRect(find.byType(MelodyGraph));
+    expect(panel.left, greaterThan(graph.right), reason: 'to the right of the graph');
+    expect(panel.top, lessThan(graph.bottom), reason: 'level with it, not under it');
+    expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
+    expect(find.text('Work on · ‘morning’'), findsOneWidget, reason: 'melody: the word to work on');
+    expect(find.text('Matched · 3 of 3 words'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('narrow window: the assessment goes under the graph', (tester) async {
+    await pumpStudio(tester, take: fallingMorning, size: const Size(1000, 900));
+    expect(find.byType(AssessmentPanel), findsNothing);
+    expect(find.byType(CoachPanel), findsOneWidget);
     await unmountApp(tester);
   });
 

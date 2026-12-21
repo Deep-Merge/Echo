@@ -21,6 +21,169 @@ const _dimensionLabels = {
 
 String dimensionLabel(Dimension d) => _dimensionLabels[d]!;
 
+/// Beside the graph on a wide window: what is happening now; after a take,
+/// the one thing to work on, then aspect by aspect what matched and what
+/// didn't, what went well, the other differences, and the evidence.
+class AssessmentPanel extends StatelessWidget {
+  const AssessmentPanel({super.key, required this.state, required this.controller, required this.take});
+
+  final StudioState state;
+  final StudioController controller;
+  final TakeResult? take;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final t = take;
+    final coach = CoachPanel(state: state, controller: controller, take: take);
+    final children = <Widget>[
+      Row(children: [
+        Expanded(child: Text('ASSESSMENT', style: echo.text.overline)),
+        ?coach._status(),
+      ]),
+      const SizedBox(height: Space.x4),
+    ];
+    if (state.busy || t == null) {
+      final (title, message) = coach._guideText();
+      children.addAll([
+        Text(title, style: echo.text.displaySmall.copyWith(fontSize: 24, height: 1.25)),
+        const SizedBox(height: Space.x2),
+        Text(message, style: echo.text.bodySecondary),
+        if (state.notice != null && !state.busy) ...[
+          const SizedBox(height: Space.x3),
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.textSecondary)),
+        ],
+        const SizedBox(height: Space.x6),
+        SectionHeader('After your take'),
+        const SizedBox(height: Space.x2),
+        const Scorecard(take: null),
+      ]);
+    } else {
+      final cue = t.coaching.primary;
+      children.addAll([
+        if (state.notice != null) ...[
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
+          const SizedBox(height: Space.x3),
+        ],
+        _CueCard(cue: cue, controller: controller, primary: true),
+        if (t.content?.approximate ?? false) ...[
+          const SizedBox(height: Space.x3),
+          _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
+        ],
+        for (final w in t.warnings) ...[
+          const SizedBox(height: Space.x2),
+          _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
+        ],
+        const SizedBox(height: Space.x6),
+        SectionHeader('Aspect by aspect'),
+        const SizedBox(height: Space.x2),
+        Scorecard(take: t),
+        if (t.coaching.matched.isNotEmpty) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('What you did well'),
+          for (final m in t.coaching.matched.take(4))
+            Padding(
+              padding: const EdgeInsets.only(top: Space.x2),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.only(top: 2), child: Icon(LucideIcons.check, size: 16, color: p.success)),
+                const SizedBox(width: Space.x2),
+                Expanded(child: Text(m.observation, style: echo.text.bodySecondary)),
+              ]),
+            ),
+        ],
+        if (t.coaching.more.isNotEmpty) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('Also worth practising (${t.coaching.more.length})'),
+          for (final c in t.coaching.more)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.x3),
+              child: _CueCard(cue: c, controller: controller, primary: false),
+            ),
+        ],
+        const SizedBox(height: Space.x4),
+        _Expandable(title: 'Evidence', child: _Evidence(take: t, cue: cue)),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+}
+
+enum _Mark { matched, work, unknown, pending }
+
+/// One line per aspect: matched, to work on, or not enough to judge.
+class Scorecard extends StatelessWidget {
+  const Scorecard({super.key, required this.take});
+  final TakeResult? take;
+
+  static const aspects = [
+    Dimension.content,
+    Dimension.melody,
+    Dimension.emphasis,
+    Dimension.range,
+    Dimension.rhythm,
+    Dimension.pauses,
+    Dimension.pace,
+  ];
+
+  (_Mark, String?) _mark(Dimension d) {
+    final t = take;
+    if (t == null) return (_Mark.pending, null);
+    final c = t.comparison;
+    final issues = [t.coaching.primary, ...t.coaching.more].where((q) => !q.positive && q.category == d);
+    final result = c.dimensions[d];
+    String? detail;
+    if (d == Dimension.content && result != null) {
+      final m = result.metrics;
+      if (m['matched'] != null && m['expected'] != null) detail = '${m['matched']} of ${m['expected']} words';
+    }
+    if (issues.isNotEmpty) return (_Mark.work, detail ?? _quote(issues.first.words));
+    if (t.coaching.matched.any((q) => q.category == d)) return (_Mark.matched, detail);
+    if (result != null && result.coverage >= 0.3) return (_Mark.matched, detail);
+    return (_Mark.unknown, detail ?? 'not enough to judge');
+  }
+
+  static String? _quote(List<String> words) => words.isEmpty ? null : '‘${words.take(3).join(' ')}${words.length > 3 ? '…' : ''}’';
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    return Column(children: [
+      for (final d in aspects)
+        Builder(builder: (context) {
+          final (mark, detail) = _mark(d);
+          final (icon, color, word) = switch (mark) {
+            _Mark.matched => (LucideIcons.circleCheck, p.success, 'Matched'),
+            _Mark.work => (LucideIcons.circleAlert, p.learner, 'Work on'),
+            _Mark.unknown => (LucideIcons.circleDashed, p.textTertiary, ''),
+            _Mark.pending => (LucideIcons.circle, p.lineStrong, ''),
+          };
+          return Container(
+            padding: const EdgeInsets.symmetric(vertical: Space.x2),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.lineSubtle))),
+            child: Row(children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: Space.x3),
+              Text(dimensionLabel(d),
+                  style: echo.text.body.copyWith(color: mark == _Mark.pending ? p.textSecondary : p.textPrimary)),
+              const SizedBox(width: Space.x3),
+              if (word.isNotEmpty || detail != null)
+                Expanded(
+                  child: Text(
+                    [if (word.isNotEmpty) word, ?detail].join(' · '),
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: echo.text.caption.copyWith(color: mark == _Mark.work ? p.learner : p.textSecondary),
+                  ),
+                ),
+            ]),
+          );
+        }),
+    ]);
+  }
+}
+
 /// Under the graph: what is happening now, or after a take the one thing
 /// to work on, with its three actions; the rest folds into Details.
 class CoachPanel extends StatelessWidget {
@@ -88,11 +251,7 @@ class CoachPanel extends StatelessWidget {
     );
   }
 
-  /// No take yet, or a round in progress: one calm line.
-  Widget _guide(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    final (title, message) = switch (state.phase) {
+  (String, String) _guideText() => switch (state.phase) {
       Phase.preview => ('Listen', 'Follow the melody. Your turn comes after the gap.'),
       Phase.countdown => ('Get ready', 'Speak when the countdown ends.'),
       Phase.capture => ('Speak now', 'Recording stops by itself when you finish. Press R to stop sooner.'),
@@ -103,7 +262,13 @@ class CoachPanel extends StatelessWidget {
           PracticeMode.buildUp => ('Build up', 'Start with the last group and add one group at a time. Press Enter to start.'),
           PracticeMode.blindRecall => ('Blind recall', 'Say the line from memory; words and melody appear after your take. Press Enter to start.'),
         },
-    };
+      };
+
+  /// No take yet, or a round in progress: one calm line.
+  Widget _guide(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final (title, message) = _guideText();
     final status = _status();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
