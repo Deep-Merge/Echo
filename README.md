@@ -2,7 +2,7 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: D3 lesson pipeline (import, Library, Editor) done, except aligner gate D3-A (see below); D4 Studio next.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
+**Current stage: D3 lesson pipeline (import, Library, Editor) done; D4 Studio in progress.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
@@ -122,7 +122,7 @@ Verified on this PC:
 
 Open:
 
-- **Gate D3-A not met.** The charsiu phone aligner reaches p90 45.2 ms on held-out TIMIT against the 40 ms target (p50 14.3 ms); every alternative tried was worse. ADR-0005 stays *Proposed*. The plan's 30-phrase boundary set has not been built yet: it needs your recordings or chosen material.
+- **Gate D3-A accepted with a waiver.** The charsiu phone aligner reaches p90 45.2 ms on held-out TIMIT against the 40 ms target (p50 14.3 ms); every alternative tried was worse, and boundaries can be adjusted in the Editor. ADR-0005 is Accepted. The plan's 30-phrase set from your own material is still to be built and measured.
 - The worker is not yet bundled into a release build (`<exe>\worker\python.exe` is where the app will look).
 - Script lessons (D5), recording a reference (D4) and `.echo` packs (D8) show as "arrives in …" tabs in New lesson.
 

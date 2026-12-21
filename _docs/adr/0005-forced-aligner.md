@@ -1,7 +1,7 @@
 # ADR-0005: Forced aligner
 
-- **Status:** Proposed. The best candidate misses the gate by 5 ms; the owner decides whether to accept it.
-- **Date:** 2026-12-17
+- **Status:** Accepted on 2026-12-20 with a waiver. The aligner misses the gate by 5 ms (p90 45.2 ms on held-out TIMIT); the owner accepted that result rather than hold D4.
+- **Date:** 2026-12-17 (proposed), 2026-12-20 (accepted)
 - **Gate:** D3-A (Implementation Plan §7.4): p90 word-boundary error ≤ 40 ms, and packaging we can live with.
 
 ## Decision
@@ -73,9 +73,17 @@ We stopped there. Tuning further on 160 utterances would have fitted the test se
 - Phone intervals feed the syllable step directly, using CMUdict stress.
 - Edge constants live in `phonealign.EdgeOffsets`. `aligner_gate.py --fit` reproduces them from data.
 
+## Waiver
+
+Gate D3-A asks for p90 ≤ 40 ms. The owner accepted 45.2 ms because:
+
+- the median error is 14.3 ms, and every alternative measured was worse;
+- the Editor lets the learner drag any group boundary and trim sentence edges, so a boundary that is off can be fixed where it matters;
+- holding D4 for 5 ms would delay the Studio, where this timing is used.
+
 ## Open
 
-1. The plan's gate set is 30 phrases from the user's own material, labelled in Praat, from 3 or more speakers. Build it once real lessons exist. If the phone aligner passes there, mark this ADR Accepted.
+1. The plan's gate set is 30 phrases from the user's own material, labelled in Praat, from 3 or more speakers. Build it once real lessons exist and re-measure; revisit this ADR if the result is clearly worse than on TIMIT.
 2. If the gate must hold as written, the next candidates are:
    - fine-tune the classifier's edge behaviour on a small labelled set;
    - add a second-pass boundary refiner trained on TIMIT-like labels. This needs training data we don't have yet.

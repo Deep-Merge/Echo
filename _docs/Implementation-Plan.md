@@ -526,7 +526,7 @@ Estimates assume one developer working with Claude Code, ~20 h/week. They are pl
 | ADR-0002 | Flutter + C++ native engine via FFI; Python worker for ML | Accepted |
 | ADR-0003 | Riverpod + Drift + go_router | Accepted |
 | ADR-0004 | No numerical scores until calibrated | Accepted |
-| ADR-0005 | Forced aligner choice | Proposed — charsiu phone aligner; gate D3-A missed by 5 ms on TIMIT ([adr/0005](adr/0005-forced-aligner.md)) |
+| ADR-0005 | Forced aligner choice | Accepted with waiver (2026-12-20) — charsiu phone aligner, p90 45.2 ms vs 40 ms on TIMIT ([adr/0005](adr/0005-forced-aligner.md)) |
 | ADR-0006 | Piecewise-linear vs DTW time map | Open — gate D4-B |
 | ADR-0007 | Default ASR model size | Open — gate D3-B |
 
