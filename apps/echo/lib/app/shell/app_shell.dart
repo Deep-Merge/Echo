@@ -55,6 +55,12 @@ class AppShell extends ConsumerWidget {
         run: newLesson,
       ),
       PaletteCommand(
+        title: Destination.link.label,
+        subtitle: Destination.link.description,
+        icon: Destination.link.icon,
+        run: () => go(Destination.link),
+      ),
+      PaletteCommand(
         title: 'Settings',
         subtitle: Destination.settings.description,
         icon: Destination.settings.icon,

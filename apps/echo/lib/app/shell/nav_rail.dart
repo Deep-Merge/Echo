@@ -60,6 +60,12 @@ class NavRail extends StatelessWidget {
             ),
           const SizedBox(height: Space.x2),
           _RailItem(
+            Destination.link,
+            selected: current == Destination.link,
+            expanded: expanded,
+            onTap: () => onSelect(Destination.link),
+          ),
+          _RailItem(
             Destination.settings,
             selected: current == Destination.settings,
             expanded: expanded,

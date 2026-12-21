@@ -9,6 +9,7 @@ enum Destination {
   studio('/studio', 'Studio', 'Listen, imitate and compare'),
   review('/review', 'Review', 'Revisit difficult moments'),
   progress('/progress', 'Progress', 'How your speaking is changing'),
+  link('/link', 'Phone & PC', 'Practise on your phone with this PC’s lessons'),
   settings('/settings', 'Settings', 'Audio, appearance, processing and data'),
   gallery('/lab/gallery', 'Design gallery', 'Component library (developer)'),
   diagnostics(
@@ -29,6 +30,7 @@ enum Destination {
     Destination.studio => LucideIcons.audioWaveform,
     Destination.review => LucideIcons.refreshCw,
     Destination.progress => LucideIcons.trendingUp,
+    Destination.link => LucideIcons.monitorSmartphone,
     Destination.settings => LucideIcons.settings,
     Destination.gallery => LucideIcons.swatchBook,
     Destination.diagnostics => LucideIcons.flaskConical,
@@ -40,6 +42,7 @@ enum Destination {
     Destination.studio => LucideIcons600.audioWaveform,
     Destination.review => LucideIcons600.refreshCw,
     Destination.progress => LucideIcons600.trendingUp,
+    Destination.link => LucideIcons600.monitorSmartphone,
     Destination.settings => LucideIcons600.settings,
     Destination.gallery => LucideIcons600.swatchBook,
     Destination.diagnostics => LucideIcons600.flaskConical,

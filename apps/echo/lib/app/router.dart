@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../features/link/link_page.dart';
 import '../features/diagnostics/diagnostics_page.dart';
 import '../features/editor/editor_page.dart';
 import '../features/gallery/gallery_page.dart';
@@ -72,6 +73,7 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
               Destination.studio => const StudioPage(),
               Destination.review => const ReviewPage(),
               Destination.progress => const ProgressPage(),
+              Destination.link => const LinkPage(),
               Destination.settings => const SettingsPage(),
               Destination.gallery => const GalleryPage(),
               Destination.diagnostics => const DiagnosticsPage(),

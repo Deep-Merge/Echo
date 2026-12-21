@@ -1,0 +1,165 @@
+// The PC's side of the link, as app state: whether phones may connect, the
+// pairing code, this PC's addresses, the paired phones and what they did.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app/preferences.dart';
+import '../data/app_paths.dart';
+import '../data/database_provider.dart';
+import '../data/jobs/job_runner.dart';
+import '../platform/worker/worker_client.dart';
+import '../platform/worker/worker_provider.dart';
+import 'link_api.dart';
+
+const _enabledKey = 'link.enabled';
+const _phonesKey = 'link.phones';
+
+class PcLinkState {
+  const PcLinkState({
+    this.enabled = false,
+    this.running = false,
+    this.code = '',
+    this.addresses = const [],
+    this.phones = const [],
+    this.activity = const [],
+    this.error,
+  });
+
+  final bool enabled;
+  final bool running;
+  final String code;
+
+  /// This PC on the local network, e.g. 192.168.1.20.
+  final List<String> addresses;
+  final List<PairedPhone> phones;
+
+  /// Newest first: (when, phone, what).
+  final List<(DateTime, String, String)> activity;
+  final String? error;
+
+  PcLinkState copyWith({
+    bool? enabled,
+    bool? running,
+    String? code,
+    List<String>? addresses,
+    List<PairedPhone>? phones,
+    List<(DateTime, String, String)>? activity,
+    Object? error = _keep,
+  }) =>
+      PcLinkState(
+        enabled: enabled ?? this.enabled,
+        running: running ?? this.running,
+        code: code ?? this.code,
+        addresses: addresses ?? this.addresses,
+        phones: phones ?? this.phones,
+        activity: activity ?? this.activity,
+        error: identical(error, _keep) ? this.error : error as String?,
+      );
+}
+
+const _keep = Object();
+
+final pcLinkProvider = NotifierProvider<PcLink, PcLinkState>(PcLink.new);
+
+class PcLink extends Notifier<PcLinkState> {
+  late LinkPairing _pairing;
+  HttpServer? _server;
+  RawDatagramSocket? _discovery;
+
+  @override
+  PcLinkState build() {
+    final prefs = ref.read(sharedPreferencesProvider);
+    var phones = <PairedPhone>[];
+    try {
+      phones = [for (final j in jsonDecode(prefs.getString(_phonesKey) ?? '[]') as List) PairedPhone.fromJson((j as Map).cast())];
+    } on Object {
+      phones = [];
+    }
+    _pairing = LinkPairing(phones: phones, onChanged: _changed);
+    ref.onDispose(_close);
+    final enabled = prefs.getBool(_enabledKey) ?? false;
+    if (enabled) Future.microtask(_open);
+    return PcLinkState(enabled: enabled, code: _pairing.code, phones: phones);
+  }
+
+  void _changed() {
+    if (!ref.mounted) return;
+    ref.read(sharedPreferencesProvider).setString(_phonesKey, jsonEncode([for (final x in _pairing.phones) x.toJson()]));
+    state = state.copyWith(code: _pairing.code, phones: [..._pairing.phones]);
+  }
+
+  Future<void> setEnabled(bool on) async {
+    await ref.read(sharedPreferencesProvider).setBool(_enabledKey, on);
+    state = state.copyWith(enabled: on);
+    if (on) {
+      await _open();
+    } else {
+      await _close();
+      if (ref.mounted) state = state.copyWith(running: false, error: null);
+    }
+  }
+
+  /// A fresh pairing code (the old one stops working).
+  void newCode() {
+    _pairing.newCode();
+    state = state.copyWith(code: _pairing.code);
+  }
+
+  void forget(PairedPhone phone) => _pairing.forget(phone);
+
+  Future<void> _open() async {
+    if (_server != null) return;
+    final api = LinkApi(
+      db: ref.read(databaseProvider),
+      paths: ref.read(appPathsProvider),
+      pcName: Platform.localHostname,
+      pairing: _pairing,
+      analyze: (path, text) async {
+        final worker = ref.read(workerClientProvider);
+        if (worker == null) throw const WorkerException('worker_unavailable', "Echo's speech worker isn't installed on this PC.");
+        return worker.call('take.analyze', {'path': path, 'text': text});
+      },
+      startImport: (path, title, type) => ref.read(jobRunnerProvider.notifier).startImport(path, title: title, sourceType: type),
+      onActivity: (phone, what) {
+        if (!ref.mounted) return;
+        _changed(); // keeps "last seen"
+        state = state.copyWith(activity: [(DateTime.now(), phone, what), ...state.activity.take(19)]);
+      },
+    );
+    try {
+      final server = await HttpServer.bind(InternetAddress.anyIPv4, linkPort);
+      _server = server;
+      server.listen(api.handle);
+      try {
+        _discovery = await listenForDiscovery(Platform.localHostname);
+      } on SocketException {
+        // Phones can still connect by address.
+      }
+      final addresses = [
+        for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4))
+          for (final a in i.addresses)
+            if (!a.isLoopback && !a.isLinkLocal) a.address,
+      ];
+      if (ref.mounted) state = state.copyWith(running: true, addresses: addresses, error: null);
+    } on SocketException catch (e) {
+      await _close();
+      if (ref.mounted) {
+        state = state.copyWith(
+          running: false,
+          error: 'Port $linkPort is busy, so phones can’t connect. Is another Echo open? (${e.osError?.message ?? e.message})',
+        );
+      }
+    }
+  }
+
+  Future<void> _close() async {
+    _discovery?.close();
+    _discovery = null;
+    await _server?.close(force: true);
+    _server = null;
+  }
+}

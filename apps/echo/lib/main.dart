@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'app/preferences.dart';
 import 'app/window_setup.dart';
+import 'link/pc_link.dart';
+import 'platform/device.dart';
 import 'data/app_paths.dart';
 import 'data/database_provider.dart';
 import 'data/db/database.dart';
@@ -42,6 +44,8 @@ Future<void> main() async {
   // Imports interrupted by a crash or by closing Echo carry on where they stopped.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     container.read(jobRunnerProvider.notifier).resumeAll();
+    // Phones can connect from launch when "Let my phone connect" was left on.
+    if (!container.read(isPhoneProvider)) container.read(pcLinkProvider);
   });
 }
 

@@ -82,6 +82,25 @@ cmake --build build-tests --config Release
 .\build-tests\Release\echo_pitch_dump.exe <in.wav> <out.csv>  # compare with Praat offline
 ```
 
+## Android and the phone link
+
+Build the APK on a PC with Flutter, the Android SDK, NDK and CMake (from Android Studio's SDK Manager):
+
+```powershell
+cd apps\echo
+flutter build apk --release   # build\app\outputs\flutter-apk\app-release.apk
+```
+
+The phone plays, records, draws the melody and scores intonation, stress and rhythm by itself. It asks for the microphone the first time you record. It has no speech worker, so it gets lessons and the word check from Echo on your PC over the same Wi-Fi:
+
+1. On the PC: **Phone & PC** (nav rail, above Settings) › turn on *Let my phone connect*. If Windows asks, allow Echo on private networks. The page shows a six-digit pairing code and this PC's address.
+2. On the phone: **Phone & PC** › *Find my PC* (or *Enter its address*), choose the PC, type the code.
+3. *Get* copies a lesson to the phone. *Choose a file* sends audio or video to the PC; it prepares the lesson and the phone fetches it when ready.
+
+While the PC is reachable, each take goes to it for the word check (Clarity); otherwise the comparison is approximate and Clarity is not judged.
+
+How it works (`apps/echo/lib/link/`): the PC runs an HTTP API on port 47821 and answers discovery broadcasts on UDP 47822. Pairing exchanges the code for a random token; the PC keeps only its hash, and every request but `/hello` and `/pair` needs it. Five wrong codes in a row replace the code. A lesson travels as its database rows plus two files (the job's `audio.wav` and the pitch track); downloading again updates the lesson and keeps the phone's own position, favourite and attempts. Traffic is plain HTTP on the local network.
+
 ## Using the audio lab (Lab → Audio lab)
 
 1. **Reference → Load file** (WAV, MP3, FLAC) or **Record**. Use a 2–6 second phrase.
@@ -147,7 +166,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 197 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 212 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

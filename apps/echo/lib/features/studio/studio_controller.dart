@@ -25,6 +25,9 @@ import '../../data/db/database.dart' show LessonsCompanion;
 import '../../platform/studio_audio.dart';
 import '../../platform/worker/worker_client.dart';
 import '../../platform/worker/worker_provider.dart';
+import '../../link/link_client.dart';
+import '../../link/phone_link.dart';
+import '../../platform/device.dart';
 import '../../practice/coach.dart';
 import '../../practice/compare.dart';
 import '../../practice/prosody.dart';
@@ -257,6 +260,17 @@ typedef TakeAnalyzer = Future<TakeAnalysis> Function(String path, String text);
 
 final takeAnalyzerProvider = Provider<TakeAnalyzer>((ref) {
   return (path, text) async {
+    if (ref.read(isPhoneProvider)) {
+      // The phone has no worker: the PC checks the words, when it is reachable.
+      // Otherwise the comparison is approximate (see _analyzeTake).
+      final link = ref.read(phoneLinkProvider.notifier).client;
+      if (link == null) throw const WorkerException('worker_unavailable', 'Pair with Echo on your PC to check your words.');
+      try {
+        return TakeAnalysis.fromJson(await link.analyze(path, text));
+      } on LinkException catch (e) {
+        throw WorkerException('worker_unavailable', e.message);
+      }
+    }
     final worker = ref.read(workerClientProvider);
     if (worker == null) {
       throw const WorkerException('worker_unavailable', "Echo's speech worker isn't installed.");
@@ -694,6 +708,7 @@ class StudioController extends Notifier<StudioState> {
     if (state.phase == Phase.capture) return stopRecording();
     if (state.busy) return;
     stop();
+    if (state.mode != PracticeMode.listen && !await _micAllowed()) return;
     final token = ++_token;
     switch (state.mode) {
       case PracticeMode.listen:
@@ -718,7 +733,20 @@ class StudioController extends Notifier<StudioState> {
     if (state.phase == Phase.capture) return stopRecording();
     if (state.busy) return;
     stop();
+    if (!await _micAllowed()) return;
     await _countdownAndCapture(++_token);
+  }
+
+  /// On a phone, asks for the microphone the first time; false when refused.
+  Future<bool> _micAllowed() async {
+    if (await ref.read(micPermissionProvider)()) return true;
+    if (ref.mounted) {
+      state = state.copyWith(
+        phase: Phase.ready,
+        notice: 'Echo needs the microphone to record you. Allow it in Android Settings › Apps › Echo › Permissions.',
+      );
+    }
+    return false;
   }
 
   void stopRecording() {

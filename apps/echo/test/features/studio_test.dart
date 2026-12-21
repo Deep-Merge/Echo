@@ -21,6 +21,7 @@ import 'package:echo/features/studio/studio_page.dart';
 import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/features/studio/take_overlay.dart';
 import 'package:echo/features/studio/transport_bar.dart';
+import 'package:echo/platform/device.dart';
 import 'package:echo/platform/studio_audio.dart';
 import 'package:echo/practice/score.dart';
 import 'package:echo/practice/prosody.dart';
@@ -29,6 +30,7 @@ import 'package:echo_native/echo_native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +55,7 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   Size size = const Size(1440, 900),
   String theme = 'dark',
   Map<String, Object> prefs = const {},
+  List<Override> extra = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -69,6 +72,7 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
         analyzed.add((path, text));
         return audio.take!.content(text.split(' '));
       }),
+      ...extra,
     ],
     child: EchoApp(initialLocation: studioPath('L1')),
   ));
@@ -412,6 +416,15 @@ void main() {
     for (final a in Aspect.values) {
       expect(find.text(a.label), findsWidgets, reason: a.label);
     }
+    await unmountApp(tester);
+  });
+
+  testWidgets('a refused microphone says how to allow it, and records nothing', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning, extra: [micPermissionProvider.overrideWithValue(() async => false)]);
+    await key(tester, LogicalKeyboardKey.keyR);
+    await tester.pumpAndSettle();
+    expect(audio.captures, 0);
+    expect(find.textContaining('Echo needs the microphone'), findsOneWidget);
     await unmountApp(tester);
   });
 

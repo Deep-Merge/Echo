@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone link talks to Echo on your PC over the local network, by plain
+     HTTP to a private address (192.168.x.x and the like). Every request
+     carries the token from pairing. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true"/>
+</network-security-config>
