@@ -527,8 +527,9 @@ Estimates assume one developer working with Claude Code, ~20 h/week. They are pl
 | ADR-0003 | Riverpod + Drift + go_router | Accepted |
 | ADR-0004 | No numerical scores until calibrated | Accepted |
 | ADR-0005 | Forced aligner choice | Accepted with waiver (2026-12-20) — charsiu phone aligner, p90 45.2 ms vs 40 ms on TIMIT ([adr/0005](adr/0005-forced-aligner.md)) |
-| ADR-0006 | Piecewise-linear vs DTW time map | Open — gate D4-B |
+| ADR-0006 | Piecewise-linear vs DTW time map | Proposed (2026-12-20) — piecewise-linear ships in D4; gate D4-B waits for human ratings ([adr/0006](adr/0006-time-map.md)) |
 | ADR-0007 | Default ASR model size | Open — gate D3-B |
+| ADR-0008 | Comparison engine and coach in Dart | Proposed (2026-12-20) ([adr/0008](adr/0008-comparison-in-dart.md)) |
 
 ---
 
