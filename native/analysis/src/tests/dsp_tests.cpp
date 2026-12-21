@@ -249,8 +249,11 @@ struct EpRun {
   echo::Endpointer ep;
 };
 
-EpRun run_endpoint(const std::vector<float>& x, double floor_db) {
+EpRun run_endpoint(const std::vector<float>& x, double floor_db, double expected_speech_ms = 0) {
   EpRun r;
+  echo::EndpointConfig cfg;
+  cfg.expected_speech_ms = expected_speech_ms;
+  r.ep = echo::Endpointer(cfg);
   r.ep.reset(floor_db);
   const int block = 441;  // odd block size on purpose
   for (size_t s = 0; s < x.size(); s += block) {
@@ -278,6 +281,28 @@ void endpoint_tests() {
           fmt("%.0f ms", ms(r.ep.speech_end())));
     check("end fires after 700 ms trailing silence (+-40 ms)", r.end_event > 0 && std::fabs(ms(r.end_event) - 2650) <= 40,
           fmt("%.0f ms", ms(r.end_event)));
+  }
+  {  // Reading a long sentence: a 1.2 s pause after 1 s of speech, 2 s more to come.
+    std::vector<float> x(static_cast<size_t>(6.5 * kRate), 0.0f);
+    add_voice(x, kRate, 0.50, 1.00, 130, 0.25, false);
+    add_voice(x, kRate, 2.70, 2.00, 120, 0.25, false);  // speech ends 4.70 s
+    add_noise(x, -60, 5);
+    const auto plain = run_endpoint(x, NAN);
+    check("no expectation: a 1.2 s pause ends the take", plain.end_event > 0 && ms(plain.end_event) < 2400,
+          fmt("%.0f ms", ms(plain.end_event)));
+    const auto r = run_endpoint(x, NAN, 2400);  // half of a ~4.8 s sentence
+    check("expected 2.4 s of speech: the pause does not end it", r.end_event < 0 || ms(r.end_event) > 4700,
+          fmt("%.0f ms", ms(r.end_event)));
+    check("expected speech heard: 700 ms after the last word ends it",
+          r.end_event > 0 && std::fabs(ms(r.end_event) - 5400) <= 40, fmt("%.0f ms", ms(r.end_event)));
+  }
+  {  // Gave up after one word: a long silence still ends it.
+    std::vector<float> x(static_cast<size_t>(5.0 * kRate), 0.0f);
+    add_voice(x, kRate, 0.50, 0.60, 130, 0.25, false);  // speech ends 1.10 s
+    add_noise(x, -60, 6);
+    const auto r = run_endpoint(x, NAN, 3000);
+    check("short of the expected speech: 2.5 s of silence ends it",
+          r.end_event > 0 && std::fabs(ms(r.end_event) - 3600) <= 40, fmt("%.0f ms", ms(r.end_event)));
   }
   {  // A 150 ms cough never ends the take on its own.
     std::vector<float> x(static_cast<size_t>(2.5 * kRate), 0.0f);

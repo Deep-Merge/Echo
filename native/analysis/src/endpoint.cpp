@@ -87,7 +87,10 @@ EndpointEvent Endpointer::frame(double db) {
   if (!confirmed_ && speech_frames_ * ms >= cfg_.min_speech_ms) confirmed_ = true;
   if (confirmed_ && !in_speech_ && speech_end_ >= 0) {
     const double silent_ms = static_cast<double>((f + 1) * frame_len_ - speech_end_) * 1000.0 / cfg_.sample_rate;
-    if (silent_ms >= cfg_.trailing_silence_ms) {
+    const bool short_of_expected =
+        cfg_.expected_speech_ms > 0 && static_cast<double>(speech_frames_) * ms < cfg_.expected_speech_ms;
+    const double limit = short_of_expected ? std::max(cfg_.trailing_silence_ms, cfg_.hesitation_ms) : cfg_.trailing_silence_ms;
+    if (silent_ms >= limit) {
       ended_ = true;
       event = EndpointEvent::speech_end;
     }

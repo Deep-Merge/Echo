@@ -380,7 +380,8 @@ final _inputClose = _lib.lookupFunction<Void Function(), void Function()>('echo_
 final _inputIsOpen = _lib.lookupFunction<_I32, _DI32>('echo_input_is_open');
 final _inputLevelDb = _lib.lookupFunction<Float Function(), double Function()>('echo_input_level_db');
 final _inputNoiseFloorDb = _lib.lookupFunction<Float Function(), double Function()>('echo_input_noise_floor_db');
-final _captureStartEx = _lib.lookupFunction<Int32 Function(Int32, Int32, Int64), int Function(int, int, int)>('echo_capture_start_ex');
+final _captureStartEx = _lib.lookupFunction<Int32 Function(Int32, Int32, Int64, Int64), int Function(int, int, int, int)>(
+    'echo_capture_start_ex2');
 final _captureStop = _lib.lookupFunction<_I32, _DI32>('echo_capture_stop');
 final _isCapturing = _lib.lookupFunction<_I32, _DI32>('echo_is_capturing');
 final _capturePeak = _lib.lookupFunction<Float Function(), double Function()>('echo_capture_peak');
@@ -521,8 +522,11 @@ class EchoEngine {
   double get inputLevelDb => _inputLevelDb();
   double get inputNoiseFloorDb => _inputNoiseFloorDb();
 
-  void startCapture(Slot slot, {bool autoStop = false, bool keepPlayback = false, int trailingSilenceUs = 0}) =>
-      _check(_captureStartEx(slot.id, (autoStop ? 1 : 0) | (keepPlayback ? 2 : 0), trailingSilenceUs));
+  /// [expectedSpeechUs]: speech the take should hold; until it is heard, a
+  /// pause ends an auto-stopped take only after 2.5 s.
+  void startCapture(Slot slot,
+          {bool autoStop = false, bool keepPlayback = false, int trailingSilenceUs = 0, int expectedSpeechUs = 0}) =>
+      _check(_captureStartEx(slot.id, (autoStop ? 1 : 0) | (keepPlayback ? 2 : 0), trailingSilenceUs, expectedSpeechUs));
   void stopCapture() => _check(_captureStop());
   bool get isCapturing => _isCapturing() != 0;
 

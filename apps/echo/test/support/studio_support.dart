@@ -242,12 +242,16 @@ class FakeStudioAudio implements StudioAudio {
   PlayPosition position() => _playing ? _position : PlayPosition.idle;
 
   @override
-  void startCapture({int trailingSilenceUs = 700000}) {
+  void startCapture({int trailingSilenceUs = 700000, int expectedSpeechUs = 0}) {
     stop();
     captures++;
+    this.expectedSpeechUs = expectedSpeechUs;
     _capturing = true;
     _timer = Timer(Duration(microseconds: (take?.durationUs ?? 1000000) + trailingSilenceUs), () => _capturing = false);
   }
+
+  /// What the last capture was told to expect.
+  int expectedSpeechUs = 0;
 
   @override
   void stopCapture() {

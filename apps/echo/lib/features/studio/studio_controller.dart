@@ -61,6 +61,10 @@ enum Hint {
 }
 
 const _hintsKey = 'studio.hints';
+const _countdownKey = 'studio.countdownMs';
+
+/// Countdown choices before recording, in ms (0: record at once).
+const countdownChoices = [0, 500, 1000, 1500, 3000];
 
 /// Audio around an auditioned word or cue, so its first and last sounds are heard.
 const contextUs = 150000;
@@ -134,6 +138,7 @@ class StudioState {
     this.repeats = 1,
     this.speed = 1.0,
     this.gapMs = 600,
+    this.countdownMs = 1000,
     this.hints = const {Hint.stress, Hint.pauses, Hint.melody},
     this.takes = const [],
     this.buildStep = 0,
@@ -161,6 +166,9 @@ class StudioState {
 
   /// Silence between repeats, and before speaking in Echo mode.
   final int gapMs;
+
+  /// Countdown before recording starts (0: none).
+  final int countdownMs;
 
   /// Marks shown before speaking; see [Hint].
   final Set<Hint> hints;
@@ -194,6 +202,7 @@ class StudioState {
     int? repeats,
     double? speed,
     int? gapMs,
+    int? countdownMs,
     Set<Hint>? hints,
     List<TakeResult>? takes,
     int? buildStep,
@@ -213,6 +222,7 @@ class StudioState {
         repeats: repeats ?? this.repeats,
         speed: speed ?? this.speed,
         gapMs: gapMs ?? this.gapMs,
+        countdownMs: countdownMs ?? this.countdownMs,
         hints: hints ?? this.hints,
         takes: takes ?? this.takes,
         buildStep: buildStep ?? this.buildStep,
@@ -250,7 +260,6 @@ class StudioController extends Notifier<StudioState> {
   StudioController(this.lessonId);
   final String lessonId;
 
-  static const countdownBeat = Duration(milliseconds: 450);
   static const poll = Duration(milliseconds: 40);
 
   int _token = 0;
@@ -278,8 +287,9 @@ class StudioController extends Notifier<StudioState> {
     });
     final l = ref.watch(studioLessonProvider(lessonId)).requireValue;
     final hints = _savedHints();
+    final countdownMs = ref.read(sharedPreferencesProvider).getInt(_countdownKey) ?? 1000;
     final load = _audio?.loadReference(l.audioPath);
-    if (load == null) return StudioState(hints: hints);
+    if (load == null) return StudioState(hints: hints, countdownMs: countdownMs);
     _ready = load;
     load.then(
       (_) {
@@ -289,7 +299,7 @@ class StudioController extends Notifier<StudioState> {
         if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
       },
     );
-    return StudioState(loadingAudio: true, hints: hints);
+    return StudioState(loadingAudio: true, hints: hints, countdownMs: countdownMs);
   }
 
   Set<Hint> _savedHints() {
@@ -427,6 +437,11 @@ class StudioController extends Notifier<StudioState> {
 
   void setRepeats(int n) => state = state.copyWith(repeats: n);
   void setGapMs(int ms) => state = state.copyWith(gapMs: ms.clamp(0, 3000));
+
+  void setCountdownMs(int ms) {
+    state = state.copyWith(countdownMs: ms.clamp(0, 5000));
+    ref.read(sharedPreferencesProvider).setInt(_countdownKey, state.countdownMs);
+  }
 
   void setSpeed(double v) {
     final s = (v.clamp(0.5, 1.25) * 100).roundToDouble() / 100;
@@ -634,15 +649,21 @@ class StudioController extends Notifier<StudioState> {
 
   Future<void> _countdownAndCapture(int token) async {
     final a = _audio!;
-    for (var beat = 3; beat > 0; beat--) {
+    // Half-second beats (a 3 s countdown counts whole seconds).
+    final total = state.countdownMs;
+    final beats = total <= 0 ? 0 : math.min(3, (total / 500).round().clamp(1, 3));
+    for (var beat = beats; beat > 0; beat--) {
       state = state.copyWith(phase: Phase.countdown, countdown: beat, notice: null);
-      if (!await _delay(token, countdownBeat)) return;
+      if (!await _delay(token, Duration(milliseconds: total ~/ beats))) return;
     }
     final target = unit;
     final words = wordsOf(target);
     final maxUs = (words.last.endUs - words.first.startUs) * 3 + 4000000;
+    // Until about half the original's speech is heard, a pause is you reading
+    // on, not the end of the take.
+    final speechUs = words.fold<int>(0, (sum, w) => sum + (w.endUs - w.startUs));
     try {
-      a.startCapture(trailingSilenceUs: 700000);
+      a.startCapture(trailingSilenceUs: 700000, expectedSpeechUs: speechUs ~/ 2);
     } catch (e) {
       state = state.copyWith(phase: Phase.ready, countdown: 0, notice: "The microphone didn't start: $e");
       return;

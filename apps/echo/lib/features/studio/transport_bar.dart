@@ -62,19 +62,7 @@ class TransportBar extends StatelessWidget {
         ),
         EchoIconButton(icon: LucideIcons.plus, tooltip: 'Faster (])', onPressed: () => controller.stepSpeed(1)),
       ]),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('Gap', style: echo.text.caption),
-        const SizedBox(width: Space.x2),
-        EchoSelect<int>(
-          semanticLabel: 'Gap between repeats',
-          width: context.scaled(92),
-          value: state.gapMs,
-          options: [
-            for (final ms in const [0, 300, 600, 1000, 1500, 2000]) SelectOption(ms, '${(ms / 1000).toStringAsFixed(1)} s'),
-          ],
-          onChanged: controller.setGapMs,
-        ),
-      ]),
+      TimingButton(state: state, controller: controller),
     ];
 
     final playing = state.playing;
@@ -160,6 +148,63 @@ class TransportBar extends StatelessWidget {
           children: [center, ...settings, ...trailing],
         );
       }),
+    );
+  }
+}
+
+String _seconds(int ms) => '${(ms / 1000).toStringAsFixed(ms % 1000 == 0 ? 0 : 1)} s';
+
+/// Gap between repeats and the countdown before recording, in one menu.
+class TimingButton extends StatelessWidget {
+  const TimingButton({super.key, required this.state, required this.controller});
+  final StudioState state;
+  final StudioController controller;
+
+  static const gapChoices = [0, 300, 600, 1000, 1500, 2000];
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(Space.x3, Space.x2, Space.x3, Space.x1),
+          child: Text(text, style: echo.text.caption.copyWith(color: p.textTertiary)),
+        );
+    final countdown = state.countdownMs == 0 ? 'no countdown' : '${_seconds(state.countdownMs)} countdown';
+    return MenuAnchor(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(p.surface2),
+        side: WidgetStatePropertyAll(BorderSide(color: p.lineStrong)),
+        shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: Radii.input)),
+      ),
+      menuChildren: [
+        heading('Countdown before recording'),
+        for (final ms in countdownChoices)
+          RadioMenuButton<int>(
+            value: ms,
+            groupValue: state.countdownMs,
+            onChanged: (v) => controller.setCountdownMs(v ?? ms),
+            child: Text(ms == 0 ? 'Off: record at once' : _seconds(ms), style: echo.text.body),
+          ),
+        const Divider(height: 1),
+        heading('Gap between repeats'),
+        for (final ms in gapChoices)
+          RadioMenuButton<int>(
+            value: ms,
+            groupValue: state.gapMs,
+            onChanged: (v) => controller.setGapMs(v ?? ms),
+            child: Text(ms == 0 ? 'None' : _seconds(ms), style: echo.text.body),
+          ),
+      ],
+      builder: (context, menu, _) => Tooltip(
+        message: 'Timing: ${_seconds(state.gapMs)} gap, $countdown',
+        child: EchoButton(
+          label: state.countdownMs == 0 ? 'Timing · no count' : 'Timing · ${_seconds(state.countdownMs)}',
+          icon: LucideIcons.timer,
+          variant: EchoButtonVariant.ghost,
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      ),
     );
   }
 }

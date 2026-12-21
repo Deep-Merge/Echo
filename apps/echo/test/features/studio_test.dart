@@ -101,6 +101,8 @@ void main() {
     await settleRound(tester);
 
     expect(audio.captures, 1);
+    expect(audio.expectedSpeechUs, inInclusiveRange(500000, 800000),
+        reason: 'about half the original speech (1.5 s of words): pauses before that are reading, not the end');
     expect(analyzed.single.$2, 'Good morning, everyone.');
     expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
     expect(find.text('Hear original'), findsOneWidget);
@@ -214,6 +216,33 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyH);
     await tester.pumpAndSettle();
     expect(find.text('Hints 2/3'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('countdown: 1 s by default, can be switched off, remembered', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    await key(tester, LogicalKeyboardKey.keyR);
+    await tester.pump();
+    expect(find.text('2'), findsOneWidget, reason: 'two half-second beats');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(audio.captures, 1, reason: 'recording after 1 s');
+    await settleRound(tester);
+
+    expect(find.text('Timing · 1 s'), findsOneWidget);
+    await tester.tap(find.text('Timing · 1 s'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Off: record at once'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('studio.countdownMs'), 0);
+    expect(find.text('Timing · no count'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.keyR);
+    await tester.pump();
+    expect(audio.captures, 2, reason: 'no countdown: recording at once');
+    await settleRound(tester);
     await unmountApp(tester);
   });
 

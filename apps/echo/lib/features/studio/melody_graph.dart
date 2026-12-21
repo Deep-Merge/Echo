@@ -123,11 +123,16 @@ class _MelodyGraphState extends State<MelodyGraph> {
           final melodyShown = !st.concealed && (st.hint(Hint.melody) || overlay != null);
           final labelTop = scaler.scale(28) + melodyPlotHeight;
 
+          // What you practise; a long one is shown a part at a time.
           String title() {
-            final ga = s.groupOf(a), gb = s.groupOf(b - 1);
-            if (a == 0 && b == s.words.length) return 'Whole sentence';
-            if (ga == gb) return 'Thought group ${ga + 1} of ${s.groups.length}';
-            return 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
+            final u = widget.unit;
+            final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
+            final what = u.first == 0 && u.end == s.words.length
+                ? 'Whole sentence'
+                : ga == gb
+                    ? 'Thought group ${ga + 1} of ${s.groups.length}'
+                    : 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
+            return pages.length > 1 ? '$what · part ${page + 1} of ${pages.length}' : what;
           }
 
           int wordAtX(double x) {

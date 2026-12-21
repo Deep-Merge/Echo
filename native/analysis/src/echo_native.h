@@ -92,6 +92,10 @@ ECHO_API float echo_input_noise_floor_db(void);  // tracked while not recording
 // Opens the input if needed. trailing_silence_us <= 0 uses 700 ms.
 ECHO_API int32_t echo_capture_start_ex(int32_t slot, int32_t flags, int64_t trailing_silence_us);
 ECHO_API int32_t echo_capture_start(int32_t slot);  // = _ex(slot, 0, 0)
+// As _ex. expected_speech_us > 0: until that much speech is heard, a pause
+// ends the take only after 2.5 s (someone reading a long sentence pauses).
+ECHO_API int32_t echo_capture_start_ex2(int32_t slot, int32_t flags, int64_t trailing_silence_us,
+                                        int64_t expected_speech_us);
 // Finishes the take into its slot (also after an auto stop or the limit).
 ECHO_API int32_t echo_capture_stop(void);
 ECHO_API int32_t echo_is_capturing(void);        // 1 while samples are appended

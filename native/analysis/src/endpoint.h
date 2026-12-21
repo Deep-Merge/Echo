@@ -15,6 +15,11 @@ struct EndpointConfig {
   double frame_ms = 10.0;
   double min_speech_ms = 300.0;       // speech needed before an end can fire
   double trailing_silence_ms = 700.0; // silence that ends the take
+  // Speech the take is expected to hold (0: unknown). Until that much has been
+  // heard, a pause is someone reading on, and only `hesitation_ms` of silence
+  // ends the take.
+  double expected_speech_ms = 0.0;
+  double hesitation_ms = 2500.0;
   double onset_ms = 30.0;             // consecutive loud frames that open speech
   double speech_above_floor_db = 12.0;
   double release_above_floor_db = 6.0;  // hysteresis: stays speech until below this

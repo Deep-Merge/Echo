@@ -737,6 +737,10 @@ float echo_input_level_db(void) { return g.input_level_db.load(std::memory_order
 float echo_input_noise_floor_db(void) { return g.noise_floor_db.load(std::memory_order_relaxed); }
 
 int32_t echo_capture_start_ex(int32_t slot, int32_t flags, int64_t trailing_silence_us) {
+  return echo_capture_start_ex2(slot, flags, trailing_silence_us, 0);
+}
+
+int32_t echo_capture_start_ex2(int32_t slot, int32_t flags, int64_t trailing_silence_us, int64_t expected_speech_us) {
   std::lock_guard<std::mutex> lock(g_api_mutex);
   if (!g.initialized) return fail("Engine not initialized.");
   if (!valid_slot(slot)) return fail("Invalid slot.");
@@ -750,6 +754,7 @@ int32_t echo_capture_start_ex(int32_t slot, int32_t flags, int64_t trailing_sile
   echo::EndpointConfig ec;
   ec.sample_rate = kRate;
   if (trailing_silence_us > 0) ec.trailing_silence_ms = static_cast<double>(trailing_silence_us) / 1000.0;
+  if (expected_speech_us > 0) ec.expected_speech_ms = static_cast<double>(expected_speech_us) / 1000.0;
   g.capturing.store(false);
   while (g.capture_cb_active.load() > 0) std::this_thread::yield();
   g.endpointer = echo::Endpointer(ec);

@@ -25,8 +25,9 @@ abstract class StudioAudio {
   PlayPosition position();
 
   /// Records into the take slot until speech is followed by
-  /// [trailingSilenceUs] of silence, or [stopCapture].
-  void startCapture({int trailingSilenceUs = 700000});
+  /// [trailingSilenceUs] of silence, or [stopCapture]. Until
+  /// [expectedSpeechUs] of speech is heard, only a 2.5 s pause ends it.
+  void startCapture({int trailingSilenceUs = 700000, int expectedSpeechUs = 0});
   void stopCapture();
   bool get isCapturing;
 
@@ -77,12 +78,12 @@ class EngineStudioAudio implements StudioAudio {
   PlayPosition position() => _e.position();
 
   @override
-  void startCapture({int trailingSilenceUs = 700000}) {
+  void startCapture({int trailingSilenceUs = 700000, int expectedSpeechUs = 0}) {
     _e.stop();
     if (!_e.isInputOpen) _e.openInput();
     _take = null;
     _takeLoad = null;
-    _e.startCapture(Slot.take, autoStop: true, trailingSilenceUs: trailingSilenceUs);
+    _e.startCapture(Slot.take, autoStop: true, trailingSilenceUs: trailingSilenceUs, expectedSpeechUs: expectedSpeechUs);
   }
 
   @override

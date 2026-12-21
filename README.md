@@ -135,11 +135,13 @@ Mouse: click a word (in the script or under the graph) to hear it with 150 ms ar
 
 Hints (the **Hints** menu): stress, pauses, and rise and fall can each be switched off, and the choice is remembered. With rise and fall off, the original's pitch line stays hidden until you record; a take is always compared on both lines, whatever the hints.
 
+Recording: **Timing** sets the countdown (off, 0.5–3 s; 1 s by default, remembered) and the gap between repeats. A take ends 0.7 s after you stop speaking, but only once you've said about half of what the original says; before that, a pause counts as reading on, and only 2.5 s of silence (or `R`) ends it.
+
 Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 176 Flutter tests and 93 worker tests pass; the Windows debug build runs.
+- 177 Flutter tests and 93 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 
