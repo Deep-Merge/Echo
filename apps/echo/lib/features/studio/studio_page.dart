@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingMode, OrderingTerm, Value;
 import 'package:echo_native/echo_native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -28,23 +28,44 @@ import 'transport_bar.dart';
 
 String studioPath(String lessonId) => '${Destination.studio.path}/$lessonId';
 
-/// Studio: practice one lesson, or a pointer to the Library when none is open.
-class StudioPage extends StatelessWidget {
+/// The lesson the Studio item in the sidebar opens: the one practised or
+/// opened most recently, else the newest that can be practised.
+final resumeLessonProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final db = ref.watch(databaseProvider);
+  final row = await (db.select(db.lessons)
+        ..where((l) => l.status.isIn(const ['ready', 'needs_review']))
+        ..orderBy([
+          (l) => OrderingTerm(expression: l.lastOpenedAt, mode: OrderingMode.desc), // NULLs last
+          (l) => OrderingTerm(expression: l.createdAt, mode: OrderingMode.desc),
+        ])
+        ..limit(1))
+      .getSingleOrNull();
+  return row?.id;
+});
+
+/// Studio: practice one lesson. Opened from the sidebar (no lesson named)
+/// it resumes the last lesson; only with no lesson at all does it point to
+/// the Library.
+class StudioPage extends ConsumerWidget {
   const StudioPage({super.key, this.lessonId});
   final String? lessonId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (lessonId != null) return StudioScreen(lessonId: lessonId!);
+    final resume = ref.watch(resumeLessonProvider);
+    if (resume.isLoading) return const SizedBox.shrink();
+    final id = resume.value;
+    if (id != null) return StudioScreen(key: ValueKey(id), lessonId: id);
     return PageScaffold(
       title: 'Studio',
-      subtitle: 'Listen, imitate and compare, one speaking group at a time.',
+      subtitle: 'Listen, imitate and compare, one sentence at a time.',
       child: EmptyState(
         icon: LucideIcons.audioWaveform,
-        title: 'Open a lesson to practice',
+        title: 'No lesson to practice yet',
         message:
-            'Choose a lesson from the Library. Each phrase appears with its pitch curve '
-            'directly under the words, so you can see and hear the melody together.',
+            'Import a clip in the Library. The Studio then opens the lesson you practised last, '
+            'with the melody of each sentence under its words.',
         actions: [
           EchoButton(
             label: 'Go to Library',
@@ -110,6 +131,11 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     super.initState();
     _audio = ref.read(studioAudioProvider);
     _ticker = createTicker((_) => _tick());
+    // Remembered, so the Studio item in the sidebar comes back to this lesson.
+    final db = ref.read(databaseProvider);
+    (db.update(db.lessons)..where((l) => l.id.equals(widget.lesson.lessonId)))
+        .write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc())))
+        .ignore();
   }
 
   @override

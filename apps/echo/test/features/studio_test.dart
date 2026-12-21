@@ -5,7 +5,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:echo/app/app.dart';
+import 'package:echo/app/destinations.dart';
+import 'package:echo/data/db/database.dart' show LessonsCompanion;
 import 'package:echo/design/components/components.dart';
 import 'package:echo/features/studio/coach_panel.dart';
 import 'package:echo/features/studio/melody_graph.dart';
@@ -91,6 +94,37 @@ Future<void> settleRound(WidgetTester tester) async {
 
 void main() {
   setUpAll(loadGoldenFonts);
+
+  testWidgets('Studio in the sidebar resumes the last lesson, not an empty page', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final data = TestData();
+    await seedStudioLesson(data);
+    await seedStudioLesson(data, id: 'L2', title: 'Second lesson');
+    final db = data.db;
+    await (db.update(db.lessons)..where((l) => l.id.equals('L1'))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.utc(2026, 12, 20))));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
+      child: EchoApp(initialLocation: Destination.studio.path),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No lesson to practice yet'), findsNothing);
+    expect(find.text('Sentence 1 of 2'), findsOneWidget);
+    expect(find.textContaining('MORNING STAND-UP'), findsOneWidget, reason: 'L1 was opened last, so it beats the newer-made L2');
+    await unmountApp(tester);
+  });
+
+  testWidgets('Studio with no lessons points to the Library', (tester) async {
+    final data = TestData();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio())],
+      child: EchoApp(initialLocation: Destination.studio.path),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No lesson to practice yet'), findsOneWidget);
+    await unmountApp(tester);
+  });
 
   testWidgets('an Echo round: listen twice, record, one cue anchored to the right word', (tester) async {
     final (data, audio, analyzed) = await pumpStudio(tester, take: fallingMorning);
