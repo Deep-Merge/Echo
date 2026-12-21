@@ -43,13 +43,23 @@ class StudioScript extends StatelessWidget {
       valueListenable: playhead,
       builder: (context, t, _) {
         final now = t == null || !state.playing ? null : _wordAt(s, t);
+        // Each word with its marks is one piece that wraps as a whole;
+        // hyphen halves ("long" "-term") stay together on one line.
+        final pieces = <Widget>[];
+        var run = <Widget>[];
+        for (var i = 0; i < s.words.length; i++) {
+          final join = i + 1 < s.words.length && (s.words[i + 1].text.startsWith('-') || s.words[i].text.endsWith('-'));
+          run.addAll(_word(context, s, marks, i, now, joinNext: join));
+          if (!join) {
+            pieces.add(Row(mainAxisSize: MainAxisSize.min, children: run));
+            run = [];
+          }
+        }
         return Wrap(
           spacing: 0,
           runSpacing: 2,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (var i = 0; i < s.words.length; i++) ..._word(context, s, marks, i, now),
-          ],
+          children: pieces,
         );
       },
     );
@@ -65,7 +75,7 @@ class StudioScript extends StatelessWidget {
     return k;
   }
 
-  List<Widget> _word(BuildContext context, StudioSentence s, SentenceMarks marks, int i, int? now) {
+  List<Widget> _word(BuildContext context, StudioSentence s, SentenceMarks marks, int i, int? now, {bool joinNext = false}) {
     final p = context.echo.palette;
     final concealed = state.concealed;
     final inUnit = i >= unit.first && i < unit.end;
@@ -75,6 +85,8 @@ class StudioScript extends StatelessWidget {
     final g = s.groupOf(i);
     return [
       _ScriptWord(
+        joinedLeft: i > 0 && (s.words[i].text.startsWith('-') || s.words[i - 1].text.endsWith('-')),
+        joinedRight: joinNext && ending == null && !pause,
         text: s.words[i].text,
         inUnit: inUnit,
         upcoming: inUnit && now != null && i > now,
@@ -112,7 +124,7 @@ class StudioScript extends StatelessWidget {
             ]),
           ),
         )
-      else
+      else if (!joinNext)
         SizedBox(width: MediaQuery.textScalerOf(context).scale(4)),
     ];
   }
@@ -130,8 +142,12 @@ class _ScriptWord extends StatefulWidget {
     required this.ending,
     required this.onTap,
     required this.onDoubleTap,
+    this.joinedLeft = false,
+    this.joinedRight = false,
   });
 
+  /// Half of a hyphenated word: no padding where the halves meet.
+  final bool joinedLeft, joinedRight;
   final String text;
   final bool inUnit;
   final bool upcoming;
@@ -195,7 +211,7 @@ class _ScriptWordState extends State<_ScriptWord> {
           onDoubleTap: widget.onDoubleTap,
           child: AnimatedContainer(
             duration: echo.motion(Motion.fast),
-            padding: const EdgeInsets.symmetric(horizontal: 3),
+            padding: EdgeInsets.only(left: widget.joinedLeft ? 0 : 3, right: widget.joinedRight ? 0 : 3),
             decoration: BoxDecoration(
               color: widget.current
                   ? p.reference.withValues(alpha: 0.22)

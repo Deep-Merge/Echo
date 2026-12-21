@@ -158,7 +158,8 @@ void main() {
     await pumpStudio(tester, take: fallingMorning);
     double graphHeight() => tester.getSize(find.byType(MelodyGraph)).height;
     double labelSize() => tester.widget<Text>(onStage('morning,')).style!.fontSize!;
-    final (h100, f100) = (graphHeight(), labelSize());
+    double scriptHeight() => tester.getSize(inScript('morning,')).height;
+    final (h100, f100, s100) = (graphHeight(), labelSize(), scriptHeight());
     expect(find.text('100%'), findsOneWidget);
 
     await key(tester, LogicalKeyboardKey.minus, control: true);
@@ -167,6 +168,7 @@ void main() {
     expect(find.text('75%'), findsOneWidget);
     expect(graphHeight(), lessThan(h100));
     expect(labelSize(), lessThan(f100));
+    expect(scriptHeight(), lessThan(s100 * 0.8), reason: 'the sentence above the graph shrinks with it');
 
     await tester.tap(find.byTooltip('Zoom in (Ctrl +)'));
     await tester.pumpAndSettle();
@@ -178,6 +180,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('100%'), findsOneWidget);
     expect(graphHeight(), h100);
+    await unmountApp(tester);
+  });
+
+  testWidgets('hyphen halves from the transcript stay on one line', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final data = TestData();
+    await seedStudioLesson(data);
+    // As the recogniser sometimes splits "long-term": "long" + "-term".
+    await data.db.customStatement("UPDATE segments SET text = '-morning,' WHERE type = 'word' AND text = 'morning,'");
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
+      child: EchoApp(initialLocation: studioPath('L1')),
+    ));
+    await tester.pumpAndSettle();
+    final a = tester.getRect(inScript('Good')), b = tester.getRect(inScript('-morning,'));
+    expect(b.center.dy, a.center.dy);
+    expect(b.left - a.right, lessThan(2), reason: 'no word gap between the halves');
     await unmountApp(tester);
   });
 

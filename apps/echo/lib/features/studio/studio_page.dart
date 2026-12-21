@@ -281,7 +281,13 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         // Wide: the assessment gets its own column beside the graph.
                         final wide = box.maxWidth >= context.scaled(1080);
                         final main = <Widget>[
-                          StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
+                          // The sentence follows the graph's zoom: smaller to see more at once.
+                          MediaQuery(
+                            data: MediaQuery.of(context).copyWith(
+                              textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * st.graphZoom),
+                            ),
+                            child: StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
+                          ),
                           if (st.hints.isNotEmpty && !st.concealed) ...[
                             const SizedBox(height: Space.x3),
                             ScriptLegend(hints: st.hints),
