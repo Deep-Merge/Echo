@@ -2,7 +2,7 @@
 
 English pronunciation and intonation practice. Specification: [_docs/Echo-Specification.md](_docs/Echo-Specification.md).
 
-**Current stage: D3 lesson pipeline (import, Library, Editor) done; D4 Studio in progress.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
+**Current stage: D4 Studio v1 built; waiting on a real-microphone check before D4 is closed.** Windows desktop only; Android is deferred. Plan: [_docs/Implementation-Plan.md](_docs/Implementation-Plan.md).
 
 ## Layout
 
@@ -111,6 +111,40 @@ Not yet verified / known limitations:
 - No pitch-preserving speed change (planned: Signalsmith Stretch, MIT).
 - M4A/MP4 are not supported in the audio lab (miniaudio decodes WAV, MP3 and FLAC). Lesson import (D3) decodes them in the worker.
 - Microphone access on Windows follows Settings → Privacy → Microphone; a denial shows as a capture error.
+
+## D4 status (2026-12-20)
+
+Practise a lesson: **Library → open a lesson** (lessons with flagged words open in the Editor first). Keys in the Studio:
+
+| Key | Action |
+|---|---|
+| `Space` | Play / stop the group or loop |
+| `Enter` | Try again: the mode's whole round (Echo: listen ×2, gap, countdown, record) |
+| `R` | Record now (stop while recording) |
+| `A` | Original → mine → both |
+| `L` | Loop the selection |
+| `←` / `→`, `↑` / `↓` | Previous / next group, sentence |
+| `1`–`5` | Repeat ×1, ×2, ×3, ×5, loop |
+| `[` / `]` | Slower / faster (0.5–1.25×, pitch kept) |
+| `S` | Shape / Timing view |
+| `H` | Hide hints |
+| `Esc` | Cancel (a take being recorded is discarded) or clear the loop |
+| `Ctrl Z` | Undo the last take |
+
+Mouse: click a word to hear it with 150 ms around it; drag across words to loop them; double-click to repeat a group; `Ctrl` + wheel zooms; hover reads time and relative pitch.
+
+Verified on this PC:
+
+- Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
+- `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
+- 165 Flutter tests and 93 worker tests pass; the Windows debug build runs.
+
+Not yet verified:
+
+- **A real take through the microphone in the Studio.** Every engine call the Studio makes (`startCapture` with auto-stop, `saveWav`, `analyzeFull`, `playPlan` across both slots) is exercised by the Audio lab, but not in this sequence.
+- Coaching thresholds are first guesses, versioned as `compare-1`; they need checking against real takes before category scores (ADR-0004).
+- Gate D4-B (DTW against piecewise-linear) can't run without human ratings; ADR-0006 proposes shipping piecewise-linear. ADR-0008 (comparison in Dart) is proposed.
+- Scrubbing by dragging the playhead, and fall-rise marks, are not built.
 
 ## D3 status (2026-12-18)
 
