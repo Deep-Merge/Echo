@@ -309,10 +309,17 @@ class _WaveformPainter extends CustomPainter {
 
     // Word lane.
     canvas.drawRect(Rect.fromLTRB(0, waveH, size.width, size.height), Paint()..color = lane);
+    final flat = [for (final grp in sent.groups) ...grp];
+    var k = -1;
     for (var g = 0; g < sent.groups.length; g++) {
       for (var i = 0; i < sent.groups[g].length; i++) {
         final word = sent.groups[g][i];
+        k++;
         final l = x(word.startUs), r = x(word.endUs);
+        // A label may also use half the silence on each side; neighbouring
+        // slots never overlap.
+        final slotL = k == 0 ? l : math.min(l, x((flat[k - 1].endUs + word.startUs) ~/ 2));
+        final slotR = k == flat.length - 1 ? r : math.max(r, x((word.endUs + flat[k + 1].startUs) ~/ 2));
         final isSel = selected == (g, i);
         if (isSel) {
           canvas.drawRect(Rect.fromLTRB(l, 0, r, size.height), Paint()..color = line.withValues(alpha: 0.12));
@@ -324,9 +331,15 @@ class _WaveformPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
           maxLines: 1,
           ellipsis: '…',
-        )..layout(maxWidth: math.max(0, r - l - 4));
+        )..layout(maxWidth: math.max(0, slotR - slotL - 4));
         final ty = waveH + (WaveformEditor.labelLane - tp.height) / 2;
-        tp.paint(canvas, Offset(l + (r - l - tp.width) / 2, ty));
+        // Even "…" can be wider than a very short word's slot (TextPainter
+        // keeps one glyph); then show no label rather than overprint the
+        // neighbour. The selected word is named under the toolbar.
+        if (tp.width <= slotR - slotL - 2) {
+          final tx = (l + (r - l - tp.width) / 2).clamp(slotL + 2, math.max(slotL + 2, slotR - 2 - tp.width)).toDouble();
+          tp.paint(canvas, Offset(tx, ty));
+        }
         if (word.uncertain) _wavy(canvas, l + 2, r - 2, ty + tp.height + 1, caution);
       }
     }

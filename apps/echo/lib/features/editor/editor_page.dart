@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../studio/studio_page.dart' show studioPath;
 import '../../app/destinations.dart';
 import '../../data/database_provider.dart';
 import '../../data/lessons/lesson_document.dart';
@@ -231,6 +232,18 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
   /// Leaving is guarded by [confirmLeaveEditor] on the route.
   void _back(EditorState? st) => context.go(Destination.library.path);
 
+  /// Saves pending edits (practice uses the saved lesson), then opens the
+  /// Studio. Unchecked words don't block practice.
+  Future<void> _practice() async {
+    final st = ref.read(editorProvider(widget.lessonId)).value;
+    if (st == null || st.saving) return;
+    if (st.dirty) {
+      await _save();
+      if (!mounted || (ref.read(editorProvider(widget.lessonId)).value?.dirty ?? true)) return;
+    }
+    if (mounted) context.go(studioPath(widget.lessonId));
+  }
+
   // ------------------------------------------------------------ build
 
   @override
@@ -257,9 +270,15 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
         EchoButton(
           label: st?.saving == true ? 'Saving…' : 'Save',
           icon: LucideIcons.save,
-          variant: EchoButtonVariant.primary,
+          variant: EchoButtonVariant.secondary,
           shortcut: 'Ctrl S',
           onPressed: st != null && st.dirty && !st.saving ? _save : null,
+        ),
+        EchoButton(
+          label: 'Practice',
+          icon: LucideIcons.mic,
+          variant: EchoButtonVariant.primary,
+          onPressed: st != null && !st.saving && st.doc.sentences.isNotEmpty ? _practice : null,
         ),
       ],
       child: async.when(

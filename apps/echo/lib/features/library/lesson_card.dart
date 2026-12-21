@@ -19,6 +19,8 @@ class LessonCard extends ConsumerWidget {
     required this.lesson,
     this.job,
     this.onOpen,
+    this.onPractice,
+    this.onEdit,
     this.onRetry,
     this.onCancel,
     this.onRename,
@@ -35,6 +37,10 @@ class LessonCard extends ConsumerWidget {
   /// Live progress from the job runner, when this lesson is being prepared.
   final JobView? job;
   final VoidCallback? onOpen;
+
+  /// Straight to the Studio, even with words still to check.
+  final VoidCallback? onPractice;
+  final VoidCallback? onEdit;
   final VoidCallback? onRetry;
   final VoidCallback? onCancel;
   final VoidCallback? onRename;
@@ -173,7 +179,8 @@ class LessonCard extends ConsumerWidget {
   Widget _menu(BuildContext context) {
     final p = context.echo.palette;
     final items = <(String, IconData, VoidCallback?)>[
-      if (lesson.openable) ('Open editor', LucideIcons.squarePen, onOpen),
+      if (lesson.openable) ('Practice', LucideIcons.mic, onPractice),
+      if (lesson.openable) ('Open editor', LucideIcons.squarePen, onEdit),
       if (lesson.preparing) ('Cancel import', LucideIcons.circleX, onCancel),
       if (lesson.failed) ('Try again', LucideIcons.rotateCw, onRetry),
       ('Rename', LucideIcons.pencilLine, onRename),

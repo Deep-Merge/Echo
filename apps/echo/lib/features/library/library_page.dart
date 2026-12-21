@@ -124,6 +124,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             lesson: l,
                             job: job,
                             onOpen: () => _open(l),
+                            onPractice: () => _open(l, practice: true),
+                            onEdit: () => _open(l, practice: false),
                             onRetry: jobId == null ? null : () => runner.retry(jobId),
                             onCancel: jobId == null ? null : () => runner.cancel(jobId),
                             onRename: () => _rename(l),
@@ -154,11 +156,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         ],
       );
 
-  Future<void> _open(LessonSummary l) async {
+  /// [practice]: true opens the Studio, false the Editor, null the default
+  /// (the Editor while words are flagged, else the Studio).
+  Future<void> _open(LessonSummary l, {bool? practice}) async {
     final db = ref.read(databaseProvider);
     await (db.update(db.lessons)..where((x) => x.id.equals(l.id))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc())));
     // Lessons with flagged words open in the editor first; the rest go to practice.
-    if (mounted) context.go(l.needsReview ? editorPath(l.id) : studioPath(l.id));
+    if (mounted) context.go((practice ?? !l.needsReview) ? studioPath(l.id) : editorPath(l.id));
   }
 
   Future<void> _rename(LessonSummary l) async {

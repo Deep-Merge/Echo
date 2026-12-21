@@ -19,6 +19,7 @@ import 'package:echo/features/library/lesson_card.dart';
 import 'package:echo/features/library/library_data.dart';
 import 'package:echo/features/library/library_page.dart';
 import 'package:echo/features/new_lesson/new_lesson_dialog.dart';
+import 'package:echo/features/studio/studio_page.dart';
 import 'package:echo/platform/worker/worker_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -348,6 +349,55 @@ void main() {
     await tester.tap(find.text('Leave'));
     await tester.pumpAndSettle();
     expect(find.text('Morning stand-up'), findsOneWidget, reason: 'back in the Library');
+    await unmountApp(tester);
+  });
+
+  testWidgets('Practice from the editor saves first, then opens the Studio', (tester) async {
+    final data = await pumpApp(tester, editorPath('L1'), seed: (d) async {
+      await seedLibrary(d.db);
+      d.paths.jobDir('J1').createSync(recursive: true);
+      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
+            id: 'J1',
+            operation: 'import',
+            inputHash: 'abc',
+            pipelineVersion: 'd3.1',
+            stage: 'ready',
+            lessonId: const Value('L1'),
+            updatedAt: DateTime.utc(2026, 12, 17),
+          ));
+    });
+    await tester.tap(find.text('All look right'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Practice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsNothing, reason: 'saved, so nothing to lose');
+    expect(find.byType(StudioPage), findsOneWidget);
+    expect(find.text('EDITOR'), findsNothing);
+    final lesson = await (data.db.select(data.db.lessons)..where((l) => l.id.equals('L1'))).getSingle();
+    expect(lesson.status, 'ready', reason: 'the checked words were saved');
+    await tester.pump(const Duration(seconds: 5)); // toast
+    await unmountApp(tester);
+  });
+
+  testWidgets('card menu: Practice and Open editor go where they say', (tester) async {
+    await pumpApp(tester, '/library', seed: (d) => seedLibrary(d.db), jobs: preparing);
+    Future<void> menu(String title, String item) async {
+      final card = find.ancestor(of: find.text(title), matching: find.byType(LessonCard));
+      await tester.tap(find.descendant(of: card, matching: find.byTooltip('More')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    // L1 has no words to check: its default is practice, but the menu can still edit it.
+    await menu('Morning stand-up', 'Open editor');
+    expect(find.text('EDITOR'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Library'));
+    await tester.pumpAndSettle();
+
+    // L2 has words to check: its default is the editor, but the menu can practice it.
+    await menu('Interview — opening questions', 'Practice');
+    expect(find.byType(StudioPage), findsOneWidget);
     await unmountApp(tester);
   });
 }
