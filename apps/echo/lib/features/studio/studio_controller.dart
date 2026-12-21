@@ -165,6 +165,8 @@ class StudioState {
   final (int, int)? loop;
   final PracticeMode mode;
   final Phase phase;
+
+  /// What is playing (with [playing]): the original, my take, or both.
   final PlaySource source;
 
   /// Plays per press; 0 repeats until stopped.
@@ -457,10 +459,8 @@ class StudioController extends Notifier<StudioState> {
     state = state.copyWith(mode: m, buildStep: 0, loop: null);
   }
 
-  void setSource(PlaySource s) => state = state.copyWith(source: s);
 
   /// A: original -> mine -> both.
-  void cycleSource() => setSource(PlaySource.values[(state.source.index + 1) % PlaySource.values.length]);
 
   void setRepeats(int n) => state = state.copyWith(repeats: n);
 
@@ -545,9 +545,9 @@ class StudioController extends Notifier<StudioState> {
 
   // --- playback -----------------------------------------------------------------
 
-  void _watchPlayback() {
+  void _watchPlayback(PlaySource from) {
     _playWatch?.cancel();
-    state = state.copyWith(playing: true);
+    state = state.copyWith(playing: true, source: from);
     _playWatch = Timer.periodic(poll, (t) {
       if (_audio?.isPlaying ?? false) return;
       t.cancel();
@@ -557,7 +557,7 @@ class StudioController extends Notifier<StudioState> {
 
   /// Plays once the lesson audio (and [takePath], if given) is loaded;
   /// dropped if the learner moved on meanwhile.
-  Future<void> _play(List<PlayItem> items, {int repeats = 1, String? takePath}) async {
+  Future<void> _play(List<PlayItem> items, {int repeats = 1, String? takePath, PlaySource? from}) async {
     final a = _audio;
     if (a == null || items.isEmpty) return;
     final token = _token;
@@ -569,31 +569,54 @@ class StudioController extends Notifier<StudioState> {
     }
     if (token != _token || !ref.mounted) return;
     a.playPlan(items, repeats: repeats, gapUs: state.gapMs * 1000);
-    _watchPlayback();
+    _watchPlayback(from ?? (takePath == null ? PlaySource.original : PlaySource.mine));
   }
 
-  /// Space: play the unit (or the loop) from the chosen source; stop if playing.
-  void togglePlay() {
-    if (state.playing) return stop();
+  /// Space (original), Shift Space (mine), A (both): play the sentence or
+  /// the loop; pressing the one that is playing stops it.
+  void togglePlay([PlaySource from = PlaySource.original]) {
+    if (state.playing) {
+      final same = state.source == from;
+      stop();
+      if (same) return;
+    }
     if (state.busy) return;
-    play();
+    play(from);
   }
 
-  void play() {
+  /// The part of [take] that says the reference span [s]–[e], through the
+  /// comparison's time map; null when the take can't be lined up.
+  (int, int)? takeSpanOf(TakeResult take, int s, int e) {
+    final map = take.comparison.timeMap;
+    if (map != null && !map.isEmpty) {
+      final a = map.refToTake(s), b = map.refToTake(e);
+      return b > a ? (math.max(0, a), b) : null;
+    }
+    final heard = take.content?.heard;
+    if (heard == null || heard.isEmpty) return null;
+    final shift = heard.first.word.startUs - wordsOf(take.unit).first.startUs;
+    return (math.max(0, s + shift), e + shift);
+  }
+
+  void play([PlaySource from = PlaySource.original]) {
     final a = _audio;
     if (a == null) return;
     final (s, e) = state.loop ?? spanOf(unit);
     final take = latestTake;
     final original = PlayItem(Slot.reference, startUs: s, endUs: e);
-    const mine = PlayItem(Slot.take);
-    final items = take == null
-        ? [original]
-        : switch (state.source) {
-            PlaySource.original => [original],
-            PlaySource.mine => [mine],
-            PlaySource.both => [original, mine],
-          };
-    _play(items, repeats: state.repeats, takePath: take != null && state.source != PlaySource.original ? take.path : null);
+    // My take: all of it, or with a loop the same words in it.
+    PlayItem? mine;
+    if (take != null) {
+      final span = state.loop == null ? null : takeSpanOf(take, s, e);
+      mine = span == null ? const PlayItem(Slot.take) : PlayItem(Slot.take, startUs: span.$1, endUs: span.$2);
+    }
+    if (mine == null && from != PlaySource.original) return;
+    final items = switch (from) {
+      PlaySource.original => [original],
+      PlaySource.mine => [mine!],
+      PlaySource.both => [original, mine!],
+    };
+    _play(items, repeats: state.repeats, takePath: from == PlaySource.original ? null : take!.path, from: from);
   }
 
   void stop() {
@@ -660,7 +683,7 @@ class StudioController extends Notifier<StudioState> {
       s == null || e == null
           ? const PlayItem(Slot.take)
           : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
-    ], takePath: take.path);
+    ], takePath: take.path, from: PlaySource.both);
   }
 
   // --- practice flow ------------------------------------------------------------

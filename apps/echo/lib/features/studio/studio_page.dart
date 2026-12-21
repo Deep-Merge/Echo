@@ -196,8 +196,9 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
 
     final bindings = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.space): ctl.togglePlay,
+      const SingleActivator(LogicalKeyboardKey.space, shift: true): () => ctl.togglePlay(PlaySource.mine),
       const SingleActivator(LogicalKeyboardKey.keyR): ctl.record,
-      const SingleActivator(LogicalKeyboardKey.keyA): ctl.cycleSource,
+      const SingleActivator(LogicalKeyboardKey.keyA): () => ctl.togglePlay(PlaySource.both),
       const SingleActivator(LogicalKeyboardKey.keyL): () {
         if (st.loop == null) ctl.setLoop(ctl.spanOf(ctl.unit));
         ctl.setRepeats(0);
@@ -414,6 +415,24 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                 TextSpan(text: ' of ${lesson.sentences.length}', style: echo.text.displaySmall.copyWith(color: p.textTertiary)),
               ])),
               if (speaker != null) Pill(speaker, dot: true),
+              // Sentence by sentence, next to where it says which one.
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                EchoButton(
+                  label: 'Previous',
+                  icon: LucideIcons.chevronLeft,
+                  size: EchoButtonSize.small,
+                  tooltip: 'Previous sentence (←)',
+                  onPressed: st.busy || st.sentence == 0 ? null : () => ctl.stepSentence(-1),
+                ),
+                const SizedBox(width: Space.x2),
+                EchoButton(
+                  label: 'Next',
+                  trailingIcon: LucideIcons.chevronRight,
+                  size: EchoButtonSize.small,
+                  tooltip: 'Next sentence (→)',
+                  onPressed: st.busy || st.sentence >= lesson.sentences.length - 1 ? null : () => ctl.stepSentence(1),
+                ),
+              ]),
             ]),
           ]),
         ),

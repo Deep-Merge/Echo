@@ -34,17 +34,6 @@ class TransportBar extends StatelessWidget {
     final recording = state.phase == Phase.capture;
 
     final settings = [
-      if (hasTake)
-        SegmentedControl<PlaySource>(
-          segments: PlaySource.values,
-          value: state.source,
-          labelBuilder: (s) => switch (s) {
-            PlaySource.original => 'Original',
-            PlaySource.mine => 'Mine',
-            PlaySource.both => 'Both',
-          },
-          onChanged: controller.setSource,
-        ),
       Row(mainAxisSize: MainAxisSize.min, children: [
         EchoIconButton(icon: LucideIcons.minus, tooltip: 'Slower ([)', onPressed: () => controller.stepSpeed(-1)),
         SizedBox(
@@ -56,17 +45,8 @@ class TransportBar extends StatelessWidget {
       TimingButton(state: state, controller: controller),
     ];
 
-    final playing = state.playing;
     final repeats = state.repeats;
-    final sentences = controller.lesson.sentences.length;
     final center = Row(mainAxisSize: MainAxisSize.min, children: [
-      EchoButton(
-        label: 'Previous',
-        icon: LucideIcons.chevronLeft,
-        tooltip: 'Previous sentence (←)',
-        onPressed: state.busy || state.sentence == 0 ? null : () => controller.stepSentence(-1),
-      ),
-      const SizedBox(width: Space.x3),
       EchoButton(
         label: repeats == 0 ? 'Repeating' : (repeats > 1 ? 'Repeat ×$repeats' : 'Repeat'),
         icon: LucideIcons.repeat,
@@ -75,25 +55,7 @@ class TransportBar extends StatelessWidget {
         onPressed: controller.toggleRepeat,
       ),
       const SizedBox(width: Space.x3),
-      Pressable(
-        onPressed: state.busy && !playing ? null : controller.togglePlay,
-        tooltip: playing ? 'Stop (Space)' : 'Play: ${controller.playScope().label} (Space)',
-        semanticLabel: playing ? 'Stop' : 'Play',
-        borderRadius: BorderRadius.circular(999),
-        pressScale: 0.95,
-        builder: (context, s) => AnimatedContainer(
-          duration: echo.motion(Motion.fast),
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: s.hovered ? p.surface3 : p.surface2,
-            border: Border.all(color: p.lineStrong),
-          ),
-          child: Icon(playing ? LucideIcons.square : LucideIcons.play,
-              size: 20, color: s.enabled ? p.textPrimary : p.textTertiary),
-        ),
-      ),
+      PlayPair(state: state, controller: controller, hasTake: hasTake),
       const SizedBox(width: Space.x3),
       EchoButton(
         label: recording ? 'Stop' : 'Record',
@@ -113,13 +75,6 @@ class TransportBar extends StatelessWidget {
           ),
         ),
       ],
-      const SizedBox(width: Space.x3),
-      EchoButton(
-        label: 'Next',
-        trailingIcon: LucideIcons.chevronRight,
-        tooltip: 'Next sentence (→)',
-        onPressed: state.busy || state.sentence >= sentences - 1 ? null : () => controller.stepSentence(1),
-      ),
       if (controller.playScope().narrowed) ...[
         const SizedBox(width: Space.x3),
         PlayScope(state: state, controller: controller),
@@ -270,6 +225,71 @@ class PlayScope extends StatelessWidget {
           Icon(LucideIcons.x, size: 14, color: p.textSecondary),
         ]),
       ),
+    );
+  }
+}
+
+/// Two play buttons side by side: the original, and my take. With a loop
+/// set, both play just those words (mine: the same words in my take).
+class PlayPair extends StatelessWidget {
+  const PlayPair({super.key, required this.state, required this.controller, required this.hasTake});
+  final StudioState state;
+  final StudioController controller;
+  final bool hasTake;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final scope = controller.playScope();
+    final what = scope.narrowed ? scope.label : 'the sentence';
+    Widget half(PlaySource from, String label, Color accent, {required bool enabled, required String tooltip, required BorderRadius radius}) {
+      final active = state.playing && state.source == from;
+      return Pressable(
+        onPressed: enabled && (!state.busy || active) ? () => controller.togglePlay(from) : null,
+        tooltip: active ? 'Stop' : tooltip,
+        semanticLabel: active ? 'Stop' : 'Play $label',
+        borderRadius: radius,
+        pressScale: 0.97,
+        builder: (context, s) => AnimatedContainer(
+          duration: echo.motion(Motion.fast),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            color: active ? accent.withValues(alpha: 0.16) : (s.hovered ? p.surface3 : null),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: s.enabled ? accent : p.surface3),
+              child: Icon(active ? LucideIcons.square : LucideIcons.play, size: 14, color: s.enabled ? p.bgBase : p.textTertiary),
+            ),
+            const SizedBox(width: Space.x2),
+            Text(active ? 'Stop' : label, style: echo.text.label.copyWith(color: s.enabled ? p.textPrimary : p.textTertiary)),
+          ]),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: p.lineStrong),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        half(PlaySource.original, 'Original', p.reference,
+            enabled: true,
+            tooltip: 'Play the original: $what (Space)',
+            radius: const BorderRadius.horizontal(left: Radius.circular(999))),
+        Container(width: 1, height: 28, color: p.lineStrong),
+        half(PlaySource.mine, 'Mine', p.learner,
+            enabled: hasTake,
+            tooltip: hasTake ? 'Play my take: $what (Shift Space) · A plays both' : 'Record a take first',
+            radius: const BorderRadius.horizontal(right: Radius.circular(999))),
+      ]),
     );
   }
 }

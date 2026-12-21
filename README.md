@@ -118,10 +118,11 @@ Practise a lesson: **Library → open a lesson** (lessons with flagged words ope
 
 | Key | Action |
 |---|---|
-| `Space` | Play / stop the group or loop |
+| `Space` | Play / stop the original: the sentence, or the loop (the **▶ Original** button) |
+| `Shift Space` | Play / stop my take: all of it, or with a loop the same words in it (the **▶ Mine** button) |
 | `Enter` | Try again: the mode's whole round (Echo: listen ×2, gap, countdown, record) |
 | `R` | Record now (stop while recording) |
-| `A` | Original → mine → both |
+| `A` | The original, then my take |
 | `L` | Loop the selection |
 | `←` / `→` | Previous / next sentence |
 | `↑` / `↓` | Previous / next thought group (back to the whole sentence after the last) |
@@ -146,7 +147,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 192 Flutter tests and 95 worker tests pass; the Windows debug build runs.
+- 193 Flutter tests and 95 worker tests pass; the Windows debug build runs.
 
 Not yet verified:
 

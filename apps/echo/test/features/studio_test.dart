@@ -20,6 +20,7 @@ import 'package:echo/features/studio/studio_controller.dart';
 import 'package:echo/features/studio/studio_page.dart';
 import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/features/studio/take_overlay.dart';
+import 'package:echo/features/studio/transport_bar.dart';
 import 'package:echo/platform/studio_audio.dart';
 import 'package:echo/practice/prosody.dart';
 import 'package:echo/practice/take_analysis.dart';
@@ -199,6 +200,41 @@ void main() {
     final a = tester.getRect(inScript('Good')), b = tester.getRect(inScript('-morning,'));
     expect(b.center.dy, a.center.dy);
     expect(b.left - a.right, lessThan(2), reason: 'no word gap between the halves');
+    await unmountApp(tester);
+  });
+
+  testWidgets('two play buttons: the original, and my take (with a loop, the same words in it)', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, take: fallingMorning);
+    Finder inPair(String t) => find.descendant(of: find.byType(PlayPair), matching: find.text(t));
+    final mine = find.byTooltip('Record a take first');
+    expect(mine, findsOneWidget, reason: 'nothing of mine to play yet');
+
+    await key(tester, LogicalKeyboardKey.enter);
+    await settleRound(tester);
+    audio.plans.clear();
+    await tester.tap(inPair('Mine'));
+    await tester.pump();
+    expect(audio.plans.single.$1.single.slot, Slot.take, reason: 'the whole take');
+    expect(inPair('Stop'), findsOneWidget, reason: 'the playing button turns into Stop');
+    await tester.tap(inPair('Stop'));
+    await tester.pump();
+
+    // Loop "morning," (0.6–1.1 s in the original): Mine plays just that part.
+    final ctl = ProviderScope.containerOf(tester.element(find.byType(StudioScreen))).read(studioControllerProvider('L1').notifier);
+    ctl.setLoop((600000, 1100000));
+    await tester.pump();
+    audio.plans.clear();
+    await tester.tap(inPair('Mine'));
+    await tester.pump();
+    final part = audio.plans.single.$1.single;
+    expect(part.slot, Slot.take);
+    expect(part.endUs - part.startUs, inInclusiveRange(300000, 900000), reason: 'about one word, not the whole take');
+
+    audio.plans.clear();
+    await tester.tap(inPair('Original'));
+    await tester.pump();
+    final orig = audio.plans.single.$1.single;
+    expect((orig.slot, orig.startUs, orig.endUs), (Slot.reference, 600000, 1100000));
     await unmountApp(tester);
   });
 
