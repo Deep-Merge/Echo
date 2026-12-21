@@ -396,7 +396,7 @@ class _MelodyPainter extends CustomPainter {
       if (c.refStartUs >= t0) {
         final tag = TextPainter(
           text: TextSpan(
-            text: 'Tip · ${dimensionLabel(c.category)}',
+            text: 'Tip · ${cueLabel(c.category)}',
             style: caption.copyWith(fontSize: 11, color: p.caution, fontWeight: FontWeight.w600),
           ),
           textDirection: TextDirection.ltr,

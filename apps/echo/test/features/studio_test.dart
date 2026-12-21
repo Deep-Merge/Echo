@@ -22,6 +22,7 @@ import 'package:echo/features/studio/studio_script.dart';
 import 'package:echo/features/studio/take_overlay.dart';
 import 'package:echo/features/studio/transport_bar.dart';
 import 'package:echo/platform/studio_audio.dart';
+import 'package:echo/practice/score.dart';
 import 'package:echo/practice/prosody.dart';
 import 'package:echo/practice/take_analysis.dart';
 import 'package:echo_native/echo_native.dart';
@@ -277,14 +278,20 @@ void main() {
     expect(File(analyzed.single.$1).existsSync(), isTrue);
 
     // Just 'morning' › Mine plays the same words from the take, with context.
+    await tester.ensureVisible(find.byTooltip('Hear ‘morning’ from your take'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hear ‘morning’ from your take'));
     await tester.pump();
     final mine = audio.lastPlan.single;
     expect((mine.slot, mine.startUs, mine.endUs), (Slot.take, 600000 - contextUs, 1100000 + contextUs));
     // Whole line › Mine plays the whole take; › Original the whole line.
+    await tester.ensureVisible(find.byTooltip('Hear your whole take'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hear your whole take'));
     await tester.pump();
     expect(audio.lastPlan.single, isA<PlayItem>().having((i) => i.slot, 'slot', Slot.take).having((i) => i.endUs, 'end', 0));
+    await tester.ensureVisible(find.byTooltip('Hear the whole line from the original'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hear the whole line from the original'));
     await tester.pump();
     final whole = audio.lastPlan.single;
@@ -398,8 +405,13 @@ void main() {
     expect(panel.left, greaterThan(graph.right), reason: 'to the right of the graph');
     expect(panel.top, lessThan(graph.bottom), reason: 'level with it, not under it');
     expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
-    expect(find.text('Work on · ‘morning’'), findsOneWidget, reason: 'melody: the word to work on');
-    expect(find.text('Matched · 3 of 3 words'), findsOneWidget);
+    expect(find.text('Work on ‘morning’'), findsOneWidget, reason: 'intonation: the word to work on');
+    expect(find.text('MATCH WITH THE ORIGINAL'), findsOneWidget, reason: 'an overall match');
+    expect(find.byType(ScoreBreakdown), findsOneWidget);
+    expect(find.text('FIX FIRST'), findsOneWidget);
+    for (final a in Aspect.values) {
+      expect(find.text(a.label), findsWidgets, reason: a.label);
+    }
     await unmountApp(tester);
   });
 

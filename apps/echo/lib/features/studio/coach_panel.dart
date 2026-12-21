@@ -6,6 +6,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/coach.dart';
 import '../../practice/compare.dart';
+import '../../practice/score.dart';
 import 'studio_controller.dart';
 
 const _dimensionLabels = {
@@ -21,9 +22,10 @@ const _dimensionLabels = {
 
 String dimensionLabel(Dimension d) => _dimensionLabels[d]!;
 
-/// Beside the graph on a wide window: what is happening now; after a take,
-/// the one thing to work on, then aspect by aspect what matched and what
-/// didn't, what went well, the other differences, and the evidence.
+/// Beside the graph on a wide window. Before a take: what to do, and what
+/// will be measured. After it: how close the take was (overall and for
+/// clarity, intonation, stress and rhythm), the one thing to fix first with
+/// its listening buttons, the rest to fix, what went well, and the evidence.
 class AssessmentPanel extends StatelessWidget {
   const AssessmentPanel({super.key, required this.state, required this.controller, required this.take});
 
@@ -56,17 +58,25 @@ class AssessmentPanel extends StatelessWidget {
         ],
         const SizedBox(height: Space.x6),
         SectionHeader('After your take'),
-        const SizedBox(height: Space.x2),
-        const Scorecard(take: null),
+        const SizedBox(height: Space.x3),
+        const ScoreBreakdown(score: null),
       ]);
     } else {
+      final score = scoreTake(t.comparison, t.coaching, content: t.content);
       final cue = t.coaching.primary;
+      final fixes = [if (!cue.positive) cue, ...t.coaching.more.where((q) => !q.positive)];
+      final good = [
+        if (cue.positive) cue,
+        ...t.coaching.matched.where((q) => q.observation != cue.observation),
+      ];
       children.addAll([
         if (state.notice != null) ...[
           Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
           const SizedBox(height: Space.x3),
         ],
-        _CueCard(cue: cue, controller: controller, primary: true),
+        ScoreHero(score: score),
+        const SizedBox(height: Space.x5),
+        ScoreBreakdown(score: score),
         if (t.content?.approximate ?? false) ...[
           const SizedBox(height: Space.x3),
           _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
@@ -76,30 +86,18 @@ class AssessmentPanel extends StatelessWidget {
           _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
         ],
         const SizedBox(height: Space.x6),
-        SectionHeader('Aspect by aspect'),
-        const SizedBox(height: Space.x2),
-        Scorecard(take: t),
-        if (t.coaching.matched.isNotEmpty) ...[
+        SectionHeader(cue.positive ? 'Next step' : 'Fix first'),
+        const SizedBox(height: Space.x3),
+        _CueCard(cue: cue, controller: controller, primary: true),
+        if (fixes.length > 1) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('Also to fix'),
+          for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false),
+        ],
+        if (good.isNotEmpty) ...[
           const SizedBox(height: Space.x6),
           SectionHeader('What you did well'),
-          for (final m in t.coaching.matched.take(4))
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x2),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(padding: const EdgeInsets.only(top: 2), child: Icon(LucideIcons.check, size: 16, color: p.success)),
-                const SizedBox(width: Space.x2),
-                Expanded(child: Text(m.observation, style: echo.text.bodySecondary)),
-              ]),
-            ),
-        ],
-        if (t.coaching.more.isNotEmpty) ...[
-          const SizedBox(height: Space.x6),
-          SectionHeader('Also worth practising (${t.coaching.more.length})'),
-          for (final c in t.coaching.more)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x3),
-              child: _CueCard(cue: c, controller: controller, primary: false),
-            ),
+          for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true),
         ],
         const SizedBox(height: Space.x4),
         _Expandable(title: 'Evidence', child: _Evidence(take: t, cue: cue)),
@@ -109,39 +107,103 @@ class AssessmentPanel extends StatelessWidget {
   }
 }
 
-enum _Mark { matched, work, unknown, pending }
+/// The aspect first, so a cue and the score use the same words:
+/// "Intonation", "Rhythm · pauses".
+String cueLabel(Dimension d) {
+  final a = Aspect.of(d);
+  if (a == null) return dimensionLabel(d);
+  final detail = dimensionLabel(d);
+  return a.dimensions.length == 1 || d == a.dimensions.first ? a.label : '${a.label} · ${detail.toLowerCase()}';
+}
 
-/// One line per aspect: matched, to work on, or not enough to judge.
-class Scorecard extends StatelessWidget {
-  const Scorecard({super.key, required this.take});
-  final TakeResult? take;
+Color _scoreColor(EchoPalette p, int? percent) => switch (percent) {
+      null => p.textTertiary,
+      >= 80 => p.success,
+      >= 60 => p.caution,
+      _ => p.learner,
+    };
 
-  static const aspects = [
-    Dimension.content,
-    Dimension.melody,
-    Dimension.emphasis,
-    Dimension.range,
-    Dimension.rhythm,
-    Dimension.pauses,
-    Dimension.pace,
-  ];
+/// The overall match: a ring with the percentage, a word for it, and the
+/// strongest and weakest aspects.
+class ScoreHero extends StatelessWidget {
+  const ScoreHero({super.key, required this.score});
+  final TakeScore score;
 
-  (_Mark, String?) _mark(Dimension d) {
-    final t = take;
-    if (t == null) return (_Mark.pending, null);
-    final c = t.comparison;
-    final issues = [t.coaching.primary, ...t.coaching.more].where((q) => !q.positive && q.category == d);
-    final result = c.dimensions[d];
-    String? detail;
-    if (d == Dimension.content && result != null) {
-      final m = result.metrics;
-      if (m['matched'] != null && m['expected'] != null) detail = '${m['matched']} of ${m['expected']} words';
-    }
-    if (issues.isNotEmpty) return (_Mark.work, detail ?? _quote(issues.first.words));
-    if (t.coaching.matched.any((q) => q.category == d)) return (_Mark.matched, detail);
-    if (result != null && result.coverage >= 0.3) return (_Mark.matched, detail);
-    return (_Mark.unknown, detail ?? 'not enough to judge');
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final pct = score.percent;
+    final color = _scoreColor(p, pct);
+    final extremes = score.extremes;
+    return Row(children: [
+      SizedBox(
+        width: 88,
+        height: 88,
+        child: CustomPaint(
+          painter: _RingPainter(value: (score.overall ?? 0).clamp(0.0, 1.0), color: color, track: p.surface3),
+          child: Center(
+            child: Semantics(
+              label: pct == null ? 'Not compared' : 'Match $pct percent',
+              child: ExcludeSemantics(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: pct == null ? '–' : '$pct', style: echo.text.displaySmall.copyWith(fontSize: 28, height: 1)),
+                  if (pct != null) TextSpan(text: '%', style: echo.text.caption.copyWith(color: p.textSecondary)),
+                ])),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: Space.x4),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('MATCH WITH THE ORIGINAL', style: echo.text.overline.copyWith(color: p.textTertiary)),
+          const SizedBox(height: Space.x1),
+          Text(score.band, style: echo.text.displaySmall.copyWith(fontSize: 21, height: 1.25, color: color)),
+          if (extremes != null) ...[
+            const SizedBox(height: Space.x1),
+            Text('Strongest: ${extremes.$1.label} · Weakest: ${extremes.$2.label}',
+                style: echo.text.caption.copyWith(color: p.textSecondary)),
+          ],
+        ]),
+      ),
+    ]);
   }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.value, required this.color, required this.track});
+  final double value;
+  final Color color, track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 7.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    canvas.drawArc(rect, 0, 6.2832, false, Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke);
+    if (value <= 0) return;
+    canvas.drawArc(rect, -1.5708, 6.2832 * value, false, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color || old.track != track;
+}
+
+/// One bar per aspect with its percentage, and under it the verdict: the
+/// word to work on, a match, or not enough to judge.
+class ScoreBreakdown extends StatelessWidget {
+  const ScoreBreakdown({super.key, required this.score});
+
+  /// Null before the first take: the aspects, unscored.
+  final TakeScore? score;
 
   static String? _quote(List<String> words) => words.isEmpty ? null : '‘${words.take(3).join(' ')}${words.length > 3 ? '…' : ''}’';
 
@@ -150,37 +212,85 @@ class Scorecard extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     return Column(children: [
-      for (final d in aspects)
+      for (final a in Aspect.values)
         Builder(builder: (context) {
-          final (mark, detail) = _mark(d);
-          final (icon, color, word) = switch (mark) {
-            _Mark.matched => (LucideIcons.circleCheck, p.success, 'Matched'),
-            _Mark.work => (LucideIcons.circleAlert, p.learner, 'Work on'),
-            _Mark.unknown => (LucideIcons.circleDashed, p.textTertiary, ''),
-            _Mark.pending => (LucideIcons.circle, p.lineStrong, ''),
+          final s = score?[a];
+          final pct = s?.percent;
+          final color = _scoreColor(p, pct);
+          final (verdict, verdictColor) = switch (s) {
+            null => (a.about, p.textTertiary),
+            AspectScore(issues: [final q, ...]) => (['Work on', ?_quote(q.words)].join(' '), p.learner),
+            AspectScore(score: null) => ('Not enough to judge in this take', p.textTertiary),
+            _ => ('Matched', p.success),
           };
-          return Container(
-            padding: const EdgeInsets.symmetric(vertical: Space.x2),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.lineSubtle))),
-            child: Row(children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: Space.x3),
-              Text(dimensionLabel(d),
-                  style: echo.text.body.copyWith(color: mark == _Mark.pending ? p.textSecondary : p.textPrimary)),
-              const SizedBox(width: Space.x3),
-              if (word.isNotEmpty || detail != null)
-                Expanded(
-                  child: Text(
-                    [if (word.isNotEmpty) word, ?detail].join(' · '),
-                    textAlign: TextAlign.right,
-                    overflow: TextOverflow.ellipsis,
-                    style: echo.text.caption.copyWith(color: mark == _Mark.work ? p.learner : p.textSecondary),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: Space.x3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text(a.label, style: echo.text.label.copyWith(color: score == null ? p.textSecondary : p.textPrimary)),
+                const Spacer(),
+                Text(pct == null ? '–' : '$pct%', style: echo.text.mono.copyWith(fontSize: 13, color: pct == null ? p.textTertiary : color)),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: Radii.pill,
+                child: SizedBox(
+                  height: 6,
+                  child: LayoutBuilder(
+                    builder: (context, c) => Stack(children: [
+                      Positioned.fill(child: ColoredBox(color: p.surface3)),
+                      if (pct != null)
+                        Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * pct / 100, child: ColoredBox(color: color)),
+                    ]),
                   ),
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(verdict, style: echo.text.caption.copyWith(color: verdictColor), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           );
         }),
     ]);
+  }
+}
+
+/// One finding in a list: a mark, what happened, and a button to hear it.
+class _Line extends StatelessWidget {
+  const _Line({required this.cue, required this.controller, required this.good});
+  final Cue cue;
+  final StudioController controller;
+  final bool good;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final aspect = Aspect.of(cue.category);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.x3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(good ? LucideIcons.circleCheck : LucideIcons.circleAlert, size: 16, color: good ? p.success : p.learner),
+        ),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (aspect != null) Text(aspect.label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary, fontSize: 10)),
+            Text(cue.observation, style: echo.text.bodySecondary.copyWith(color: p.textPrimary)),
+            if (!good) Text(cue.exercise, style: echo.text.caption.copyWith(color: p.textSecondary)),
+          ]),
+        ),
+        if (cue.refEndUs > cue.refStartUs)
+          EchoIconButton(
+            icon: LucideIcons.volume2,
+            tooltip: cue.words.isEmpty ? 'Hear it in the original' : 'Hear ‘${cue.words.take(3).join(' ')}’ in the original',
+            size: 28,
+            iconSize: 15,
+            onPressed: () => controller.hearOriginal(cue),
+          ),
+      ]),
+    );
   }
 }
 
@@ -200,6 +310,9 @@ class CoachPanel extends StatelessWidget {
     final t = take;
     if (state.busy || t == null) return _guide(context);
     final cue = t.coaching.primary;
+    final score = scoreTake(t.comparison, t.coaching, content: t.content);
+    final fixes = [if (!cue.positive) cue, ...t.coaching.more.where((q) => !q.positive)];
+    final good = [if (cue.positive) cue, ...t.coaching.matched.where((q) => q.observation != cue.observation)];
     return Panel(
       padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x4, Space.x4),
       tone: p.surface1,
@@ -208,6 +321,8 @@ class CoachPanel extends StatelessWidget {
           Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
           const SizedBox(height: Space.x3),
         ],
+        ScoreHero(score: score),
+        const SizedBox(height: Space.x4),
         _CueCard(cue: cue, controller: controller, primary: true),
         if (t.content?.approximate ?? false) ...[
           const SizedBox(height: Space.x3),
@@ -220,27 +335,18 @@ class CoachPanel extends StatelessWidget {
         const SizedBox(height: Space.x2),
         _Expandable(
           title: 'Details',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (t.coaching.matched.isNotEmpty) ...[
-              const SizedBox(height: Space.x2),
-              SectionHeader('What matched'),
-              for (final m in t.coaching.matched.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.x2),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(LucideIcons.check, size: 16, color: p.success),
-                    const SizedBox(width: Space.x2),
-                    Expanded(child: Text(m.observation, style: echo.text.bodySecondary)),
-                  ]),
-                ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: Space.x2),
+            ScoreBreakdown(score: score),
+            if (fixes.length > 1) ...[
+              const SizedBox(height: Space.x3),
+              SectionHeader('Also to fix'),
+              for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false),
             ],
-            if (t.coaching.more.isNotEmpty) ...[
+            if (good.isNotEmpty) ...[
               const SizedBox(height: Space.x4),
-              SectionHeader('More observations (${t.coaching.more.length})'),
-              Wrap(spacing: Space.x3, runSpacing: Space.x3, children: [
-                for (final c in t.coaching.more)
-                  SizedBox(width: 340, child: _CueCard(cue: c, controller: controller, primary: false)),
-              ]),
+              SectionHeader('What you did well'),
+              for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true),
             ],
             const SizedBox(height: Space.x4),
             SectionHeader('Evidence'),
@@ -319,7 +425,7 @@ class _CueCard extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Pill(dimensionLabel(cue.category), tone: tone, dot: true),
+              Pill(cueLabel(cue.category), tone: tone, dot: true),
               const SizedBox(height: Space.x2),
               Text(cue.observation, style: echo.text.displaySmall.copyWith(fontSize: 22, height: 1.3)),
               const SizedBox(height: Space.x1),
@@ -334,7 +440,7 @@ class _CueCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.x4),
       tone: p.bgRaised,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Pill(dimensionLabel(cue.category), tone: tone, dot: true),
+        Pill(cueLabel(cue.category), tone: tone, dot: true),
         const SizedBox(height: Space.x3),
         Text(cue.observation, style: echo.text.body),
         const SizedBox(height: Space.x2),
