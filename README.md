@@ -95,7 +95,7 @@ hit the ground running = start fast and well
 I'm ready to hit the ground running on day one.
 ```
 
-Choose a voice (Heart, Bella and Nicole are women; Michael, Puck and Fenrir are men; all American English) and a speed (Brisk, the default for a new lesson, is a little quicker than the voice's own Natural pace; then Relaxed and Slow), then **Make lesson**. The draft is kept if you leave the page before that.
+Choose a voice (Heart, Bella and Nicole are women; Michael, Puck and Fenrir are men; all American English) and a speed (Fast 1.3×, Brisk 1.2×, Natural 1.0×, Relaxed, Slow; Brisk is the default for a new lesson, because the voice's own pace sounds slow next to real conversation; a lesson made at a speed no longer offered opens on the nearest one), then **Make lesson**. The draft is kept if you leave the page before that.
 
 On the PC, the worker speaks every line with Kokoro, offline. The first time, it downloads the voice model (326 MB, Apache-2.0). Each line becomes its own sentence: the phrase alone, then each example. The lines are then timed and their melody measured like a recording, with no speech recognition needed because the text is known. A five-idiom set is ready in well under a minute. Lessons made this way are labelled *Idioms · Synthetic voice*, and the voice shows as, for example, "Heart (synthetic)".
 
@@ -132,7 +132,7 @@ In the Studio, a conversation is practised from your side:
 
 Saving a script lesson in the Editor keeps each line's idiom or speaker; an idiom lesson saved there before this version gets its idiom labels back when it opens.
 
-Every Library card shows the day the lesson was created (Today, Yesterday, Dec 17, or with the year if it is not this year). Hover it for the full date and time.
+Every Library card has an icon for its kind beside the title: speech bubbles for a conversation, quotes for idioms, sound waves for audio, a clapperboard for video. The filters above the cards include **Audio**, **Idioms** and **Conversations**; the order of the cards doesn't change (the last opened first). Every card also shows the day the lesson was created (Today, Yesterday, Dec 17, or with the year if it is not this year). Hover it for the full date and time.
 
 A synthetic voice is natural but is a model's reading: each line gets one neutral delivery. Use it alongside recordings of real speakers.
 
@@ -228,7 +228,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 298 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 299 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

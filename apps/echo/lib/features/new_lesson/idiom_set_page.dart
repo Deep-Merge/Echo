@@ -107,7 +107,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   void _fill(IdiomSet? set) {
     _title.text = set?.title ?? '';
     _voice = voiceById(set?.voice).id;
-    _speed = set?.speed ?? defaultTtsSpeed;
+    _speed = ttsSpeedOf(set?.speed);
     for (final c in _cards) {
       c.dispose();
     }
@@ -294,9 +294,8 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
             ]);
           }),
           const SizedBox(height: Space.x4),
-          Row(children: [
-            ScriptLabel('SPEED'),
-            const SizedBox(width: Space.x3),
+          Wrap(spacing: Space.x3, runSpacing: Space.x2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const ScriptLabel('SPEED'),
             SegmentedControl<double>(
               segments: [for (final (_, s) in ttsSpeeds) s],
               value: _speed,

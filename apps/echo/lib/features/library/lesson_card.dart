@@ -131,12 +131,18 @@ class LessonCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    lesson.title,
-                    style: echo.text.heading,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Row(children: [
+                    LessonKindIcon(lesson: lesson),
+                    const SizedBox(width: Space.x2),
+                    Expanded(
+                      child: Text(
+                        lesson.title,
+                        style: echo.text.heading,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ]),
                   const SizedBox(height: Space.x1),
                   Row(children: [
                     Expanded(
@@ -418,6 +424,45 @@ class _Failure extends StatelessWidget {
           onPressed: onRetry,
         ),
       ],
+    );
+  }
+}
+
+/// What kind of lesson it is, at a glance: a conversation, idioms, or a
+/// recording (audio, video, the microphone).
+({IconData icon, String label}) lessonKind(LessonSummary l) => switch (l.sourceType) {
+      'script' when l.conversation => (icon: LucideIcons.messagesSquare, label: 'Conversation'),
+      'script' => (icon: LucideIcons.quote, label: 'Idioms'),
+      'video' => (icon: LucideIcons.clapperboard, label: 'Video'),
+      'microphone' => (icon: LucideIcons.mic, label: 'Recording'),
+      _ => (icon: LucideIcons.audioLines, label: 'Audio'),
+    };
+
+/// The lesson's kind as a small tinted icon beside its title.
+class LessonKindIcon extends StatelessWidget {
+  const LessonKindIcon({super.key, required this.lesson});
+  final LessonSummary lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.echo.palette;
+    final kind = lessonKind(lesson);
+    final script = lesson.sourceType == 'script';
+    return Tooltip(
+      message: kind.label,
+      child: Semantics(
+        label: kind.label,
+        child: Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: script ? p.referenceSoft : p.surface3,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(kind.icon, size: 15, color: script ? p.reference : p.textSecondary),
+        ),
+      ),
     );
   }
 }

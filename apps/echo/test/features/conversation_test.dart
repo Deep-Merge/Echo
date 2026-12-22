@@ -99,7 +99,7 @@ void main() {
     expect(made.speakers.map((s) => (s.name, s.voice, s.me)), [('Interviewer', 'af_bella', false), ('You', 'am_michael', true)]);
     expect(made.turns.first.text, 'So, how do you usually approach a new project?', reason: 'no "Interviewer:" in what is spoken');
     expect(made.idioms.map((i) => i.phrase), ['touch base', 'break the ice']);
-    expect(made.speed, 1.1, reason: 'a new lesson starts Brisk');
+    expect(made.speed, 1.2, reason: 'a new lesson starts Brisk');
     await unmountApp(tester);
   });
 

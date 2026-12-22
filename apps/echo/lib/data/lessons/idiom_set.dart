@@ -24,11 +24,22 @@ const ttsVoices = <TtsVoice>[
 TtsVoice voiceById(String? id) => ttsVoices.firstWhere((v) => v.id == id, orElse: () => ttsVoices.first);
 
 /// Speaking speeds offered for a script: label and rate.
-const ttsSpeeds = <(String, double)>[('Brisk', 1.1), ('Natural', 1.0), ('Relaxed', 0.9), ('Slow', 0.8)];
+const ttsSpeeds = <(String, double)>[('Fast', 1.3), ('Brisk', 1.2), ('Natural', 1.0), ('Relaxed', 0.9), ('Slow', 0.8)];
 
-/// The speed a new script lesson starts at: a touch quicker than the voice's
-/// own pace, which sounds slow next to real conversation.
-const defaultTtsSpeed = 1.1;
+/// The speed a new script lesson starts at: quicker than the voice's own
+/// pace, which sounds slow next to real conversation.
+const defaultTtsSpeed = 1.2;
+
+/// [speed] as one of [ttsSpeeds] (the nearest): a lesson made with a speed
+/// no longer offered opens on the closest one.
+double ttsSpeedOf(double? speed) {
+  if (speed == null) return defaultTtsSpeed;
+  var best = ttsSpeeds.first.$2;
+  for (final (_, s) in ttsSpeeds) {
+    if ((s - speed).abs() < (best - speed).abs()) best = s;
+  }
+  return best;
+}
 
 /// One idiom or phrase: what it means and sentences that use it.
 @immutable

@@ -89,7 +89,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
 
   void _fill(Conversation? c) {
     _title.text = c?.title ?? '';
-    _speed = c?.speed ?? defaultTtsSpeed;
+    _speed = ttsSpeedOf(c?.speed);
     _choices
       ..clear()
       ..addAll({for (final s in c?.speakers ?? const <ConversationSpeaker>[]) s.name.toLowerCase(): s});
@@ -283,9 +283,8 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
             ],
           ],
           const SizedBox(height: Space.x4),
-          Row(children: [
+          Wrap(spacing: Space.x3, runSpacing: Space.x2, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const ScriptLabel('SPEED'),
-            const SizedBox(width: Space.x3),
             SegmentedControl<double>(
               segments: [for (final (_, s) in ttsSpeeds) s],
               value: _speed,

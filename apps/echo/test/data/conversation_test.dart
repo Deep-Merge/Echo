@@ -159,4 +159,12 @@ Let me know if you'd like another version!''';
     expect(choose, contains('Choose 5 common American English idioms'));
     expect(choose, contains('Situation: a job interview'));
   });
+
+  test('a speed no longer offered opens on the nearest one', () {
+    expect(ttsSpeedOf(null), defaultTtsSpeed);
+    expect(ttsSpeedOf(1.1), anyOf(1.0, 1.2));
+    expect(ttsSpeedOf(1.23), 1.2);
+    expect(ttsSpeedOf(0.8), 0.8);
+    expect(ttsSpeedOf(1.4), 1.3);
+  });
 }

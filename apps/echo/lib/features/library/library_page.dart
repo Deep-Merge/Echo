@@ -20,15 +20,16 @@ import '../new_lesson/new_lesson_dialog.dart';
 import 'lesson_card.dart';
 import 'library_data.dart';
 
-enum LibraryFilter { all, recent, favorites, imported, script, needsReview, failed }
+enum LibraryFilter { all, recent, favorites, imported, idioms, conversations, needsReview, failed }
 
 extension on LibraryFilter {
   String get label => switch (this) {
         LibraryFilter.all => 'All',
         LibraryFilter.recent => 'Recent',
         LibraryFilter.favorites => 'Favorites',
-        LibraryFilter.imported => 'Imported',
-        LibraryFilter.script => 'Script',
+        LibraryFilter.imported => 'Audio',
+        LibraryFilter.idioms => 'Idioms',
+        LibraryFilter.conversations => 'Conversations',
         LibraryFilter.needsReview => 'Needs review',
         LibraryFilter.failed => 'Failed',
       };
@@ -37,8 +38,9 @@ extension on LibraryFilter {
         LibraryFilter.all => true,
         LibraryFilter.recent => now.difference(l.createdAt).inDays < 7,
         LibraryFilter.favorites => l.favorite,
-        LibraryFilter.imported => l.sourceType == 'audio' || l.sourceType == 'video',
-        LibraryFilter.script => l.sourceType == 'script',
+        LibraryFilter.imported => l.sourceType != 'script',
+        LibraryFilter.idioms => l.sourceType == 'script' && !l.conversation,
+        LibraryFilter.conversations => l.conversation,
         LibraryFilter.needsReview => l.needsReview,
         LibraryFilter.failed => l.failed,
       };

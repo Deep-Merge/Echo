@@ -60,17 +60,19 @@ Future<void> _media(EchoDatabase db, String id, int durationUs) => db.into(db.me
       createdAt: DateTime.utc(2026, 12, 1),
     ));
 
-Future<void> _lesson(EchoDatabase db, String id, String title, {required String status, required int daysAgo, String source = 'audio'}) =>
+Future<void> _lesson(EchoDatabase db, String id, String title, {required String status, required int daysAgo, String source = 'audio', String tags = '[]'}) =>
     db.into(db.lessons).insert(LessonsCompanion.insert(
       id: id,
       title: title,
       sourceType: source,
+      tagsJson: Value(tags),
       status: Value(status),
       createdAt: goldenNow.toUtc().subtract(Duration(days: daysAgo, minutes: int.parse(id.substring(1)))),
     ));
 
-/// Four lessons, one in each state a card can show.
-Future<void> seedLibrary(EchoDatabase db) async {
+/// Four lessons, one in each state a card can show; with [scripts], an
+/// idiom lesson and a conversation too.
+Future<void> seedLibrary(EchoDatabase db, {bool scripts = false}) async {
   final now = DateTime.utc(2026, 12, 17);
   Future<void> imported(String id, String title, int seconds, {required bool review, required int daysAgo, String source = 'audio'}) async {
     await _lesson(db, id, title, status: 'preparing', daysAgo: daysAgo, source: source);
@@ -111,6 +113,10 @@ Future<void> seedLibrary(EchoDatabase db) async {
         lessonId: const Value('L4'),
         updatedAt: now,
       ));
+  if (scripts) {
+    await _lesson(db, 'L5', 'Idioms: touch base', status: 'ready', daysAgo: 2, source: 'script', tags: '["Idioms"]');
+    await _lesson(db, 'L6', 'Interview: how I work', status: 'ready', daysAgo: 0, source: 'script', tags: '["Conversation"]');
+  }
 }
 
 /// A speech-like envelope over the sample lesson's 4.5 s.
@@ -168,7 +174,7 @@ void main() {
 
   for (final theme in ['dark', 'light']) {
     testWidgets('library with lessons · $theme', (tester) async {
-      await pumpApp(tester, '/library', theme: theme, seed: (d) => seedLibrary(d.db), jobs: preparing);
+      await pumpApp(tester, '/library', theme: theme, seed: (d) => seedLibrary(d.db, scripts: true), jobs: preparing);
       expect(find.text('Morning stand-up'), findsOneWidget);
       expect(find.text('Transcribing'), findsOneWidget, reason: 'live step from the job runner');
       expect(find.text('Echo couldn\'t hear any speech in this file.'), findsOneWidget);
