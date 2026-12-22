@@ -164,7 +164,9 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     final ctl = _ctl;
     _playhead.value = pos.positionUs == null
         ? null
-        : playheadRefUs(
+        : st.playing && st.source == PlaySource.together
+            ? ctl.togetherRefUs(pos.positionUs!)
+            : playheadRefUs(
             position: Slotted(pos.positionUs, isTake: pos.slot == Slot.take),
             take: ctl.latestTake,
             unitWords: ctl.wordsOf(ctl.unit),
@@ -205,6 +207,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.space, shift: true): () => ctl.togglePlay(PlaySource.mine),
       const SingleActivator(LogicalKeyboardKey.keyR): ctl.record,
       const SingleActivator(LogicalKeyboardKey.keyA): () => ctl.togglePlay(PlaySource.both),
+      const SingleActivator(LogicalKeyboardKey.keyT): () => ctl.togglePlay(PlaySource.together),
       const SingleActivator(LogicalKeyboardKey.keyL): () {
         if (st.loop == null) ctl.setLoop(ctl.spanOf(ctl.unit));
         ctl.setRepeats(0);

@@ -30,6 +30,7 @@ import '../../link/phone_link.dart';
 import '../../platform/device.dart';
 import '../../practice/coach.dart';
 import '../../practice/compare.dart';
+import '../../practice/overlay_mix.dart';
 import '../../practice/prosody.dart';
 import '../../practice/take_analysis.dart';
 import 'studio_data.dart';
@@ -49,7 +50,9 @@ enum PracticeMode {
 enum Phase { ready, preview, countdown, capture, checking, coach }
 
 
-enum PlaySource { original, mine, both }
+/// What a play button plays: the original, my take, one after the other
+/// (both), or the two at the same time (together).
+enum PlaySource { original, mine, both, together }
 
 /// What the Studio marks before you speak. Each can be switched off as the
 /// learner improves; with none, only the plain text shows until a take is
@@ -678,12 +681,76 @@ class StudioController extends Notifier<StudioState> {
       mine = span == null ? const PlayItem(Slot.take) : PlayItem(Slot.take, startUs: span.$1, endUs: span.$2);
     }
     if (mine == null && from != PlaySource.original) return;
+    if (from == PlaySource.together) {
+      _playTogether(take!, (s, e), mine!).catchError((Object e) {
+        if (ref.mounted) state = state.copyWith(notice: "The two couldn't be played together: $e");
+      });
+      return;
+    }
     final items = switch (from) {
       PlaySource.original => [original],
       PlaySource.mine => [mine!],
       PlaySource.both => [original, mine!],
+      PlaySource.together => const <PlayItem>[],
     };
     _play(items, repeats: state.repeats, takePath: from == PlaySource.original ? null : take!.path, from: from);
+  }
+
+  /// The mix last made for Together: what it was made of, its file, and
+  /// where the original starts in it.
+  ({String key, String path, int originalAtUs, int refStartUs})? _mix;
+
+  /// Where in the original the Together mix is at [mixUs], for the playhead.
+  int? togetherRefUs(int mixUs) {
+    final m = _mix;
+    if (m == null) return null;
+    return m.refStartUs + math.max(0, mixUs - m.originalAtUs);
+  }
+
+  /// The original span [span] and my take (all of it, or the part [mine]
+  /// covers) at the same time, lined up where the first word starts: made
+  /// into one sound and played from the take slot, so speed, repeats and
+  /// the gap apply as usual.
+  Future<void> _playTogether(TakeResult take, (int, int) span, PlayItem mine) async {
+    final a = _audio;
+    if (a == null) return;
+    final token = _token;
+    final (s, e) = span;
+    final key = '${take.attemptId}/$s/$e/${mine.startUs}/${mine.endUs}';
+    var m = _mix;
+    if (m == null || m.key != key || !File(m.path).existsSync()) {
+      final takePart = await readWavPart(take.path, startUs: mine.startUs, endUs: mine.endUs > 0 ? mine.endUs : null);
+      final ref0 = await readWavPart(lesson.audioPath, startUs: s, endUs: e);
+      final original = resample(ref0.samples, ref0.rate, takePart.rate);
+      // Line up the first words: a whole take starts with a moment of quiet.
+      var originalAtUs = 0, mineAtUs = 0;
+      final heard = take.content?.heard;
+      if (mine.startUs == 0 && mine.endUs == 0 && heard != null && heard.isNotEmpty) {
+        final words = wordsOf(take.unit).where((w) => w.startUs >= s);
+        final refOnset = words.isEmpty ? 0 : words.first.startUs - s;
+        final d = heard.first.word.startUs - refOnset;
+        if (d > 0) {
+          originalAtUs = d;
+        } else {
+          mineAtUs = -d;
+        }
+      }
+      final rate = takePart.rate;
+      final mixed = overlay(original, originalAtUs * rate ~/ 1000000, takePart.samples, mineAtUs * rate ~/ 1000000);
+      final dir = Directory(p.join(ref.read(appPathsProvider).root.path, 'cache', 'together'))..createSync(recursive: true);
+      for (final old in dir.listSync().whereType<File>()) {
+        try {
+          old.deleteSync();
+        } on FileSystemException {
+          // In use: removed next time.
+        }
+      }
+      final path = p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}.wav');
+      await File(path).writeAsBytes(wavF32(mixed, rate), flush: true);
+      m = _mix = (key: key, path: path, originalAtUs: originalAtUs, refStartUs: s);
+    }
+    if (token != _token || !ref.mounted) return;
+    await _play([const PlayItem(Slot.take)], repeats: state.repeats, takePath: m.path, from: PlaySource.together);
   }
 
   void stop() {

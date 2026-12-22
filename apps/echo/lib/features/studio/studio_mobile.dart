@@ -184,6 +184,20 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                 ),
                 const SizedBox(height: Space.x3),
                 if (st.busy || take == null) _StatusLine(state: st) else _ResultStrip(lessonId: lesson.lessonId),
+                if (take != null && !st.busy) ...[
+                  const SizedBox(height: Space.x2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: EchoButton(
+                      label: st.playing && st.source == PlaySource.together ? 'Stop' : 'Play together',
+                      icon: st.playing && st.source == PlaySource.together ? LucideIcons.square : LucideIcons.layers,
+                      size: EchoButtonSize.small,
+                      variant: EchoButtonVariant.secondary,
+                      tooltip: 'The original and my take at the same time',
+                      onPressed: () => ctl.togglePlay(PlaySource.together),
+                    ),
+                  ),
+                ],
                 if (st.loop != null) ...[
                   const SizedBox(height: Space.x2),
                   Align(

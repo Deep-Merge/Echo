@@ -287,7 +287,12 @@ class PlayPair extends StatelessWidget {
         Container(width: 1, height: 28, color: p.lineStrong),
         half(PlaySource.mine, 'Mine', p.learner,
             enabled: hasTake,
-            tooltip: hasTake ? 'Play my take: $what (Shift Space) · A plays both' : 'Record a take first',
+            tooltip: hasTake ? 'Play my take: $what (Shift Space) · A plays one after the other' : 'Record a take first',
+            radius: BorderRadius.zero),
+        Container(width: 1, height: 28, color: p.lineStrong),
+        half(PlaySource.together, 'Together', Color.lerp(p.reference, p.learner, 0.5)!,
+            enabled: hasTake,
+            tooltip: hasTake ? 'Play the original and my take at the same time (T)' : 'Record a take to hear it with the original',
             radius: const BorderRadius.horizontal(right: Radius.circular(999))),
       ]),
     );
