@@ -203,7 +203,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 278 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
+- 279 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
 
 Not yet verified:
 

@@ -322,6 +322,30 @@ class SentenceNote {
 
 enum NoteRole { idiom, example }
 
+/// The note sentence [text] carries in a lesson voiced from [idioms]: the
+/// phrase itself or one of its examples, as the worker numbers them. Null
+/// when the text is neither (edited since it was voiced).
+SentenceNote? noteOf(List<Idiom> idioms, String text) {
+  final k = _key(text);
+  if (k.isEmpty) return null;
+  for (final (i, idiom) in idioms.indexed) {
+    final role = _key(idiom.phrase) == k
+        ? NoteRole.idiom
+        : idiom.examples.any((e) => _key(e) == k)
+            ? NoteRole.example
+            : null;
+    if (role == null) continue;
+    final meaning = idiom.meaning.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return SentenceNote(
+      idiom: i,
+      role: role,
+      phrase: idiom.phrase.trim().replaceAll(RegExp(r'\s+'), ' '),
+      meaning: meaning.isEmpty ? null : meaning,
+    );
+  }
+  return null;
+}
+
 /// Which of [words] spell [phrase] (the first place it appears), allowing
 /// the usual endings: "touched base", "hitting the ground running". Empty
 /// when the phrase isn't there.

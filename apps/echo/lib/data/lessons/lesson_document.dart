@@ -89,7 +89,7 @@ class EditWord {
 /// A sentence: thought groups of words, spoken by one speaker.
 @immutable
 class EditSentence {
-  EditSentence({required this.groups, this.speakerId, this.speakerConfidence, this.pendingText})
+  EditSentence({required this.groups, this.speakerId, this.speakerConfidence, this.pendingText, this.detailJson})
       : assert(groups.isNotEmpty && groups.every((g) => g.isNotEmpty));
 
   final List<List<EditWord>> groups;
@@ -99,6 +99,10 @@ class EditSentence {
   /// Set when the learner retyped the sentence. The words are re-timed
   /// against the audio when the lesson is saved.
   final String? pendingText;
+
+  /// The sentence row's own detail, kept as it was: in an idiom lesson, which
+  /// idiom the sentence belongs to (a SentenceNote).
+  final String? detailJson;
 
   List<EditWord> get words => [for (final g in groups) ...g];
   int get startUs => groups.first.first.startUs;
@@ -112,6 +116,7 @@ class EditSentence {
         speakerId: speakerId ?? this.speakerId,
         speakerConfidence: speakerConfidence,
         pendingText: identical(pendingText, _keep) ? this.pendingText : pendingText as String?,
+        detailJson: detailJson,
       );
 }
 
@@ -283,7 +288,7 @@ class LessonDocument {
       groups.last.add(w);
     }
     groups.removeWhere((g) => g.isEmpty);
-    return _replace(s, EditSentence(groups: groups, speakerId: sent.speakerId, speakerConfidence: sent.speakerConfidence));
+    return _replace(s, EditSentence(groups: groups, speakerId: sent.speakerId, speakerConfidence: sent.speakerConfidence, detailJson: sent.detailJson));
   }
 
   /// Locates a word by time inside sentence [s]: (group, word) or null.
@@ -337,7 +342,7 @@ Future<LessonDocument> loadLessonDocument(EchoDatabase db, String revisionId) as
         if (kids(g.id, 'word').isNotEmpty) [for (final w in kids(g.id, 'word')) word(w)],
     ];
     if (groups.isEmpty) continue;
-    sentences.add(EditSentence(groups: groups, speakerId: s.speakerId, speakerConfidence: s.confidence));
+    sentences.add(EditSentence(groups: groups, speakerId: s.speakerId, speakerConfidence: s.confidence, detailJson: s.detailJson));
   }
   final used = sentences.map((s) => s.speakerId).toSet();
   return LessonDocument(
@@ -401,6 +406,7 @@ List<SegmentsCompanion> documentRows(LessonDocument doc, String revisionId) {
       segmentText: Value(s.text),
       confidence: Value(s.speakerConfidence),
       uncertain: Value(s.uncertain),
+      detailJson: Value(s.detailJson),
     ));
     for (final g in s.groups) {
       final groupId = _uuid.v4();

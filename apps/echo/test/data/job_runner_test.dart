@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/database_provider.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
+import 'package:echo/data/lessons/lesson_document.dart';
 import 'package:echo/features/studio/studio_data.dart';
 import 'package:echo/features/library/library_data.dart';
 import 'package:echo/platform/worker/worker_client.dart';
@@ -193,6 +195,31 @@ void main() {
     expect(studio.revisionId, after.activeRevisionId);
     expect(studio.speakerLabels, hasLength(1));
     expect(studio.isIdioms, isTrue);
+  });
+
+  test('an idiom lesson saved in the Editor stays an idiom lesson', () async {
+    final c = app();
+    const set = IdiomSet(title: 'Greetings', idioms: [
+      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
+      Idiom(phrase: 'shall we', meaning: 'suggests doing something together', examples: ['Shall we start?']),
+    ]);
+    final lessonId = await c.read(jobRunnerProvider.notifier).startScript(set);
+    await settle(c, lessonId);
+    final paths = AppPaths(Directory(p.join(root.path, 'data')));
+    final revisionId = (await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle()).activeRevisionId!;
+
+    // The first sentence deleted in the Editor.
+    final doc = await loadLessonDocument(db, revisionId);
+    await saveLessonDocument(db, lessonId: lessonId, baseRevisionId: revisionId, doc: doc.removeSentence(0));
+    final studio = await loadStudioLesson(db, paths, lessonId);
+    expect(studio.isIdioms, isTrue, reason: 'Edit idioms stays');
+    expect(studio.sentences.map((s) => s.note?.phrase), ['shall we'], reason: 'the other sentence keeps its idiom');
+
+    // Saved by an Echo that dropped the notes: each sentence found again in the set.
+    await (db.update(db.segments)..where((s) => s.type.equals('sentence'))).write(const SegmentsCompanion(detailJson: Value(null)));
+    final repaired = await loadStudioLesson(db, paths, lessonId);
+    expect(repaired.isIdioms, isTrue);
+    expect(repaired.sentences.map((s) => (s.note?.idiom, s.note?.role, s.note?.meaning)), [(1, NoteRole.example, 'suggests doing something together')]);
   });
 
   test('the same file imported twice: two lessons, each listed once, deleted on its own', () async {

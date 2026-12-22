@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
+import '../../data/jobs/job_runner.dart' show idiomSetOf;
 import '../../data/lessons/idiom_set.dart';
 import '../../practice/prosody.dart';
 
@@ -48,6 +49,7 @@ class StudioLesson {
     required this.sentences,
     required this.speakerLabels,
     this.resumeSentence = 0,
+    this.fromScript = false,
   });
 
   final String lessonId;
@@ -67,8 +69,12 @@ class StudioLesson {
   /// The sentence the learner was on when they last left this lesson.
   final int resumeSentence;
 
-  /// Made from an idiom set: edited as idioms, not in the Editor.
-  bool get isIdioms => sentences.any((s) => s.note != null);
+  /// Voiced from a script (an idiom set) rather than imported from a recording.
+  final bool fromScript;
+
+  /// Made from an idiom set: edited as idioms. Known from how the lesson was
+  /// made, so it holds even when the Editor removed the tagged sentences.
+  bool get isIdioms => fromScript || sentences.any((s) => s.note != null);
 
   late final _tracks = <String?, ProsodyTrack>{};
 
@@ -159,6 +165,19 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
   }
   if (sentences.isEmpty) throw const StudioLoadError('This lesson has no sentences yet. Open it in the editor to add some.');
 
+  // Before the Editor kept sentence notes, saving an idiom lesson there
+  // dropped them all: find each sentence again in the set it was voiced from.
+  if (lesson.sourceType == 'script' && sentences.any((s) => s.note == null)) {
+    final set = await idiomSetOf(db, lessonId);
+    if (set != null) {
+      for (final (k, s) in sentences.indexed) {
+        if (s.note != null) continue;
+        final note = noteOf(set.idioms, s.text);
+        if (note != null) sentences[k] = StudioSentence(id: s.id, speakerId: s.speakerId, words: s.words, groups: s.groups, note: note);
+      }
+    }
+  }
+
   final whole = features.medianHz > 0 ? features.medianHz : (track?.baselineHz ?? 150.0);
   return StudioLesson(
     lessonId: lessonId,
@@ -178,6 +197,7 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
         if (sentences.any((s) => s.speakerId == sp.id)) sp.id: sp.label,
     },
     resumeSentence: resumeIndex(lesson.lastPositionJson, sentences),
+    fromScript: lesson.sourceType == 'script',
   );
 }
 
