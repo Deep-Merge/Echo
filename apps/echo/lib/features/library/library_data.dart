@@ -20,6 +20,7 @@ class LessonSummary {
     required this.title,
     required this.status,
     required this.sourceType,
+    this.conversation = false,
     required this.favorite,
     required this.createdAt,
     required this.speakers,
@@ -41,6 +42,9 @@ class LessonSummary {
   /// preparing | needs_review | ready | failed | archived
   final String status;
   final String sourceType;
+
+  /// Voiced from a conversation (a script lesson tagged so).
+  final bool conversation;
   final bool favorite;
   final DateTime createdAt;
   final int speakers;
@@ -77,7 +81,7 @@ final lessonSummariesProvider = StreamProvider<List<LessonSummary>>((ref) => les
 Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
     .customSelect(
       '''
-        SELECT l.id, l.title, l.status, l.source_type, l.favorite, l.created_at,
+        SELECT l.id, l.title, l.status, l.source_type, l.tags_json, l.favorite, l.created_at,
                (SELECT COUNT(*) FROM speakers s WHERE s.lesson_id = l.id) AS speakers,
                m.duration_us, (SELECT ft.cache_path FROM feature_tracks ft WHERE ft.media_id = m.id AND ft.kind = 'pitch' LIMIT 1) AS features, r.spoken_text,
                j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
@@ -106,6 +110,7 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         title: r.read<String>('title'),
         status: r.read<String>('status'),
         sourceType: r.read<String>('source_type'),
+        conversation: r.read<String>('tags_json').contains('"Conversation"'),
         favorite: r.read<bool>('favorite'),
         createdAt: r.read<DateTime>('created_at'),
         speakers: r.read<int>('speakers'),

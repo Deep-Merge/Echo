@@ -108,7 +108,10 @@ def synthesize(
         return _script_summary(_read_json(out_script))
     job.mkdir(parents=True, exist_ok=True)
     lines = tts.script_lines(script)
-    voice = str(script.get("voice") or tts.DEFAULT_VOICE)
+    people = script.get("speakers") if script.get("kind") == "conversation" else None
+    # A conversation's own voice is the learner's: the one they imitate.
+    me = next((p for p in people or [] if p.get("me")), (people or [{}])[0])
+    voice = str((me.get("voice") if people else None) or script.get("voice") or tts.DEFAULT_VOICE)
     speed = float(script.get("speed") or 1.0)
     base = 0.0
     spec = models.get(tts.MODEL_ID)
@@ -124,6 +127,11 @@ def synthesize(
         "model": tts.MODEL_ID,
         "lines": [{**line, "start": a, "end": b} for line, (a, b) in zip(lines, spans)],
     }
+    if people:
+        data["speakers"] = [
+            {"name": " ".join(str(p.get("name") or f"Speaker {i + 1}").split()), "voice": p["voice"], "me": bool(p.get("me"))}
+            for i, p in enumerate(people)
+        ]
     _write_json(out_script, data)
     progress(1.0)
     return _script_summary(data)
@@ -307,10 +315,15 @@ def speakers(job: Path, progress: Progress, check: Check) -> dict:
     words = aligned["words"]
     spans = [(words[a]["start"], words[b - 1]["end"]) for a, b in (s["words"] for s in aligned["sentences"])]
     n = len(spans)
-    if _script(job) is not None:
-        data = {"count": 1, "method": "script", "sentences": [0] * n, "confidence": [None] * n}
+    script = _script(job)
+    if script is not None:
+        # One sentence per line, and the script says who speaks each.
+        lines = script["lines"]
+        who = [int(lines[k].get("speaker", 0)) if k < len(lines) else 0 for k in range(n)]
+        count = len(script.get("speakers") or [None])
+        data = {"count": count, "method": "script", "sentences": who, "confidence": [None] * n}
         _write_json(out, data)
-        return {"speakers": 1, "method": "script"}
+        return {"speakers": count, "method": "script"}
     if not models.is_installed(models.get(MODEL_ID)):
         data = {"count": 1, "method": "single", "sentences": [0] * n, "confidence": [None] * n}
         _write_json(out, data)
@@ -383,8 +396,13 @@ def segment(job: Path, progress: Progress, check: Check, *, source_sha256: str |
     speakers_out = [{"index": i, "label": f"Speaker {i + 1}"} for i in range(spk["count"])]
     if script is not None:
         for sent, line in zip(sentences, script["lines"]):
-            sent["note"] = {"idiom": line["idiom"], "role": line["role"], "phrase": line["phrase"], "meaning": line["meaning"]}
-        speakers_out = [{"index": 0, "label": f"{script['voice_name']} (synthetic)", "synthetic": True, "voice": script["voice"]}]
+            sent["note"] = line.get("note") or {"idiom": line["idiom"], "role": line["role"], "phrase": line["phrase"], "meaning": line["meaning"]}
+        if script.get("speakers"):
+            speakers_out = [
+                {"index": i, "label": p["name"], "synthetic": True, "voice": p["voice"], "me": p["me"]} for i, p in enumerate(script["speakers"])
+            ]
+        else:
+            speakers_out = [{"index": 0, "label": f"{script['voice_name']} (synthetic)", "synthetic": True, "voice": script["voice"]}]
     uncertain = sum(w["uncertain"] for w in words)
     data = {
         "pipeline_version": PIPELINE_VERSION,

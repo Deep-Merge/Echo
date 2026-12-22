@@ -7,6 +7,7 @@ import 'package:echo/data/app_paths.dart';
 import 'package:echo/data/database_provider.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
+import 'package:echo/data/lessons/conversation.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
 import 'package:echo/data/lessons/lesson_document.dart';
 import 'package:echo/features/studio/studio_data.dart';
@@ -220,6 +221,44 @@ void main() {
     final repaired = await loadStudioLesson(db, paths, lessonId);
     expect(repaired.isIdioms, isTrue);
     expect(repaired.sentences.map((s) => (s.note?.idiom, s.note?.role, s.note?.meaning)), [(1, NoteRole.example, 'suggests doing something together')]);
+  });
+
+  test('a conversation is voiced in two voices; the learner practises their lines after the other person', () async {
+    final c = app();
+    const talk = Conversation(
+      title: 'First meeting',
+      speakers: [
+        ConversationSpeaker(name: 'Interviewer', voice: 'af_heart'),
+        ConversationSpeaker(name: 'You', voice: 'am_michael', me: true),
+      ],
+      turns: [ConversationTurn(speaker: 0, text: 'Good morning, everyone.'), ConversationTurn(speaker: 1, text: 'Shall we start?')],
+      idioms: [Idiom(phrase: 'shall we', meaning: 'let us begin'), Idiom(phrase: 'touch base', meaning: 'check in briefly')],
+    );
+    final lessonId = await c.read(jobRunnerProvider.notifier).startScript(talk);
+    await settle(c, lessonId);
+    expect(ScriptedWorker.lastScript?['kind'], 'conversation');
+    expect(ScriptedWorker.lastScript?['voice'], 'am_michael', reason: 'the learner’s voice is the lesson’s');
+
+    final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
+    expect(lesson.tagsJson, '["Conversation"]');
+    expect((await conversationOf(db, lessonId))?.turns, talk.turns, reason: 'the page edits what was voiced');
+    expect(await idiomSetOf(db, lessonId), isNull);
+
+    final studio = await loadStudioLesson(db, AppPaths(Directory(p.join(root.path, 'data'))), lessonId);
+    expect((studio.isConversation, studio.isIdioms), (true, false));
+    expect(studio.speakerLabels.values, ['Interviewer', 'You']);
+    expect(studio.myLines, [1]);
+    expect(studio.resumeSentence, 1, reason: 'opens on the learner’s line');
+    expect(studio.cueOf(1), (0, 0), reason: 'the interviewer’s line comes before it');
+    expect(studio.sentences[1].turn?.idioms.map((i) => i.phrase), ['shall we'], reason: 'only the idioms the line uses');
+    expect(whereInLesson(studio, 1), [('Your line 1', false), (' of 1', true)]);
+    expect(whereInLesson(studio, 0).single.$1, 'Interviewer’s line');
+
+    // Saved in the Editor: still a conversation.
+    final doc = await loadLessonDocument(db, lesson.activeRevisionId!);
+    await saveLessonDocument(db, lessonId: lessonId, baseRevisionId: lesson.activeRevisionId!, doc: doc);
+    final again = await loadStudioLesson(db, AppPaths(Directory(p.join(root.path, 'data'))), lessonId);
+    expect(again.myLines, [1]);
   });
 
   test('the same file imported twice: two lessons, each listed once, deleted on its own', () async {

@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:echo/data/db/database.dart';
+import 'package:echo/data/lessons/conversation.dart';
+import 'package:echo/data/lessons/idiom_set.dart';
 import 'package:echo/data/lessons/lesson_import.dart';
 import 'package:echo/platform/studio_audio.dart';
 import 'package:echo/practice/prosody.dart';
@@ -58,11 +60,19 @@ Uint8List studioFeatureBytes({int frames = 450}) {
 
 /// Lesson L1 ("Good morning, everyone." / "Shall we start?") ready to practice.
 /// With [idioms], the same audio as an idiom lesson ("good morning" and its
-/// example, spoken by a synthetic voice).
-Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up', bool idioms = false}) async {
+/// example, spoken by a synthetic voice). With [conversation], a role-play:
+/// an interviewer says the first line, the learner ("You") the second.
+Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up', bool idioms = false, bool conversation = false}) async {
   final db = d.db;
   final now = DateTime.utc(2026, 12, 17);
-  await db.into(db.lessons).insert(LessonsCompanion.insert(id: id, title: title, sourceType: 'audio', status: const Value('preparing'), createdAt: now));
+  await db.into(db.lessons).insert(LessonsCompanion.insert(
+        id: id,
+        title: title,
+        sourceType: conversation ? 'script' : 'audio',
+        tagsJson: Value(conversation ? '["Conversation"]' : '[]'),
+        status: const Value('preparing'),
+        createdAt: now,
+      ));
   await db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
         id: 'M$id',
         relativePath: 'media/$id.wav',
@@ -81,7 +91,12 @@ Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Mor
     db,
     lessonId: id,
     mediaId: 'M$id',
-    lesson: idioms ? sampleScriptLesson() : (sampleLesson()..['needs_review'] = false),
+    lesson: conversation
+        ? sampleConversationLesson()
+        : idioms
+            ? sampleScriptLesson()
+            : (sampleLesson()..['needs_review'] = false),
+    script: conversation ? sampleConversation : null,
     features: FeatureFile.parse(bytes),
     featuresPath: 'features/$id.ecft',
     now: now,
@@ -98,6 +113,17 @@ Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Mor
   final job = d.paths.jobDir('J$id')..createSync(recursive: true);
   File(p.join(job.path, 'audio.wav')).writeAsBytesSync(silentWav(4500000));
 }
+
+/// The conversation [sampleConversationLesson] is voiced from.
+const sampleConversation = Conversation(
+  title: 'Morning stand-up',
+  speakers: [
+    ConversationSpeaker(name: 'Interviewer', voice: 'af_heart'),
+    ConversationSpeaker(name: 'You', voice: 'am_michael', me: true),
+  ],
+  turns: [ConversationTurn(speaker: 0, text: 'Good morning, everyone.'), ConversationTurn(speaker: 1, text: 'Shall we start?')],
+  idioms: [Idiom(phrase: 'shall we', meaning: 'let us begin')],
+);
 
 Uint8List silentWav(int durationUs, {int rate = 16000}) {
   final frames = durationUs * rate ~/ 1000000;

@@ -122,3 +122,88 @@ def test_a_script_becomes_a_lesson_with_one_sentence_per_line(tmp_path, monkeypa
     assert [s["note"]["role"] for s in lesson["sentences"]] == ["idiom", "example", "idiom", "example"]
     assert lesson["speakers"] == [{"index": 0, "label": "Heart (synthetic)", "synthetic": True, "voice": "af_heart"}]
     assert lesson["uncertain_words"] == 0, "the aligner finds every word the voice said"
+
+
+CONVERSATION = {
+    "kind": "conversation",
+    "title": "Interview: first day",
+    "speed": 1.0,
+    "speakers": [
+        {"name": "Interviewer", "voice": "af_heart", "me": False},
+        {"name": "You", "voice": "am_michael", "me": True},
+    ],
+    "turns": [
+        {"speaker": 0, "text": "So, how do you usually approach a new project?"},
+        {"speaker": 1, "text": "I like to touch base with the team first."},
+        {"speaker": 0, "text": "  And then?  "},
+        {"speaker": 1, "text": "Then I hit the ground running."},
+    ],
+}
+
+
+def test_a_conversation_speaks_each_turn_in_its_speakers_voice_without_the_names():
+    lines = tts.script_lines(CONVERSATION)
+    assert [(l["text"], l["voice"]) for l in lines] == [
+        ("So, how do you usually approach a new project?", "af_heart"),
+        ("I like to touch base with the team first.", "am_michael"),
+        ("And then?", "af_heart"),
+        ("Then I hit the ground running.", "am_michael"),
+    ]
+    assert lines[1]["note"] == {"kind": "turn", "turn": 1, "speaker": 1, "name": "You", "me": True}
+    heard: list[tuple[str, str]] = []
+    _, spans = tts.render(lines, "af_heart", 1.0, say=lambda t, v, s: heard.append((t, v)) or _tone(t, v, s))
+    assert heard == [(l["text"], l["voice"]) for l in lines], "each line in its own voice"
+    gaps = [b[0] - a[1] for a, b in zip(spans, spans[1:])]
+    assert gaps == pytest.approx([tts.TURN_GAP_S] * 3, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"speakers": []},
+        {"turns": []},
+        {"speakers": [{"name": "A", "voice": "bf_emma"}]},
+        {"turns": [{"speaker": 5, "text": "Hello."}]},
+        {"turns": [{"speaker": 0, "text": "  "}]},
+    ],
+)
+def test_bad_conversations_say_what_to_fix(change):
+    with pytest.raises(WorkerError) as e:
+        tts.script_lines({**CONVERSATION, **change})
+    assert e.value.code == "bad_request" and e.value.message
+
+
+def test_a_conversation_keeps_who_says_each_line(tmp_path):
+    job = tmp_path / "job"
+    out = pipeline.synthesize(job, CONVERSATION, lambda f: None, lambda: None, say=_tone)
+    assert out["voice"] == "am_michael", "the learner's voice is the lesson's"
+    script = json.loads((job / "script.json").read_text(encoding="utf-8"))
+    assert script["speakers"] == [
+        {"name": "Interviewer", "voice": "af_heart", "me": False},
+        {"name": "You", "voice": "am_michael", "me": True},
+    ]
+    # The speakers stage reads who says what from the script.
+    words = [{"start": l["start"], "end": l["end"]} for l in script["lines"]]
+    (job / "aligned.json").write_text(json.dumps({"words": words, "sentences": [{"words": [k, k + 1]} for k in range(4)]}), encoding="utf-8")
+    assert pipeline.speakers(job, lambda f: None, lambda: None) == {"speakers": 2, "method": "script"}
+    spk = json.loads((job / "speakers.json").read_text(encoding="utf-8"))
+    assert spk["sentences"] == [0, 1, 0, 1]
+
+
+@pytest.mark.models
+def test_a_conversation_becomes_a_lesson_with_its_people(tmp_path, monkeypatch):
+    if not (_real(tts.MODEL_ID) and _real("charsiu-en-fc10ms")):
+        pytest.skip("Kokoro and the aligner are not downloaded")
+    monkeypatch.delenv("ECHO_DATA_DIR", raising=False)
+    job = tmp_path / "job"
+    pipeline.synthesize(job, CONVERSATION, lambda f: None, lambda: None)
+    pipeline.prepare(job, job / "synth.wav", lambda f: None, lambda: None)
+    for stage in ("transcribe", "align", "speakers", "segment"):
+        args = ["whisper-small.en"] if stage == "transcribe" else []
+        getattr(pipeline, stage)(job, *args, lambda f: None, lambda: None)
+    lesson = json.loads((job / "lesson.json").read_text(encoding="utf-8"))
+    assert [s["text"] for s in lesson["sentences"]] == [l["text"] for l in tts.script_lines(CONVERSATION)], "no names spoken"
+    assert [s["speaker"] for s in lesson["sentences"]] == [0, 1, 0, 1]
+    assert [s["note"]["me"] for s in lesson["sentences"]] == [False, True, False, True]
+    assert [(p["label"], p["voice"]) for p in lesson["speakers"]] == [("Interviewer", "af_heart"), ("You", "am_michael")]
+    assert lesson["uncertain_words"] == 0

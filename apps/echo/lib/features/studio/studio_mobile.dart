@@ -16,9 +16,11 @@ import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../practice/score.dart';
+import '../new_lesson/conversation_page.dart' show conversationEditPath;
 import '../new_lesson/idiom_set_page.dart' show idiomEditPath;
 import 'coach_panel.dart';
 import 'idiom_heading.dart';
+import 'turn_heading.dart';
 import 'melody_graph.dart';
 import 'sentences_column.dart';
 import 'studio_controller.dart';
@@ -129,10 +131,11 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
               physics: _pinchFrom != null ? const NeverScrollableScrollPhysics() : null,
               padding: const EdgeInsets.fromLTRB(Space.x4, Space.x2, Space.x4, Space.x4),
               children: [
-                if (st.sentence > 0)
-                  _Neighbour(text: textOf(st.sentence - 1), up: true, onTap: st.busy ? null : () => ctl.stepSentence(-1)),
+                if (lesson.step(st.sentence, -1) case final k? when !lesson.isConversation || lesson.cueOf(st.sentence) == null)
+                  _Neighbour(text: textOf(k), up: true, onTap: st.busy ? null : () => ctl.stepSentence(-1)),
                 const SizedBox(height: Space.x2),
                 IdiomHeading(lesson: lesson, sentence: st.sentence, compact: true),
+                TurnHeading(lesson: lesson, state: st, controller: ctl, compact: true),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragEnd: swipe,
@@ -151,8 +154,8 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                   ),
                 ],
                 const SizedBox(height: Space.x2),
-                if (st.sentence < lesson.sentences.length - 1)
-                  _Neighbour(text: textOf(st.sentence + 1), up: false, onTap: st.busy ? null : () => ctl.stepSentence(1)),
+                if (lesson.step(st.sentence, 1) case final k?)
+                  _Neighbour(text: textOf(k), up: false, onTap: st.busy ? null : () => ctl.stepSentence(1)),
                 const SizedBox(height: Space.x3),
                 Container(
                   decoration: BoxDecoration(color: p.surface1, borderRadius: Radii.card, border: Border.all(color: p.lineSubtle)),
@@ -225,7 +228,6 @@ class _Header extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     final st = state;
-    final n = lesson.sentences.length;
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.x1, Space.x1, Space.x2, Space.x2),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.lineSubtle))),
@@ -234,11 +236,11 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Pressable(
             onPressed: () => _sentences(context),
-            semanticLabel: '${lesson.title}, sentence ${st.sentence + 1} of $n. Show all sentences',
+            semanticLabel: '${lesson.title}, ${whereInLesson(lesson, st.sentence).map((e) => e.$1).join()}. Show all sentences',
             builder: (context, s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(lesson.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: echo.text.label.copyWith(fontSize: 15)),
               Row(children: [
-                Text('Sentence ${st.sentence + 1} of $n', style: echo.text.caption.copyWith(color: p.textSecondary)),
+                Text(whereInLesson(lesson, st.sentence).map((e) => e.$1).join(), style: echo.text.caption.copyWith(color: p.textSecondary)),
                 Icon(LucideIcons.chevronDown, size: 14, color: p.textTertiary),
               ]),
             ]),
@@ -253,7 +255,16 @@ class _Header extends StatelessWidget {
           onPressed: () => showEchoSheet<void>(
             context,
             title: 'Practice settings',
-            builder: (_) => _Settings(lessonId: lesson.lessonId, idioms: lesson.isIdioms, favorite: favorite, onFavorite: onFavorite),
+            builder: (_) => _Settings(
+              lessonId: lesson.lessonId,
+              edit: lesson.isConversation
+                  ? ('Edit conversation', LucideIcons.messagesSquare, conversationEditPath(lesson.lessonId))
+                  : lesson.isIdioms
+                      ? ('Edit idioms', LucideIcons.quote, idiomEditPath(lesson.lessonId))
+                      : null,
+              favorite: favorite,
+              onFavorite: onFavorite,
+            ),
           ),
         ),
       ]),
@@ -618,11 +629,12 @@ class _RecordButton extends StatelessWidget {
 // ------------------------------------------------------------ settings ---
 
 class _Settings extends ConsumerWidget {
-  const _Settings({required this.lessonId, required this.idioms, required this.favorite, required this.onFavorite});
+  const _Settings({required this.lessonId, required this.edit, required this.favorite, required this.onFavorite});
   final String lessonId;
 
-  /// An idiom lesson, which can be edited from here.
-  final bool idioms;
+  /// A lesson voiced from idioms or a conversation, edited from here: the
+  /// button's label and icon, and where it goes.
+  final (String, IconData, String)? edit;
   final bool favorite;
   final VoidCallback onFavorite;
 
@@ -698,15 +710,15 @@ class _Settings extends ConsumerWidget {
         ),
         if (st.takes.isNotEmpty)
           EchoButton(label: 'Undo last take', icon: LucideIcons.undo2, variant: EchoButtonVariant.ghost, onPressed: st.busy ? null : ctl.undoTake),
-        if (idioms)
+        if (edit case (final label, final icon, final path))
           EchoButton(
-            label: 'Edit idioms',
-            icon: LucideIcons.quote,
+            label: label,
+            icon: icon,
             variant: EchoButtonVariant.ghost,
             onPressed: () {
               final router = GoRouter.of(context);
               Navigator.of(context).pop();
-              router.go(idiomEditPath(lessonId));
+              router.go(path);
             },
           ),
       ]),

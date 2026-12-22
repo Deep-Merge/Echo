@@ -26,6 +26,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../link/phone_link.dart';
 import '../../platform/device.dart';
+import 'script_widgets.dart';
 
 const idiomSetPath = '/library/idioms/new';
 String idiomEditPath(String lessonId) => '/library/$lessonId/idioms';
@@ -271,7 +272,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           EchoTextField(controller: _title, hint: 'Title, e.g. Interview: teamwork', icon: LucideIcons.type),
           const SizedBox(height: Space.x5),
-          _Label('VOICE'),
+          ScriptLabel('VOICE'),
           const SizedBox(height: Space.x2),
           LayoutBuilder(builder: (context, box) {
             // An even grid: three across, two on a phone.
@@ -281,7 +282,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
               for (final v in ttsVoices)
                 SizedBox(
                   width: width,
-                  child: _VoiceChip(
+                  child: VoiceChip(
                     voice: v,
                     selected: v.id == _voice,
                     onPressed: () {
@@ -294,7 +295,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
           }),
           const SizedBox(height: Space.x4),
           Row(children: [
-            _Label('SPEED'),
+            ScriptLabel('SPEED'),
             const SizedBox(width: Space.x3),
             SegmentedControl<double>(
               segments: [for (final (_, s) in ttsSpeeds) s],
@@ -308,7 +309,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
           ]),
           const SizedBox(height: Space.x6),
           Row(children: [
-            _Label('IDIOMS'),
+            ScriptLabel('IDIOMS'),
             const Spacer(),
             Text(
               '${tidy.idioms.length} ${tidy.idioms.length == 1 ? 'idiom' : 'idioms'} · ${tidy.lineCount} ${tidy.lineCount == 1 ? 'line' : 'lines'} to practise',
@@ -325,68 +326,23 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
             child: EchoButton(label: 'Add idiom', icon: LucideIcons.plus, variant: EchoButtonVariant.ghost, onPressed: () => _add()),
           ),
           const SizedBox(height: Space.x5),
-          _Note(
+          ScriptNote(
             icon: LucideIcons.info,
             text: 'Synthetic voice: natural, but a model’s reading, not a person’s. Each line gets one neutral delivery. '
                 'Lessons made from it are labelled as such.',
           ),
           if (!linked) ...[
             const SizedBox(height: Space.x3),
-            _Note(icon: LucideIcons.monitorSmartphone, text: 'The voice runs on your PC. Pair with Echo on your PC in Phone & PC first.', tone: p.caution),
+            ScriptNote(icon: LucideIcons.monitorSmartphone, text: 'The voice runs on your PC. Pair with Echo on your PC in Phone & PC first.', tone: p.caution),
           ] else if (problem != null && !set.idioms.every((i) => i.isEmpty)) ...[
             const SizedBox(height: Space.x3),
-            _Note(icon: LucideIcons.circleAlert, text: problem, tone: p.caution),
+            ScriptNote(icon: LucideIcons.circleAlert, text: problem, tone: p.caution),
           ],
           if (context.compact) ...[
             const SizedBox(height: Space.x4),
             SizedBox(height: 48, child: make),
           ],
           const SizedBox(height: Space.x6),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(text, style: context.echo.text.overline.copyWith(color: context.echo.palette.textTertiary));
-}
-
-class _VoiceChip extends StatelessWidget {
-  const _VoiceChip({required this.voice, required this.selected, required this.onPressed});
-  final TtsVoice voice;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    return Pressable(
-      onPressed: onPressed,
-      isToggled: selected,
-      semanticLabel: 'Voice ${voice.name}, ${voice.description}',
-      builder: (context, s) => AnimatedContainer(
-        duration: echo.motion(Motion.fast),
-        padding: const EdgeInsets.symmetric(horizontal: Space.x3, vertical: Space.x2),
-        decoration: BoxDecoration(
-          color: selected ? p.referenceSoft : (s.hovered ? p.surface2 : p.surface1),
-          borderRadius: Radii.input,
-          border: Border.all(color: selected ? p.reference : p.lineSubtle, width: selected ? 1.5 : 1),
-        ),
-        child: Row(children: [
-          Icon(selected ? LucideIcons.circleCheck : LucideIcons.audioLines, size: 16, color: selected ? p.reference : p.textTertiary),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(voice.name, style: echo.text.label.copyWith(color: selected ? p.reference : p.textPrimary)),
-              Text(voice.description, style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
         ]),
       ),
     );
@@ -421,11 +377,11 @@ class _IdiomCard extends StatelessWidget {
           EchoIconButton(icon: LucideIcons.x, tooltip: 'Remove idiom $number', size: 32, iconSize: 16, onPressed: onRemove),
         ]),
         const SizedBox(height: Space.x3),
-        _Field(controller: card.phrase, hint: 'Phrase, e.g. touch base', label: 'Phrase of idiom $number', strong: true),
+        ScriptField(controller: card.phrase, hint: 'Phrase, e.g. touch base', label: 'Phrase of idiom $number', strong: true),
         const SizedBox(height: Space.x2),
-        _Field(controller: card.meaning, hint: 'Meaning, e.g. make brief contact', label: 'Meaning of idiom $number'),
+        ScriptField(controller: card.meaning, hint: 'Meaning, e.g. make brief contact', label: 'Meaning of idiom $number'),
         const SizedBox(height: Space.x2),
-        _Field(
+        ScriptField(
           controller: card.examples,
           hint: 'Example sentences, one per line\ne.g. I just wanted to touch base about the timeline.',
           label: 'Examples for idiom $number',
@@ -433,68 +389,6 @@ class _IdiomCard extends StatelessWidget {
         ),
       ]),
     );
-  }
-}
-
-/// A text field in Echo's style that can grow to several lines.
-class _Field extends StatelessWidget {
-  const _Field({required this.controller, required this.hint, required this.label, this.lines = 1, this.strong = false});
-  final TextEditingController controller;
-  final String hint;
-  final String label;
-  final int lines;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: Radii.input, borderSide: BorderSide(color: c, width: w));
-    final style = strong ? echo.text.body.copyWith(fontWeight: FontWeight.w600) : echo.text.body;
-    return Semantics(
-      label: label,
-      textField: true,
-      child: TextField(
-        controller: controller,
-        minLines: lines,
-        maxLines: lines == 1 ? 1 : null,
-        keyboardType: lines == 1 ? TextInputType.text : TextInputType.multiline,
-        textCapitalization: TextCapitalization.sentences,
-        style: style,
-        cursorWidth: 1.5,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: hint,
-          hintMaxLines: lines,
-          hintStyle: echo.text.body.copyWith(color: p.textTertiary),
-          filled: true,
-          fillColor: p.surface2,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          border: border(p.lineSubtle),
-          enabledBorder: border(p.lineSubtle),
-          focusedBorder: border(p.focusRing, 1.5),
-        ),
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text, this.tone});
-  final IconData icon;
-  final String text;
-  final Color? tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final echo = context.echo;
-    final p = echo.palette;
-    final c = tone ?? p.textTertiary;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 14, color: c)),
-      const SizedBox(width: Space.x2),
-      Expanded(child: Text(text, style: echo.text.caption.copyWith(color: tone ?? p.textSecondary))),
-    ]);
   }
 }
 
@@ -681,7 +575,7 @@ class _PasteSheetState extends ConsumerState<_PasteSheet> {
       Padding(
         padding: EdgeInsets.only(left: set != null ? 22 + Space.x3 : 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Field(controller: _text, hint: 'Paste here', label: 'Idioms as text', lines: set != null ? 6 : 8),
+          ScriptField(controller: _text, hint: 'Paste here', label: 'Idioms as text', lines: set != null ? 6 : 8),
           const SizedBox(height: Space.x3),
           Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x2, runSpacing: Space.x2, children: [
             ConstrainedBox(

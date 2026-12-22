@@ -17,6 +17,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../platform/studio_audio.dart';
 import '../library/library_page.dart' show editorPath;
+import '../new_lesson/conversation_page.dart' show conversationEditPath;
 import '../new_lesson/idiom_set_page.dart' show idiomEditPath;
 import '../new_lesson/new_lesson_dialog.dart' show showNewLessonDialog;
 import 'coach_panel.dart';
@@ -29,6 +30,7 @@ import 'studio_script.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
 import 'transport_bar.dart';
+import 'turn_heading.dart';
 
 String studioPath(String lessonId) => '${Destination.studio.path}/$lessonId';
 
@@ -304,6 +306,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         final wide = box.maxWidth >= context.scaled(1080);
                         final main = <Widget>[
                           IdiomHeading(lesson: lesson, sentence: st.sentence),
+                          TurnHeading(lesson: lesson, state: st, controller: ctl),
                           // The sentence follows the graph's zoom: smaller to see more at once.
                           MediaQuery(
                             data: MediaQuery.of(context).copyWith(
@@ -433,8 +436,8 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             const SizedBox(height: Space.x1),
             Wrap(spacing: Space.x3, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text.rich(TextSpan(children: [
-                TextSpan(text: 'Sentence ${st.sentence + 1}', style: echo.text.displaySmall),
-                TextSpan(text: ' of ${lesson.sentences.length}', style: echo.text.displaySmall.copyWith(color: p.textTertiary)),
+                for (final (text, muted) in whereInLesson(lesson, st.sentence))
+                  TextSpan(text: text, style: muted ? echo.text.displaySmall.copyWith(color: p.textTertiary) : echo.text.displaySmall),
               ])),
               if (speaker != null) Pill(speaker, dot: true),
               // Sentence by sentence, next to where it says which one.
@@ -443,16 +446,16 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                   label: 'Previous',
                   icon: LucideIcons.chevronLeft,
                   size: EchoButtonSize.small,
-                  tooltip: 'Previous sentence (←)',
-                  onPressed: st.busy || st.sentence == 0 ? null : () => ctl.stepSentence(-1),
+                  tooltip: lesson.isConversation ? 'Your previous line (←)' : 'Previous sentence (←)',
+                  onPressed: st.busy || !ctl.canStep(-1) ? null : () => ctl.stepSentence(-1),
                 ),
                 const SizedBox(width: Space.x2),
                 EchoButton(
                   label: 'Next',
                   trailingIcon: LucideIcons.chevronRight,
                   size: EchoButtonSize.small,
-                  tooltip: 'Next sentence (→)',
-                  onPressed: st.busy || st.sentence >= lesson.sentences.length - 1 ? null : () => ctl.stepSentence(1),
+                  tooltip: lesson.isConversation ? 'Your next line (→)' : 'Next sentence (→)',
+                  onPressed: st.busy || !ctl.canStep(1) ? null : () => ctl.stepSentence(1),
                 ),
               ]),
             ]),
@@ -487,7 +490,13 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             shortcut: 'Esc',
             onPressed: () => ctl.setLoop(null),
           ),
-        if (lesson.isIdioms)
+        if (lesson.isConversation)
+          EchoIconButton(
+            icon: LucideIcons.messagesSquare,
+            tooltip: 'Edit conversation',
+            onPressed: () => context.go(conversationEditPath(lesson.lessonId)),
+          )
+        else if (lesson.isIdioms)
           EchoIconButton(
             icon: LucideIcons.quote,
             tooltip: 'Edit idioms',

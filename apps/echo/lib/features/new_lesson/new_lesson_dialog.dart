@@ -19,6 +19,7 @@ import '../../platform/worker/worker_client.dart';
 import '../../platform/worker/worker_provider.dart';
 import '../library/library_page.dart' show editorPath;
 import '../studio/studio_page.dart' show studioPath;
+import 'conversation_page.dart' show conversationPath;
 import 'idiom_set_page.dart' show idiomSetPath;
 
 /// Extensions the importer accepts (anything FFmpeg decodes with an audio track).
@@ -270,27 +271,27 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
     );
   }
 
-  Widget _scriptTab(BuildContext context) => SizedBox(
-        height: 240,
-        child: EmptyState(
-          icon: LucideIcons.quote,
-          title: 'Idiom set',
-          message: 'Type or paste phrases with their meaning and example sentences. '
-              'Echo voices them in an offline American English voice and makes them a lesson.',
-          actions: [
-            EchoButton(
-              label: 'Make an idiom set',
-              icon: LucideIcons.arrowRight,
-              variant: EchoButtonVariant.primary,
-              onPressed: () {
-                final router = GoRouter.of(context);
-                Navigator.of(context).pop();
-                router.go(idiomSetPath);
-              },
-            ),
-          ],
-        ),
-      );
+  Widget _scriptTab(BuildContext context) {
+    void go(String path) {
+      final router = GoRouter.of(context);
+      Navigator.of(context).pop();
+      router.go(path);
+    }
+
+    return SizedBox(
+      height: 240,
+      child: EmptyState(
+        icon: LucideIcons.quote,
+        title: 'Idioms or a conversation',
+        message: 'An idiom set: phrases with their meaning and example sentences. A conversation: lines to role-play, '
+            'each person in their own voice. Echo voices them offline in American English and makes them a lesson.',
+        actions: [
+          EchoButton(label: 'Make an idiom set', icon: LucideIcons.quote, variant: EchoButtonVariant.primary, onPressed: () => go(idiomSetPath)),
+          EchoButton(label: 'Write a conversation', icon: LucideIcons.messagesSquare, onPressed: () => go(conversationPath)),
+        ],
+      ),
+    );
+  }
 
   Widget _fileTab(BuildContext context) {
     final echo = context.echo;

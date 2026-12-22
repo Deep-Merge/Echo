@@ -50,7 +50,7 @@ class _Pc {
         return 'L-new';
       },
       startScript: (set, {lessonId}) async {
-        scripts.add(set);
+        scripts.add(set as IdiomSet);
         editing.add(lessonId);
         return lessonId ?? 'L-idioms';
       },

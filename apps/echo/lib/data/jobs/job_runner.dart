@@ -14,7 +14,9 @@ import '../../platform/worker/worker_provider.dart';
 import '../app_paths.dart';
 import '../database_provider.dart';
 import '../db/database.dart';
+import '../lessons/conversation.dart';
 import '../lessons/idiom_set.dart';
+import '../lessons/lesson_script.dart';
 import '../lessons/lesson_import.dart';
 import '../media_store.dart';
 
@@ -174,20 +176,21 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     return lessonId;
   }
 
-  /// Creates a lesson that [set] is spoken into, and its job; returns the
-  /// lesson id. The worker voices it, then it is timed like a recording.
-  Future<String> startScript(IdiomSet set) async {
-    final tidy = set.tidy();
+  /// Creates a lesson that [script] (idioms or a conversation) is spoken
+  /// into, and its job; returns the lesson id. The worker voices it, then it
+  /// is timed like a recording.
+  Future<String> startScript(LessonScript script) async {
+    final tidy = script.tidy();
     final now = DateTime.now().toUtc();
     final lessonId = const Uuid().v4();
     final jobId = const Uuid().v4();
-    final name = tidy.title.isEmpty ? 'Idioms: ${tidy.idioms.map((i) => i.phrase).take(2).join(', ')}' : tidy.title;
+    final name = tidy.title.isNotEmpty ? tidy.title : _scriptTitle(tidy);
     await _db.transaction(() async {
       await _db.into(_db.lessons).insert(LessonsCompanion.insert(
             id: lessonId,
             title: name,
             sourceType: 'script',
-            tagsJson: const Value('["Idioms"]'),
+            tagsJson: Value(jsonEncode([tidy.tag])),
             createdAt: now,
           ));
       await _db.into(_db.jobs).insert(JobsCompanion.insert(
@@ -205,12 +208,21 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     return lessonId;
   }
 
-  /// Replaces the idioms of script lesson [lessonId] with [set] and voices
+  /// A title for a script that has none.
+  static String _scriptTitle(LessonScript s) => switch (s) {
+        IdiomSet(:final idioms) => 'Idioms: ${idioms.map((i) => i.phrase).take(2).join(', ')}',
+        Conversation(:final idioms, :final turns) => idioms.isNotEmpty
+            ? 'Conversation: ${idioms.map((i) => i.phrase).take(2).join(', ')}'
+            : 'Conversation: ${turns.first.text.split(' ').take(5).join(' ')}…',
+        _ => 'New lesson',
+      };
+
+  /// Replaces the script of script lesson [lessonId] with [script] and voices
   /// it again, in the same job (so the lesson's audio stays where every
   /// reader looks for it). Earlier revisions, and the practice on them, are
   /// kept; the new one becomes current. Returns [lessonId].
-  Future<String> revoice(String lessonId, IdiomSet set) async {
-    final tidy = set.tidy();
+  Future<String> revoice(String lessonId, LessonScript script) async {
+    final tidy = script.tidy();
     final job = await (_db.select(_db.jobs)
           ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
           ..limit(1))
@@ -243,15 +255,16 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       await (_db.update(_db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(
         status: const Value('preparing'),
         title: title == null ? const Value.absent() : Value(title),
+        tagsJson: Value(jsonEncode([tidy.tag])),
       ));
     });
     _enqueue(job.id, lessonId);
     return lessonId;
   }
 
-  /// The idiom set a script lesson was voiced from, to edit it; null for a
-  /// recording. Speed and voice come with it.
-  Future<IdiomSet?> scriptOf(String lessonId) => idiomSetOf(_db, lessonId);
+  /// The script a script lesson was voiced from, to edit it; null for a
+  /// recording. Speed and voices come with it.
+  Future<LessonScript?> scriptOf(String lessonId) => lessonScriptOf(_db, lessonId);
 
   /// Picks up every job that didn't finish (call once at startup).
   Future<void> resumeAll() async {
@@ -572,7 +585,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       lesson: lesson,
       features: features,
       featuresPath: featuresRel,
-      script: cp.data['script'] == null ? null : IdiomSet.fromJson((cp.data['script'] as Map).cast<String, dynamic>()),
+      script: cp.data['script'] == null ? null : lessonScriptFromJson((cp.data['script'] as Map).cast<String, dynamic>()),
     );
   }
 
@@ -630,9 +643,22 @@ class JobRunner extends Notifier<Map<String, JobView>> {
 
 final jobRunnerProvider = NotifierProvider<JobRunner, Map<String, JobView>>(JobRunner.new);
 
-/// The idiom set lesson [lessonId] was voiced from: its job's script on the
-/// PC; on a phone (no job), read back from the current revision.
+/// The idiom set lesson [lessonId] was voiced from; null when it was not
+/// (a recording, or a conversation).
 Future<IdiomSet?> idiomSetOf(EchoDatabase db, String lessonId) async {
+  final script = await lessonScriptOf(db, lessonId);
+  return script is IdiomSet ? script : null;
+}
+
+/// The conversation lesson [lessonId] was voiced from, or null.
+Future<Conversation?> conversationOf(EchoDatabase db, String lessonId) async {
+  final script = await lessonScriptOf(db, lessonId);
+  return script is Conversation ? script : null;
+}
+
+/// The script lesson [lessonId] was voiced from: its job's script on the
+/// PC; on a phone (no job), read back from the current revision.
+Future<LessonScript?> lessonScriptOf(EchoDatabase db, String lessonId) async {
   final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingleOrNull();
   if (lesson == null || lesson.sourceType != 'script') return null;
   final job = await (db.select(db.jobs)
@@ -641,13 +667,39 @@ Future<IdiomSet?> idiomSetOf(EchoDatabase db, String lessonId) async {
       .getSingleOrNull();
   final script = job == null ? null : _Checkpoint.parse(job.checkpointJson).data['script'];
   if (script is Map) {
-    final set = IdiomSet.fromJson(script.cast<String, dynamic>());
-    return IdiomSet(title: lesson.title, voice: set.voice, speed: set.speed, idioms: set.idioms);
+    return switch (lessonScriptFromJson(script.cast<String, dynamic>())) {
+      IdiomSet(:final voice, :final speed, :final idioms) => IdiomSet(title: lesson.title, voice: voice, speed: speed, idioms: idioms),
+      Conversation c => Conversation(title: lesson.title, speed: c.speed, speakers: c.speakers, turns: c.turns, idioms: c.idioms),
+      final other => other,
+    };
   }
   final rev = lesson.activeRevisionId == null
       ? null
       : await (db.select(db.revisions)..where((r) => r.id.equals(lesson.activeRevisionId!))).getSingleOrNull();
   if (rev?.originalText == null) return null;
+  if (lesson.tagsJson.contains('"Conversation"')) {
+    // Voices from the lesson's speakers; the learner from its lines' notes.
+    final speakers = await (db.select(db.speakers)..where((s) => s.lessonId.equals(lessonId))).get();
+    final rows = await (db.select(db.segments)..where((s) => s.revisionId.equals(rev!.id) & s.type.equals('sentence'))).get();
+    final me = {
+      for (final r in rows)
+        if (r.detailJson != null) TurnNote.fromJson(jsonDecode(r.detailJson!)),
+    }.whereType<TurnNote>().where((n) => n.me).map((n) => n.name.toLowerCase()).toSet();
+    final c = conversationFrom(parseConversation(rev!.originalText!), title: lesson.title);
+    return Conversation(
+      title: c.title,
+      speed: c.speed,
+      turns: c.turns,
+      idioms: c.idioms,
+      speakers: [
+        for (final s in c.speakers)
+          s.copyWith(
+            voice: speakers.where((x) => x.label.toLowerCase() == s.name.toLowerCase()).firstOrNull?.voiceId ?? s.voice,
+            me: me.isEmpty ? s.me : me.contains(s.name.toLowerCase()),
+          ),
+      ],
+    );
+  }
   return IdiomSet(title: lesson.title, voice: voiceById(rev!.voice).id, idioms: parseIdioms(rev.originalText!));
 }
 

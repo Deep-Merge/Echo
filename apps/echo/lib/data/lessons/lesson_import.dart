@@ -6,7 +6,8 @@ import 'package:echo_native/echo_native.dart' show FeatureFile;
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
-import 'idiom_set.dart';
+import 'conversation.dart';
+import 'lesson_script.dart';
 
 const _uuid = Uuid();
 
@@ -33,7 +34,7 @@ Future<String> importLessonJson(
   String? featuresPath,
   String extractorVersion = 'echo-pitch-1',
   DateTime? now,
-  IdiomSet? script,
+  LessonScript? script,
 }) async {
   final created = (now ?? DateTime.now()).toUtc();
   final revisionId = _uuid.v4();
@@ -95,8 +96,9 @@ Future<String> importLessonJson(
         segmentText: Value(sent['text'] as String),
         confidence: Value((sent['speaker_confidence'] as num?)?.toDouble()),
         uncertain: Value(sent['needs_review'] == true),
-        // A script lesson's sentence: which idiom it belongs to (SentenceNote).
-        detailJson: Value(sent['note'] == null ? null : jsonEncode(sent['note'])),
+        // A script lesson's sentence: which idiom it belongs to (SentenceNote),
+        // or whose line it is in a conversation (TurnNote).
+        detailJson: Value(_note(sent['note'], script)),
       ));
       for (final g in (sent['groups'] as List).cast<Map<String, dynamic>>()) {
         final groupId = _uuid.v4();
@@ -194,6 +196,15 @@ Future<String> importLessonJson(
     ));
   });
   return revisionId;
+}
+
+/// The sentence's note as kept: a conversation line also lists the idioms it uses.
+String? _note(Object? note, LessonScript? script) {
+  if (note == null) return null;
+  final turn = TurnNote.fromJson(note);
+  if (turn == null || script is! Conversation || turn.turn >= script.turns.length) return jsonEncode(note);
+  final idioms = script.idiomsIn(script.turns[turn.turn].text);
+  return jsonEncode(TurnNote(turn: turn.turn, speaker: turn.speaker, name: turn.name, me: turn.me, idioms: idioms).toJson());
 }
 
 double? _medianHz(FeatureFile f, List<(int, int)> spans) {

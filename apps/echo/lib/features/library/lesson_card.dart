@@ -47,7 +47,7 @@ class LessonCard extends ConsumerWidget {
   final VoidCallback? onCancel;
   final VoidCallback? onRename;
 
-  /// An idiom lesson: change its idioms and voice it again.
+  /// An idiom or conversation lesson: change its script and voice it again.
   final VoidCallback? onEditIdioms;
   final VoidCallback? onDelete;
 
@@ -207,7 +207,8 @@ class LessonCard extends ConsumerWidget {
     final p = context.echo.palette;
     final items = <(String, IconData, VoidCallback?)>[
       if (lesson.openable) ('Practice', LucideIcons.mic, onPractice),
-      if (lesson.openable && onEditIdioms != null) ('Edit idioms', LucideIcons.quote, onEditIdioms),
+      if (lesson.openable && onEditIdioms != null)
+        lesson.conversation ? ('Edit conversation', LucideIcons.messagesSquare, onEditIdioms) : ('Edit idioms', LucideIcons.quote, onEditIdioms),
       if (lesson.openable) ('Open editor', LucideIcons.squarePen, onEdit),
       if (lesson.preparing) ('Cancel import', LucideIcons.circleX, onCancel),
       if (lesson.failed) ('Try again', LucideIcons.rotateCw, onRetry),
@@ -249,6 +250,7 @@ class LessonCard extends ConsumerWidget {
     if (lesson.speakers > 1) parts.add('${lesson.speakers} speakers');
     parts.add(switch (lesson.sourceType) {
       'video' => 'Video',
+      'script' when lesson.conversation => 'Conversation · Synthetic voices',
       'script' => 'Idioms · Synthetic voice',
       'microphone' => 'Recording',
       _ => 'Audio',

@@ -94,6 +94,25 @@ Map<String, dynamic> sampleScriptLesson() {
   };
 }
 
+/// What the worker makes of a conversation: the sample lesson's first
+/// sentence said by an interviewer, the second by the learner.
+Map<String, dynamic> sampleConversationLesson() {
+  final l = sampleScriptLesson();
+  final sentences = (l['sentences'] as List).cast<Map<String, dynamic>>();
+  for (final (k, s) in sentences.indexed) {
+    s['speaker'] = k;
+    s['note'] = {'kind': 'turn', 'turn': k, 'speaker': k, 'name': k == 0 ? 'Interviewer' : 'You', 'me': k == 1};
+  }
+  return {
+    ...l,
+    'speakers': [
+      {'index': 0, 'label': 'Interviewer', 'synthetic': true, 'voice': 'af_heart', 'me': false},
+      {'index': 1, 'label': 'You', 'synthetic': true, 'voice': 'am_michael', 'me': true},
+    ],
+    'script': {'voice': 'am_michael', 'speed': 1.0, 'model': 'kokoro-82m-v1.0'},
+  };
+}
+
 /// Bytes of an "ECHOFT01" feature file: [frames] frames of 10 ms; speaker 1
 /// (0-2.5 s) at 200 Hz, speaker 2 at 110 Hz.
 Uint8List sampleFeatureBytes({int frames = 450, double Function(int frame)? semitones}) {
@@ -251,7 +270,7 @@ class ScriptedWorker implements WorkerTransport {
         write('speakers.json', {'count': 2});
         _emit({'id': id, 'result': {'speakers': 2}});
       case 'segment':
-        write('lesson.json', script ? sampleScriptLesson() : sampleLesson());
+        write('lesson.json', !script ? sampleLesson() : (lastScript?['kind'] == 'conversation' ? sampleConversationLesson() : sampleScriptLesson()));
         _emit({'id': id, 'result': {'needs_review': true, 'sentences': 2}});
     }
   }

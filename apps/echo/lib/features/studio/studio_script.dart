@@ -40,9 +40,14 @@ class StudioScript extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = lesson.sentences[state.sentence];
     final marks = SentenceMarks.of(lesson, state.sentence);
-    // In an example sentence, the idiom it is there to show.
+    // In an example sentence, the idiom it is there to show; in a
+    // conversation line, every idiom it uses.
     final note = s.note;
-    final phrase = note == null || note.isPhrase ? const <int>{} : phraseSpan([for (final w in s.words) w.text], note.phrase);
+    final texts = [for (final w in s.words) w.text];
+    final phrase = <int>{
+      if (note != null && !note.isPhrase) ...phraseSpan(texts, note.phrase),
+      for (final i in s.turn?.idioms ?? const <Idiom>[]) ...phraseSpan(texts, i.phrase),
+    };
     return ValueListenableBuilder<int?>(
       valueListenable: playhead,
       builder: (context, t, _) {

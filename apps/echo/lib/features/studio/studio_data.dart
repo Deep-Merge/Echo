@@ -10,6 +10,7 @@ import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
 import '../../data/jobs/job_runner.dart' show idiomSetOf;
+import '../../data/lessons/conversation.dart';
 import '../../data/lessons/idiom_set.dart';
 import '../../practice/prosody.dart';
 
@@ -22,7 +23,7 @@ class StudioGroup {
 }
 
 class StudioSentence {
-  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups, this.note});
+  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups, this.note, this.turn});
   final String id;
   final String? speakerId;
   final List<SpokenWord> words;
@@ -30,6 +31,12 @@ class StudioSentence {
 
   /// In an idiom lesson: the idiom this sentence belongs to.
   final SentenceNote? note;
+
+  /// In a conversation: whose line this is, and the idioms it uses.
+  final TurnNote? turn;
+
+  /// The learner's own line in a conversation.
+  bool get mine => turn?.me ?? false;
 
   int get startUs => words.first.startUs;
   int get endUs => words.last.endUs;
@@ -50,6 +57,7 @@ class StudioLesson {
     required this.speakerLabels,
     this.resumeSentence = 0,
     this.fromScript = false,
+    this.conversation = false,
   });
 
   final String lessonId;
@@ -72,9 +80,42 @@ class StudioLesson {
   /// Voiced from a script (an idiom set) rather than imported from a recording.
   final bool fromScript;
 
+  /// Voiced from a conversation (tagged so when it was made).
+  final bool conversation;
+
+  /// A conversation to role-play: the learner's lines are practised, the
+  /// others' lines are heard before them.
+  bool get isConversation => conversation || sentences.any((s) => s.turn != null);
+
   /// Made from an idiom set: edited as idioms. Known from how the lesson was
   /// made, so it holds even when the Editor removed the tagged sentences.
-  bool get isIdioms => fromScript || sentences.any((s) => s.note != null);
+  bool get isIdioms => !isConversation && (fromScript || sentences.any((s) => s.note != null));
+
+  /// In a conversation, the learner's lines (sentence indexes); else empty.
+  late final List<int> myLines = [for (var k = 0; k < sentences.length; k++) if (sentences[k].mine) k];
+
+  /// The other person's lines just before sentence [i] (first, last), heard
+  /// before the learner answers; null when [i] is not the learner's line or
+  /// nobody speaks before it.
+  (int, int)? cueOf(int i) {
+    if (!isConversation || i <= 0 || i >= sentences.length || !sentences[i].mine) return null;
+    var first = i;
+    while (first > 0 && !sentences[first - 1].mine && sentences[first - 1].turn != null) {
+      first--;
+    }
+    return first == i ? null : (first, i - 1);
+  }
+
+  /// The learner's line [delta] lines from [i] (a conversation's other lines
+  /// are skipped), or null at either end.
+  int? step(int i, int delta) {
+    if (!isConversation || myLines.isEmpty) {
+      final k = i + delta;
+      return k >= 0 && k < sentences.length ? k : null;
+    }
+    if (delta > 0) return myLines.where((k) => k > i).firstOrNull;
+    return myLines.where((k) => k < i).lastOrNull;
+  }
 
   late final _tracks = <String?, ProsodyTrack>{};
 
@@ -160,14 +201,23 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
       if (words.length > first) groups.add(StudioGroup(g.id, first, words.length));
     }
     if (words.isNotEmpty) {
-      sentences.add(StudioSentence(id: s.id, speakerId: s.speakerId, words: words, groups: groups, note: _note(s.detailJson)));
+      final detail = _detail(s.detailJson);
+      sentences.add(StudioSentence(
+        id: s.id,
+        speakerId: s.speakerId,
+        words: words,
+        groups: groups,
+        note: SentenceNote.fromJson(detail),
+        turn: TurnNote.fromJson(detail),
+      ));
     }
   }
   if (sentences.isEmpty) throw const StudioLoadError('This lesson has no sentences yet. Open it in the editor to add some.');
 
   // Before the Editor kept sentence notes, saving an idiom lesson there
   // dropped them all: find each sentence again in the set it was voiced from.
-  if (lesson.sourceType == 'script' && sentences.any((s) => s.note == null)) {
+  final conversation = lesson.sourceType == 'script' && (lesson.tagsJson.contains('"Conversation"') || sentences.any((s) => s.turn != null));
+  if (lesson.sourceType == 'script' && !conversation && sentences.any((s) => s.note == null)) {
     final set = await idiomSetOf(db, lessonId);
     if (set != null) {
       for (final (k, s) in sentences.indexed) {
@@ -196,18 +246,38 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
       for (final sp in speakers)
         if (sentences.any((s) => s.speakerId == sp.id)) sp.id: sp.label,
     },
-    resumeSentence: resumeIndex(lesson.lastPositionJson, sentences),
+    resumeSentence: _onMyLine(resumeIndex(lesson.lastPositionJson, sentences), sentences),
     fromScript: lesson.sourceType == 'script',
+    conversation: conversation,
   );
 }
 
-SentenceNote? _note(String? json) {
+Object? _detail(String? json) {
   if (json == null) return null;
   try {
-    return SentenceNote.fromJson(jsonDecode(json));
+    return jsonDecode(json);
   } on FormatException {
     return null;
   }
+}
+
+/// In a conversation, a lesson opens on one of the learner's lines.
+int _onMyLine(int at, List<StudioSentence> sentences) {
+  if (!sentences.any((s) => s.mine) || sentences[at].mine) return at;
+  for (var k = at; k < sentences.length; k++) {
+    if (sentences[k].mine) return k;
+  }
+  return sentences.indexWhere((s) => s.mine);
+}
+
+/// Which line [i] is, for the Studio's header: ("Sentence 3", false),
+/// (" of 12", true); in a conversation ("Your line 2", false), (" of 4",
+/// true), or ("Interviewer’s line", false).
+List<(String, bool)> whereInLesson(StudioLesson lesson, int i) {
+  final s = lesson.sentences[i];
+  if (!lesson.isConversation || lesson.myLines.isEmpty) return [('Sentence ${i + 1}', false), (' of ${lesson.sentences.length}', true)];
+  if (!s.mine) return [('${s.turn?.name ?? 'Their'}’s line', false)];
+  return [('Your line ${lesson.myLines.indexOf(i) + 1}', false), (' of ${lesson.myLines.length}', true)];
 }
 
 /// Where to reopen a lesson, from what [positionJson] recorded: the same

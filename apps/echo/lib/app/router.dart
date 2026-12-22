@@ -8,6 +8,7 @@ import '../features/link/link_page.dart';
 import '../features/diagnostics/diagnostics_page.dart';
 import '../features/editor/editor_page.dart';
 import '../features/gallery/gallery_page.dart';
+import '../features/new_lesson/conversation_page.dart';
 import '../features/new_lesson/idiom_set_page.dart';
 import '../features/library/library_page.dart';
 import '../features/progress/progress_page.dart';
@@ -94,6 +95,16 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
                 GoRoute(
                   path: 'idioms/new',
                   pageBuilder: (context, state) => _page(context, state, const IdiomSetPage()),
+                ),
+              if (d == Destination.library)
+                GoRoute(
+                  path: 'conversation/new',
+                  pageBuilder: (context, state) => _page(context, state, const ConversationPage()),
+                ),
+              if (d == Destination.library)
+                GoRoute(
+                  path: ':lessonId/conversation',
+                  pageBuilder: (context, state) => _page(context, state, ConversationPage(lessonId: state.pathParameters['lessonId'])),
                 ),
               if (d == Destination.library)
                 GoRoute(

@@ -5,6 +5,7 @@ import 'package:echo/app/app.dart';
 import 'package:echo/data/db/database.dart';
 import 'package:echo/data/jobs/job_runner.dart';
 import 'package:echo/data/lessons/idiom_set.dart';
+import 'package:echo/data/lessons/lesson_script.dart';
 import 'package:echo/design/components/components.dart';
 import 'package:echo/features/new_lesson/idiom_set_page.dart';
 import 'package:echo/features/studio/idiom_heading.dart';
@@ -28,14 +29,14 @@ class _Runner extends JobRunner {
   Map<String, JobView> build() => const {};
   static final revoiced = <(String, IdiomSet)>[];
   @override
-  Future<String> startScript(IdiomSet set) async {
-    started.add(set);
+  Future<String> startScript(LessonScript set) async {
+    started.add(set as IdiomSet);
     return 'L-new';
   }
 
   @override
-  Future<String> revoice(String lessonId, IdiomSet set) async {
-    revoiced.add((lessonId, set));
+  Future<String> revoice(String lessonId, LessonScript set) async {
+    revoiced.add((lessonId, set as IdiomSet));
     return lessonId;
   }
 }
@@ -66,7 +67,7 @@ class _PairedPhone extends PhoneLink {
   @override
   PhoneLinkState build() => const PhoneLinkState(pc: LinkedPc(name: 'DESK-PC', host: '192.168.1.45', port: 47821, token: 't'));
   @override
-  Future<void> sendScript(IdiomSet set, {String? lessonId}) async => sent.add(set);
+  Future<void> sendScript(LessonScript set, {String? lessonId}) async => sent.add(set as IdiomSet);
 }
 
 Future<void> pumpIdioms(

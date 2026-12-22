@@ -1,7 +1,7 @@
 """Script lessons: lines of text spoken by Kokoro, an offline American English voice.
 
-A script arrives as idioms (a phrase, its meaning, example sentences). Every
-line is spoken on its own and the lines are joined with natural gaps, so each
+A script arrives as idioms (a phrase, its meaning, example sentences) or as a
+conversation (people, each with a voice, taking turns). Every line is spoken on its own and the lines are joined with natural gaps, so each
 one becomes a sentence of the lesson with known text and known bounds; the
 rest of the pipeline then times the words just as it does for a recording.
 """
@@ -38,6 +38,9 @@ DEFAULT_VOICE = "af_heart"
 EDGE_S = 0.35
 LINE_GAP_S = 0.75
 GROUP_GAP_S = 1.3
+# Between the turns of a conversation: a reply, not a new topic.
+TURN_GAP_S = 0.8
+MAX_SPEAKERS = 4
 
 MAX_LINES = 80
 MAX_LINE_CHARS = 300
@@ -46,7 +49,58 @@ TARGET_RMS = 0.08
 
 
 def script_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
-    """The lines to speak, in order: each idiom's phrase, then its examples."""
+    """The lines to speak, in order: each idiom's phrase, then its examples;
+    or a conversation's turns. Each line carries the `note` its sentence of the
+    lesson keeps, and the group it belongs to (a longer pause between groups)."""
+    lines = _conversation_lines(script) if script.get("kind") == "conversation" else _idiom_lines(script)
+    if len(lines) > MAX_LINES:
+        raise WorkerError(ErrorCode.BAD_REQUEST, f"The script has {len(lines)} lines; {MAX_LINES} at most.", "Split it into two lessons.")
+    for line in lines:
+        if len(line["text"]) > MAX_LINE_CHARS:
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"“{line['text'][:40]}…” is too long to speak as one line.", "Split it into shorter sentences.")
+        if not any(c.isalpha() for c in line["text"]):
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"“{line['text']}” has no words to speak.")
+    return lines
+
+
+def _conversation_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
+    """People taking turns: each turn in its speaker's voice. The names are
+    who says it, never words to speak."""
+    speakers = script.get("speakers")
+    turns = script.get("turns")
+    if not isinstance(speakers, list) or not speakers or not all(isinstance(s, dict) for s in speakers):
+        raise WorkerError(ErrorCode.BAD_REQUEST, "The conversation has no speakers.", "Start each line with who says it, e.g. “You: …”.")
+    if len(speakers) > MAX_SPEAKERS:
+        raise WorkerError(ErrorCode.BAD_REQUEST, f"The conversation has {len(speakers)} speakers; {MAX_SPEAKERS} at most.")
+    for s in speakers:
+        if s.get("voice") not in VOICES:
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"Unknown voice `{s.get('voice')}`.", f"Choose one of {', '.join(VOICES)}.")
+    if not isinstance(turns, list) or not turns:
+        raise WorkerError(ErrorCode.BAD_REQUEST, "The conversation has no lines.", "Paste the conversation, one line per turn.")
+    lines: list[dict[str, Any]] = []
+    for k, turn in enumerate(turns):
+        i = turn.get("speaker") if isinstance(turn, dict) else None
+        if not isinstance(i, int) or not 0 <= i < len(speakers):
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"Line {k + 1} has no speaker.")
+        text = " ".join(str(turn.get("text") or "").split())
+        if not text:
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"Line {k + 1} is empty.", "Write what is said, or remove the line.")
+        who = speakers[i]
+        name = " ".join(str(who.get("name") or f"Speaker {i + 1}").split())
+        lines.append(
+            {
+                "text": text,
+                "voice": who["voice"],
+                "speaker": i,
+                "group": k,
+                "gap": TURN_GAP_S,
+                "note": {"kind": "turn", "turn": k, "speaker": i, "name": name, "me": bool(who.get("me"))},
+            }
+        )
+    return lines
+
+
+def _idiom_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
     idioms = script.get("idioms")
     if not isinstance(idioms, list) or not idioms:
         raise WorkerError(ErrorCode.BAD_REQUEST, "The script has no idioms.", "Add at least one phrase.")
@@ -60,15 +114,8 @@ def script_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
         if not phrase:
             raise WorkerError(ErrorCode.BAD_REQUEST, f"Idiom {i + 1} has no phrase.", "Type the phrase, or remove the card.")
         note = {"idiom": i, "phrase": phrase, "meaning": meaning or None}
-        lines.append({"text": phrase, "role": "idiom", **note})
-        lines.extend({"text": e, "role": "example", **note} for e in examples if e)
-    if len(lines) > MAX_LINES:
-        raise WorkerError(ErrorCode.BAD_REQUEST, f"The script has {len(lines)} lines; {MAX_LINES} at most.", "Split it into two lessons.")
-    for line in lines:
-        if len(line["text"]) > MAX_LINE_CHARS:
-            raise WorkerError(ErrorCode.BAD_REQUEST, f"“{line['text'][:40]}…” is too long to speak as one line.", "Split it into shorter sentences.")
-        if not any(c.isalpha() for c in line["text"]):
-            raise WorkerError(ErrorCode.BAD_REQUEST, f"“{line['text']}” has no words to speak.")
+        lines.append({"text": phrase, "role": "idiom", "group": i, **note, "note": {**note, "role": "idiom"}})
+        lines.extend({"text": e, "role": "example", "group": i, **note, "note": {**note, "role": "example"}} for e in examples if e)
     return lines
 
 
@@ -135,9 +182,11 @@ def render(
     progress: Callable[[float], None] = lambda f: None,
     check: Callable[[], None] = lambda: None,
 ) -> tuple[np.ndarray, list[tuple[float, float]]]:
-    """All lines in one recording at RATE, with where each one is (seconds)."""
-    if voice_id not in VOICES:
-        raise WorkerError(ErrorCode.BAD_REQUEST, f"Unknown voice `{voice_id}`.", f"Choose one of {', '.join(VOICES)}.")
+    """All lines in one recording at RATE, with where each one is (seconds).
+    A line's own `voice` (a conversation's speaker) wins over [voice_id]."""
+    for v in {voice_id, *(line.get("voice") or voice_id for line in lines)}:
+        if v not in VOICES:
+            raise WorkerError(ErrorCode.BAD_REQUEST, f"Unknown voice `{v}`.", f"Choose one of {', '.join(VOICES)}.")
     if not 0.6 <= speed <= 1.4:
         raise WorkerError(ErrorCode.BAD_REQUEST, f"Speed {speed} is outside 0.6–1.4.")
     say = say or voice().say
@@ -147,10 +196,11 @@ def render(
     for k, line in enumerate(lines):
         check()
         if k > 0:
-            gap = GROUP_GAP_S if line["idiom"] != lines[k - 1]["idiom"] else LINE_GAP_S
+            group, before = line.get("group", line.get("idiom")), lines[k - 1].get("group", lines[k - 1].get("idiom"))
+            gap = line.get("gap") or (GROUP_GAP_S if group != before else LINE_GAP_S)
             parts.append(np.zeros(int(gap * RATE), np.float32))
             at += parts[-1].size
-        audio = _level(say(line["text"], voice_id, speed))
+        audio = _level(say(line["text"], line.get("voice") or voice_id, speed))
         if audio.size < RATE // 10:
             raise WorkerError(ErrorCode.NO_SPEECH, f"The voice said nothing for “{line['text']}”.", "Reword the line and try again.")
         parts.append(audio)

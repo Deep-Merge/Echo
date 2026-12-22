@@ -14,6 +14,7 @@ import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../studio/studio_page.dart' show studioPath;
+import '../new_lesson/conversation_page.dart' show conversationEditPath, conversationPath;
 import '../new_lesson/idiom_set_page.dart' show idiomEditPath, idiomSetPath;
 import '../new_lesson/new_lesson_dialog.dart';
 import 'lesson_card.dart';
@@ -77,9 +78,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           ),
         ),
         EchoButton(
-          label: 'Idiom set',
+          label: 'Write',
           icon: LucideIcons.quote,
-          onPressed: () => context.go(idiomSetPath),
+          tooltip: 'An idiom set or a conversation, voiced by Echo',
+          onPressed: () => _chooseScript(context),
         ),
         if (phone)
           EchoButton(
@@ -151,7 +153,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             onCancel: jobId == null ? null : () => runner.cancel(jobId),
                             onRename: () => _rename(l),
                             onDelete: () => _delete(l),
-                            onEditIdioms: l.sourceType == 'script' ? () => context.go(idiomEditPath(l.id)) : null,
+                            onEditIdioms: l.sourceType != 'script'
+                                ? null
+                                : () => context.go(l.conversation ? conversationEditPath(l.id) : idiomEditPath(l.id)),
                           );
                         },
                       ),
@@ -185,7 +189,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             variant: EchoButtonVariant.primary,
             onPressed: () => showNewLessonDialog(context),
           ),
-          EchoButton(label: 'Make an idiom set', icon: LucideIcons.quote, onPressed: () => context.go(idiomSetPath)),
+          EchoButton(label: 'Write a lesson', icon: LucideIcons.quote, onPressed: () => _chooseScript(context)),
         ],
       );
 
@@ -217,3 +221,46 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (mounted) EchoToast.show(context, 'Deleted "${l.title}"', icon: LucideIcons.trash2);
   }
 }
+
+/// What to write: an idiom set or a conversation.
+Future<void> _chooseScript(BuildContext context) => showEchoSheet<void>(
+      context,
+      title: 'Write a lesson',
+      builder: (sheet) {
+        final echo = context.echo;
+        final p = echo.palette;
+        Widget option(IconData icon, String title, String text, String path) => Pressable(
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(sheet).pop();
+                router.go(path);
+              },
+              semanticLabel: '$title. $text',
+              builder: (context, s) => Container(
+                padding: const EdgeInsets.all(Space.x4),
+                decoration: BoxDecoration(
+                  color: s.hovered ? p.surface2 : p.surface1,
+                  borderRadius: Radii.card,
+                  border: Border.all(color: p.lineSubtle),
+                ),
+                child: Row(children: [
+                  Icon(icon, size: 20, color: p.reference),
+                  const SizedBox(width: Space.x3),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, style: echo.text.label),
+                      const SizedBox(height: 2),
+                      Text(text, style: echo.text.caption.copyWith(color: p.textSecondary)),
+                    ]),
+                  ),
+                  Icon(LucideIcons.chevronRight, size: 16, color: p.textTertiary),
+                ]),
+              ),
+            );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          option(LucideIcons.quote, 'Idiom set', 'Phrases with their meaning and example sentences, said one by one.', idiomSetPath),
+          const SizedBox(height: Space.x2),
+          option(LucideIcons.messagesSquare, 'Conversation', 'Lines to role-play: hear the other person, then say your line.', conversationPath),
+        ]);
+      },
+    );

@@ -466,7 +466,59 @@ class StudioController extends Notifier<StudioState> {
     }
   }
 
-  void stepSentence(int delta) => selectSentence(state.sentence + delta);
+  /// The next or previous sentence; in a conversation, the learner's next
+  /// or previous line.
+  void stepSentence(int delta) {
+    final k = lesson.step(state.sentence, delta);
+    if (k != null) selectSentence(k);
+  }
+
+  bool canStep(int delta) => lesson.step(state.sentence, delta) != null;
+
+  // --- conversation -------------------------------------------------------------
+
+  /// The other person's lines before the learner's line [sentenceIndex], as
+  /// a span of the lesson audio; null when there are none.
+  (int, int)? cueSpan([int? sentenceIndex]) {
+    final c = lesson.cueOf(sentenceIndex ?? state.sentence);
+    if (c == null) return null;
+    final a = lesson.sentences[c.$1], b = lesson.sentences[c.$2];
+    return (math.max(0, a.startUs - unitLeadUs), b.endUs + unitTailUs);
+  }
+
+  /// Whether a round starts with the other person's line: the whole line is
+  /// practised (not a group, a loop or a build-up step).
+  (int, int)? get _roundCue =>
+      state.group != null || state.loop != null || state.mode == PracticeMode.buildUp ? null : cueSpan();
+
+  /// Plays the other person's line before this one.
+  void hearCue() {
+    final cue = cueSpan();
+    if (cue == null || state.busy) return;
+    _play([PlayItem(Slot.reference, startUs: cue.$1, endUs: cue.$2)]);
+  }
+
+  /// A round in a conversation opens with what the other person says; false
+  /// when the learner moved on meanwhile.
+  Future<bool> _hearCue(int token) async {
+    final cue = _roundCue;
+    if (cue == null) return true;
+    final a = _audio!;
+    final who = lesson.sentences[lesson.cueOf(state.sentence)!.$2].turn?.name ?? 'They';
+    state = state.copyWith(phase: Phase.preview, notice: '$who speaks');
+    try {
+      await _ready;
+    } catch (_) {
+      state = state.copyWith(phase: Phase.ready);
+      return false;
+    }
+    if (token != _token || !ref.mounted) return false;
+    a.playPlan([PlayItem(Slot.reference, startUs: cue.$1, endUs: cue.$2)], repeats: 1, gapUs: 0);
+    state = state.copyWith(playing: true);
+    if (!await _waitUntil(token, () => !a.isPlaying)) return false;
+    state = state.copyWith(playing: false);
+    return _delay(token, const Duration(milliseconds: 300));
+  }
 
   void setMode(PracticeMode m) {
     _reset(notice: null);
@@ -714,15 +766,20 @@ class StudioController extends Notifier<StudioState> {
       case PracticeMode.listen:
         final (s, e) = spanOf(unit);
         final whole = spanOf(PracticeUnit(state.sentence, 0, sentence.words.length));
-        // Whole sentence once, then the selected group looped.
+        // Whole sentence once (after the line it answers), then the selected group looped.
+        final cue = _roundCue;
         _play([
+          if (cue != null) PlayItem(Slot.reference, startUs: cue.$1, endUs: cue.$2),
           PlayItem(Slot.reference, startUs: whole.$1, endUs: whole.$2),
           if (state.group != null) PlayItem(Slot.reference, startUs: s, endUs: e),
         ], repeats: state.group == null ? state.repeats : 1);
       case PracticeMode.echo || PracticeMode.buildUp:
+        if (!await _hearCue(token)) return;
         if (!await _preview(token, listens: math.max(1, state.repeats == 0 ? 2 : math.max(state.repeats, 2)))) return;
         await _countdownAndCapture(token);
       case PracticeMode.blindRecall:
+        // Role-play: hear the other person, then answer from memory.
+        if (!await _hearCue(token)) return;
         await _countdownAndCapture(token);
     }
   }

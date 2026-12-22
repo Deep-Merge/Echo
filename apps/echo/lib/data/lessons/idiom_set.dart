@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'lesson_script.dart';
+
 /// A voice Echo can speak a script in (the worker's tts.VOICES).
 @immutable
 class TtsVoice {
@@ -62,7 +64,7 @@ class Idiom {
 
 /// A lesson of idioms to be spoken by a voice (a script job's input).
 @immutable
-class IdiomSet {
+class IdiomSet implements LessonScript {
   const IdiomSet({required this.title, required this.idioms, this.voice = 'af_heart', this.speed = 1.0});
 
   factory IdiomSet.fromJson(Map<String, dynamic> j) => IdiomSet(
@@ -72,11 +74,17 @@ class IdiomSet {
         idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
       );
 
+  @override
   final String title;
   final List<Idiom> idioms;
   final String voice;
+  @override
   final double speed;
 
+  @override
+  String get tag => 'Idioms';
+
+  @override
   Map<String, dynamic> toJson() => {
         'kind': 'idioms',
         'title': title,
@@ -86,6 +94,7 @@ class IdiomSet {
       };
 
   /// The idioms with something to say, tidied; what is sent to the worker.
+  @override
   IdiomSet tidy() => IdiomSet(
         title: _clean(title),
         voice: voice,
@@ -94,9 +103,11 @@ class IdiomSet {
       );
 
   /// Lines the voice will say: each phrase, then its examples.
+  @override
   int get lineCount => idioms.fold(0, (n, i) => n + 1 + i.examples.length);
 
   /// What stops this set from becoming a lesson, or null when it can.
+  @override
   String? get problem {
     final t = tidy();
     if (t.idioms.isEmpty) return 'Add at least one phrase.';
@@ -113,6 +124,7 @@ class IdiomSet {
   }
 
   /// The set in the paste format ([parseIdioms] reads it back).
+  @override
   String toText() => [
         for (final i in idioms)
           [i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}', ...i.examples].join('\n'),
@@ -146,6 +158,10 @@ List<Idiom> parseIdioms(String text) {
   final out = lines.any((l) => l != null && _isHeader(l)) ? _byHeaders(lines) : _byBlocks(lines);
   return [for (final i in out) if (i.phrase.isNotEmpty) i.trimmed()];
 }
+
+/// One pasted line without what chat apps put around it (bullets, bold,
+/// quotes…); null for a blank line or a code fence.
+String? tidyPastedLine(String raw) => _tidyLine(raw);
 
 /// One pasted line without its decoration; null for a blank line (or a
 /// code fence, which counts as one).
@@ -267,6 +283,9 @@ List<Idiom> _byBlocks(List<String?> lines) {
   }
   return (line, '');
 }
+
+/// [s] for comparing: case, punctuation and curly apostrophes ignored.
+String idiomKey(String s) => _key(s);
 
 String _key(String s) => s.toLowerCase().replaceAll(RegExp('[‘’`´]'), "'").replaceAll(RegExp(r"[^a-z0-9' ]"), '').replaceAll(RegExp(r'\s+'), ' ').trim();
 

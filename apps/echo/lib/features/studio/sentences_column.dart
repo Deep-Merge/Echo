@@ -84,7 +84,7 @@ class _SentencesColumnState extends State<SentencesColumn> {
           if (i == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(Space.x2, 0, Space.x2, Space.x3),
-              child: Text('SENTENCES', style: echo.text.overline.copyWith(color: p.textTertiary)),
+              child: Text(lesson.isConversation ? 'CONVERSATION' : 'SENTENCES', style: echo.text.overline.copyWith(color: p.textTertiary)),
             );
           }
           final si = i - 1;
@@ -101,6 +101,8 @@ class _SentencesColumnState extends State<SentencesColumn> {
               index: '${si + 1}',
               text: s.text,
               detail: speaker,
+              // In a conversation, the other person's lines are heard, not practised.
+              muted: lesson.isConversation && !s.mine && lesson.myLines.isNotEmpty,
               status: widget.status[s.id] ?? UnitStatus.fresh,
               selected: selected,
               onTap: () {
@@ -139,11 +141,13 @@ class _Item extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.detail,
+    this.muted = false,
   });
 
   final String index;
   final String text;
   final String? detail;
+  final bool muted;
   final UnitStatus status;
   final bool selected;
   final VoidCallback onTap;
@@ -179,7 +183,9 @@ class _Item extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(text,
                   style: echo.text.bodySecondary.copyWith(
-                      color: selected ? p.textPrimary : p.textSecondary, fontWeight: selected ? FontWeight.w600 : null)),
+                      color: selected ? p.textPrimary : (muted ? p.textTertiary : p.textSecondary),
+                      fontWeight: selected ? FontWeight.w600 : null,
+                      fontStyle: muted ? FontStyle.italic : null)),
               if (detail != null) Text(detail!, style: echo.text.caption),
             ]),
           ),

@@ -7,7 +7,7 @@
 //   GET  /lessons/<id>/audio|pitch its two files
 //   POST /analyze?text=...         a take (WAV body) -> the word check
 //   POST /imports?name=...         a file to make into a lesson -> its id
-//   POST /scripts   {idiom set}    idioms for the PC to voice -> the lesson id
+//   POST /scripts   {script}       idioms or a conversation for the PC to voice -> the lesson id
 //                                  (?lesson=<id>: edits that lesson, voiced again)
 //
 // Everything but /hello and /pair needs `Authorization: Bearer <token>`.
@@ -25,6 +25,7 @@ import 'package:uuid/uuid.dart';
 import '../data/app_paths.dart';
 import '../data/db/database.dart';
 import '../data/lessons/idiom_set.dart';
+import '../data/lessons/lesson_script.dart';
 import 'link_pack.dart';
 
 const linkProtocol = 1;
@@ -118,9 +119,9 @@ typedef LinkAnalyze = Future<Map<String, dynamic>> Function(String path, String 
 /// Starts an import of [path] on this PC; returns the new lesson's id.
 typedef LinkImport = Future<String> Function(String path, String title, String sourceType);
 
-/// Starts voicing an idiom set on this PC; returns the lesson's id. With
-/// [lessonId], that lesson is edited and voiced again.
-typedef LinkScript = Future<String> Function(IdiomSet set, {String? lessonId});
+/// Starts voicing a script (idioms or a conversation) on this PC; returns
+/// the lesson's id. With [lessonId], that lesson is edited and voiced again.
+typedef LinkScript = Future<String> Function(LessonScript script, {String? lessonId});
 
 class LinkApi {
   LinkApi({
@@ -208,15 +209,18 @@ class LinkApi {
           onActivity?.call(phone.name, 'sent “$name” to import');
           return _json(res, {'lessonId': id});
         case ('POST', ['scripts']) when startScript != null:
-          if ((req.contentLength) > _maxScriptBytes) return _error(res, 413, 'too_large', 'That idiom set is too long.');
+          if ((req.contentLength) > _maxScriptBytes) return _error(res, 413, 'too_large', 'That script is too long.');
           final body = await utf8.decodeStream(req);
-          if (body.length > _maxScriptBytes) return _error(res, 413, 'too_large', 'That idiom set is too long.');
-          final set = IdiomSet.fromJson((jsonDecode(body) as Map).cast<String, dynamic>());
+          if (body.length > _maxScriptBytes) return _error(res, 413, 'too_large', 'That script is too long.');
+          final set = lessonScriptFromJson((jsonDecode(body) as Map).cast<String, dynamic>());
           final problem = set.problem;
           if (problem != null) return _error(res, 400, 'bad_script', problem);
           final editing = req.uri.queryParameters['lesson'];
           final id = await startScript!(set, lessonId: editing);
-          onActivity?.call(phone.name, editing == null ? 'sent ${set.tidy().idioms.length} idioms to voice' : 'edited “${set.tidy().title}”');
+          onActivity?.call(phone.name, editing == null ? switch (set.tidy()) {
+                    IdiomSet(:final idioms) => 'sent ${idioms.length} idioms to voice',
+                    final s => 'sent a ${s.lineCount}-line conversation to voice',
+                  } : 'edited “${set.tidy().title}”');
           return _json(res, {'lessonId': id});
       }
       return _error(res, 404, 'not_found', 'Unknown request.');

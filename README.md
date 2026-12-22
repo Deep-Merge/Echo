@@ -84,7 +84,7 @@ cmake --build build-tests --config Release
 
 ## Idiom sets (script lessons)
 
-**Library → Idiom set** (or New lesson → Script). Each idiom has a phrase, its meaning and example sentences, one per line. **Paste text** fills the cards from this format (a blank line between idioms; the meaning after `=`, `:` or ` - `; bullets and numbers are ignored):
+**Library → Write → Idiom set** (or New lesson → Script). Each idiom has a phrase, its meaning and example sentences, one per line. **Paste text** fills the cards from this format (a blank line between idioms; the meaning after `=`, `:` or ` - `; bullets and numbers are ignored):
 
 ```text
 touch base = make brief contact
@@ -101,11 +101,36 @@ On the PC, the worker speaks every line with Kokoro, offline. The first time, it
 
 In the Studio, an idiom lesson shows above the sentence which idiom it is, its meaning, and whether you are saying the phrase or an example ("IDIOM 2 OF 5 · EXAMPLE 1 OF 2"). In an example the idiom's words are highlighted, including forms like "touched base". The sentence list groups the lines under each idiom.
 
-On the phone, **Library → Idiom set** works the same way, but the PC voices the set: the phone sends it over the phone link, and downloads the lesson when it is ready.
+On the phone, **Library → Write → Idiom set** works the same way, but the PC voices the set: the phone sends it over the phone link, and downloads the lesson when it is ready.
 
 **Write with AI**: Echo never calls an AI itself. This writes a prompt for ChatGPT or Claude from what is on the page: your idioms with their meanings and the examples you already have (or, with none, a request for 4–6 idioms on the lesson's title), how many examples you want, and an optional line about you (remembered). **Copy prompt**, paste it into the chat app, then paste its whole answer back into step 2 (in ChatGPT, use **Copy code**). The prompt asks for the answer in Echo's format inside one code block, and the reader is forgiving: code fences, bullets, numbering, bold, headings, quotation marks, "Example 1:" labels and the chat app's "Here are…" and "Let me know…" lines are ignored. Idioms already on the page get only the examples they don't have (and a meaning if theirs was empty); new idioms become new cards. **Paste text** does the same without the prompt.
 
 **Editing an idiom lesson**: **Edit idioms** in the lesson card's menu, the quote button in the Studio toolbar, or (on the phone) Practice settings › Edit idioms. The page opens with the lesson's idioms, voice and speed. Add, change or remove idioms and examples, then **Save and re-voice**: the whole lesson is voiced again with the same lesson and job. The earlier version and your takes on it are kept in its history; the new one is what the Studio opens. On the phone the edit goes to the PC, as a new set does.
+
+## Conversations (role-play lessons)
+
+**Library → Write → Conversation** (or New lesson → Script). Type or paste a conversation, one line per turn, each starting with who says it:
+
+```
+Interviewer: So, how do you usually approach a new project?
+You: Well, I like to touch base with the team first, just to make sure we're all on the same page.
+```
+
+The names say who speaks; they are never read aloud. Every person gets their own voice (the voice picker under **People**), and one of them is you: the person called "You" or "Me", otherwise the second to speak. **This is me** changes it. Up to four people. Under **Idioms to practise**, list the idioms the conversation is for, one per line (`touch base = check in briefly`); Echo warns about any your lines don't use.
+
+**Write with AI** asks ChatGPT or Claude for a conversation: the situation (the title, or what you type), how many lines are yours (3, 4 or 6), your idioms (or "choose 3–5"), and the line about you shared with idiom sets. The answer comes back as the lines, then `Idioms:` and `phrase = meaning` lines; pasting it replaces the conversation on the page and adds its idioms. As with idioms, the reader ignores code fences, bold names, bullets, quotation marks, wrapped lines and the chat app's notes.
+
+The PC voices each line in its speaker's voice, with a short pause between turns. The lesson is labelled *Conversation · Synthetic voices*, and its people show by name.
+
+In the Studio, a conversation is practised from your side:
+- **Previous / Next** (and ← →) go through your lines only; the lesson opens on one of them. The header says "Your line 2 of 4".
+- Above your line is the line it answers, with a button to hear it. In **Listen**, **Echo** and **Blind recall**, a round starts with that line, then your line plays (Echo) or you answer from memory (Blind recall). Build up, a selected group or a loop practise your line alone.
+- The idioms your line uses are listed with their meanings and highlighted in it.
+- The sentence list shows the whole conversation; the other people's lines are muted. You can still open and practise them.
+
+**Edit conversation** (lesson card menu, the speech-bubbles button in the Studio, or Practice settings on the phone) reopens the page; **Save and re-voice** voices it again in the same lesson, keeping your earlier practice in its history. On the phone, the PC voices it.
+
+Saving a script lesson in the Editor keeps each line's idiom or speaker; an idiom lesson saved there before this version gets its idiom labels back when it opens.
 
 Every Library card shows the day the lesson was created (Today, Yesterday, Dec 17, or with the year if it is not this year). Hover it for the full date and time.
 
@@ -203,7 +228,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 279 Flutter tests and 105 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`).
+- 298 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 
