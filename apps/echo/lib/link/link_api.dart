@@ -234,7 +234,8 @@ class LinkApi {
   }
 
   Future<List<Map<String, dynamic>>> _lessons() async {
-    final lessons = await (db.select(db.lessons)..where((l) => l.status.isNotValue('archived'))).get();
+    // A group's practice lesson is made on each device from its own saved sentences.
+    final lessons = await (db.select(db.lessons)..where((l) => l.status.isNotValue('archived'))..where((l) => l.sourceType.isNotValue('group'))).get();
     final jobs = await (db.select(db.jobs)..where((j) => j.operation.equals('import'))).get();
     final jobOf = {for (final j in jobs) if (j.lessonId != null) j.lessonId!: j};
     lessons.sort((a, b) => b.createdAt.compareTo(a.createdAt));

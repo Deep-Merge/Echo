@@ -22,6 +22,7 @@ import '../new_lesson/idiom_set_page.dart' show idiomEditPath;
 import '../new_lesson/new_lesson_dialog.dart' show showNewLessonDialog;
 import 'coach_panel.dart';
 import 'idiom_heading.dart';
+import 'save_sentence.dart';
 import 'sentences_column.dart';
 import 'melody_graph.dart';
 import 'take_overlay.dart';
@@ -306,6 +307,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         final wide = box.maxWidth >= context.scaled(1080);
                         final main = <Widget>[
                           IdiomHeading(lesson: lesson, sentence: st.sentence),
+                          SavedHeading(lesson: lesson, sentence: st.sentence),
                           TurnHeading(lesson: lesson, state: st, controller: ctl),
                           // The sentence follows the graph's zoom: smaller to see more at once.
                           MediaQuery(
@@ -425,8 +427,8 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         EchoIconButton(
           icon: LucideIcons.arrowLeft,
-          tooltip: 'Back to Library',
-          onPressed: () => context.go(Destination.library.path),
+          tooltip: lesson.group ? 'Back to Review' : 'Back to Library',
+          onPressed: () => context.go(lesson.group ? Destination.review.path : Destination.library.path),
         ),
         const SizedBox(width: Space.x2),
         Flexible(
@@ -440,6 +442,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                   TextSpan(text: text, style: muted ? echo.text.displaySmall.copyWith(color: p.textTertiary) : echo.text.displaySmall),
               ])),
               if (speaker != null) Pill(speaker, dot: true),
+              SaveSentenceButton(lesson: lesson, sentence: st.sentence),
               // Sentence by sentence, next to where it says which one.
               Row(mainAxisSize: MainAxisSize.min, children: [
                 EchoButton(
@@ -490,7 +493,9 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             shortcut: 'Esc',
             onPressed: () => ctl.setLoop(null),
           ),
-        if (lesson.isConversation)
+        if (lesson.group)
+          const SizedBox.shrink()
+        else if (lesson.isConversation)
           EchoIconButton(
             icon: LucideIcons.messagesSquare,
             tooltip: 'Edit conversation',
@@ -502,11 +507,12 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             tooltip: 'Edit idioms',
             onPressed: () => context.go(idiomEditPath(lesson.lessonId)),
           ),
-        EchoIconButton(
-          icon: LucideIcons.pencil,
-          tooltip: 'Edit lesson',
-          onPressed: () => context.go(editorPath(lesson.lessonId)),
-        ),
+        if (!lesson.group)
+          EchoIconButton(
+            icon: LucideIcons.pencil,
+            tooltip: 'Edit lesson',
+            onPressed: () => context.go(editorPath(lesson.lessonId)),
+          ),
       ],
     );
     return Wrap(

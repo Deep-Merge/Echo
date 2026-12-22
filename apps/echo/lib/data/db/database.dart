@@ -20,6 +20,8 @@ part 'database.g.dart';
   ReviewItems,
   PracticeSessions,
   Jobs,
+  SentenceGroups,
+  SavedSentences,
 ])
 class EchoDatabase extends _$EchoDatabase {
   EchoDatabase(super.e);
@@ -33,8 +35,9 @@ class EchoDatabase extends _$EchoDatabase {
   /// v2 (D3): segments.uncertain, segments.detail_json.
   /// v3: one feature track per media and kind (re-importing a file used to
   /// add another, and the Library then listed its lesson once per track).
+  /// v4: sentence groups and the sentences saved into them.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -54,6 +57,11 @@ class EchoDatabase extends _$EchoDatabase {
             );
             await customStatement(_trackIndex);
           }
+          if (from < 4) {
+            await m.createTable(sentenceGroups);
+            await m.createTable(savedSentences);
+            await customStatement(_savedIndex);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -61,6 +69,7 @@ class EchoDatabase extends _$EchoDatabase {
         },
       );
 
+  static const _savedIndex = 'CREATE INDEX IF NOT EXISTS idx_saved_sentences ON saved_sentences (group_id, created_at)';
   static const _trackIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_feature_tracks_media ON feature_tracks (media_id, kind)';
 
   Future<void> _createIndexes() async {
@@ -72,6 +81,7 @@ class EchoDatabase extends _$EchoDatabase {
       'CREATE INDEX idx_jobs_stage ON jobs (stage)',
       'CREATE INDEX idx_segments_parent ON segments (parent_id)',
       _trackIndex,
+      _savedIndex,
     ]) {
       await customStatement(sql);
     }

@@ -28,7 +28,8 @@ class Profiles extends Table with _Id {
 class Lessons extends Table with _Id {
   TextColumn get title => text()();
 
-  /// audio | video | script | microphone | pack | starter
+  /// audio | video | script | microphone | pack | starter | group (a
+  /// sentence group's practice lesson, made from saved sentences)
   TextColumn get sourceType => text()();
   TextColumn get tagsJson => text().withDefault(const Constant('[]'))();
   TextColumn get coverPath => text().nullable()();
@@ -165,6 +166,25 @@ class ReviewItems extends Table with _Id {
   /// practiced | matched_with_help | recalled_independently
   TextColumn get state => text().withDefault(const Constant('practiced'))();
   TextColumn get lastAttemptId => text().nullable().references(Attempts, #id)();
+}
+
+/// A group the learner saves sentences into ("Sentences", "Idioms"…), to
+/// practise them together every day.
+class SentenceGroups extends Table with _Id {
+  TextColumn get name => text()();
+  IntColumn get ordinal => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// A sentence saved into a group: which lesson, which sentence (its segment
+/// id when saved; found again by text if the lesson changed since), and what
+/// it said.
+class SavedSentences extends Table with _Id {
+  TextColumn get groupId => text().references(SentenceGroups, #id, onDelete: KeyAction.cascade)();
+  TextColumn get lessonId => text().references(Lessons, #id, onDelete: KeyAction.cascade)();
+  TextColumn get segmentId => text()();
+  TextColumn get sentenceText => text()();
+  DateTimeColumn get createdAt => dateTime()();
 }
 
 class PracticeSessions extends Table with _Id {

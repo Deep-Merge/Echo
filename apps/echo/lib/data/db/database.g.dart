@@ -945,7 +945,8 @@ class Lesson extends DataClass implements Insertable<Lesson> {
   final String id;
   final String title;
 
-  /// audio | video | script | microphone | pack | starter
+  /// audio | video | script | microphone | pack | starter | group (a
+  /// sentence group's practice lesson, made from saved sentences)
   final String sourceType;
   final String tagsJson;
   final String? coverPath;
@@ -7502,6 +7503,733 @@ class JobsCompanion extends UpdateCompanion<Job> {
   }
 }
 
+class $SentenceGroupsTable extends SentenceGroups
+    with TableInfo<$SentenceGroupsTable, SentenceGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SentenceGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ordinalMeta = const VerificationMeta(
+    'ordinal',
+  );
+  @override
+  late final GeneratedColumn<int> ordinal = GeneratedColumn<int>(
+    'ordinal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, ordinal, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sentence_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SentenceGroup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('ordinal')) {
+      context.handle(
+        _ordinalMeta,
+        ordinal.isAcceptableOrUnknown(data['ordinal']!, _ordinalMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SentenceGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SentenceGroup(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      ordinal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ordinal'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SentenceGroupsTable createAlias(String alias) {
+    return $SentenceGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class SentenceGroup extends DataClass implements Insertable<SentenceGroup> {
+  final String id;
+  final String name;
+  final int ordinal;
+  final DateTime createdAt;
+  const SentenceGroup({
+    required this.id,
+    required this.name,
+    required this.ordinal,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['ordinal'] = Variable<int>(ordinal);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SentenceGroupsCompanion toCompanion(bool nullToAbsent) {
+    return SentenceGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      ordinal: Value(ordinal),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SentenceGroup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SentenceGroup(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      ordinal: serializer.fromJson<int>(json['ordinal']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'ordinal': serializer.toJson<int>(ordinal),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SentenceGroup copyWith({
+    String? id,
+    String? name,
+    int? ordinal,
+    DateTime? createdAt,
+  }) => SentenceGroup(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    ordinal: ordinal ?? this.ordinal,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SentenceGroup copyWithCompanion(SentenceGroupsCompanion data) {
+    return SentenceGroup(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      ordinal: data.ordinal.present ? data.ordinal.value : this.ordinal,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SentenceGroup(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('ordinal: $ordinal, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, ordinal, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SentenceGroup &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.ordinal == this.ordinal &&
+          other.createdAt == this.createdAt);
+}
+
+class SentenceGroupsCompanion extends UpdateCompanion<SentenceGroup> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> ordinal;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SentenceGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.ordinal = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SentenceGroupsCompanion.insert({
+    required String id,
+    required String name,
+    this.ordinal = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<SentenceGroup> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? ordinal,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (ordinal != null) 'ordinal': ordinal,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SentenceGroupsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? ordinal,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SentenceGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      ordinal: ordinal ?? this.ordinal,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (ordinal.present) {
+      map['ordinal'] = Variable<int>(ordinal.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SentenceGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('ordinal: $ordinal, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SavedSentencesTable extends SavedSentences
+    with TableInfo<$SavedSentencesTable, SavedSentence> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedSentencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sentence_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _lessonIdMeta = const VerificationMeta(
+    'lessonId',
+  );
+  @override
+  late final GeneratedColumn<String> lessonId = GeneratedColumn<String>(
+    'lesson_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES lessons (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _segmentIdMeta = const VerificationMeta(
+    'segmentId',
+  );
+  @override
+  late final GeneratedColumn<String> segmentId = GeneratedColumn<String>(
+    'segment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sentenceTextMeta = const VerificationMeta(
+    'sentenceText',
+  );
+  @override
+  late final GeneratedColumn<String> sentenceText = GeneratedColumn<String>(
+    'sentence_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    lessonId,
+    segmentId,
+    sentenceText,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_sentences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedSentence> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('lesson_id')) {
+      context.handle(
+        _lessonIdMeta,
+        lessonId.isAcceptableOrUnknown(data['lesson_id']!, _lessonIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lessonIdMeta);
+    }
+    if (data.containsKey('segment_id')) {
+      context.handle(
+        _segmentIdMeta,
+        segmentId.isAcceptableOrUnknown(data['segment_id']!, _segmentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_segmentIdMeta);
+    }
+    if (data.containsKey('sentence_text')) {
+      context.handle(
+        _sentenceTextMeta,
+        sentenceText.isAcceptableOrUnknown(
+          data['sentence_text']!,
+          _sentenceTextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sentenceTextMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedSentence map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedSentence(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      lessonId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lesson_id'],
+      )!,
+      segmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}segment_id'],
+      )!,
+      sentenceText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sentence_text'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SavedSentencesTable createAlias(String alias) {
+    return $SavedSentencesTable(attachedDatabase, alias);
+  }
+}
+
+class SavedSentence extends DataClass implements Insertable<SavedSentence> {
+  final String id;
+  final String groupId;
+  final String lessonId;
+  final String segmentId;
+  final String sentenceText;
+  final DateTime createdAt;
+  const SavedSentence({
+    required this.id,
+    required this.groupId,
+    required this.lessonId,
+    required this.segmentId,
+    required this.sentenceText,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['lesson_id'] = Variable<String>(lessonId);
+    map['segment_id'] = Variable<String>(segmentId);
+    map['sentence_text'] = Variable<String>(sentenceText);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SavedSentencesCompanion toCompanion(bool nullToAbsent) {
+    return SavedSentencesCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      lessonId: Value(lessonId),
+      segmentId: Value(segmentId),
+      sentenceText: Value(sentenceText),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SavedSentence.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedSentence(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      lessonId: serializer.fromJson<String>(json['lessonId']),
+      segmentId: serializer.fromJson<String>(json['segmentId']),
+      sentenceText: serializer.fromJson<String>(json['sentenceText']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'lessonId': serializer.toJson<String>(lessonId),
+      'segmentId': serializer.toJson<String>(segmentId),
+      'sentenceText': serializer.toJson<String>(sentenceText),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SavedSentence copyWith({
+    String? id,
+    String? groupId,
+    String? lessonId,
+    String? segmentId,
+    String? sentenceText,
+    DateTime? createdAt,
+  }) => SavedSentence(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    lessonId: lessonId ?? this.lessonId,
+    segmentId: segmentId ?? this.segmentId,
+    sentenceText: sentenceText ?? this.sentenceText,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SavedSentence copyWithCompanion(SavedSentencesCompanion data) {
+    return SavedSentence(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      lessonId: data.lessonId.present ? data.lessonId.value : this.lessonId,
+      segmentId: data.segmentId.present ? data.segmentId.value : this.segmentId,
+      sentenceText: data.sentenceText.present
+          ? data.sentenceText.value
+          : this.sentenceText,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedSentence(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('lessonId: $lessonId, ')
+          ..write('segmentId: $segmentId, ')
+          ..write('sentenceText: $sentenceText, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, groupId, lessonId, segmentId, sentenceText, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedSentence &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.lessonId == this.lessonId &&
+          other.segmentId == this.segmentId &&
+          other.sentenceText == this.sentenceText &&
+          other.createdAt == this.createdAt);
+}
+
+class SavedSentencesCompanion extends UpdateCompanion<SavedSentence> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> lessonId;
+  final Value<String> segmentId;
+  final Value<String> sentenceText;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SavedSentencesCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.lessonId = const Value.absent(),
+    this.segmentId = const Value.absent(),
+    this.sentenceText = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedSentencesCompanion.insert({
+    required String id,
+    required String groupId,
+    required String lessonId,
+    required String segmentId,
+    required String sentenceText,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       groupId = Value(groupId),
+       lessonId = Value(lessonId),
+       segmentId = Value(segmentId),
+       sentenceText = Value(sentenceText),
+       createdAt = Value(createdAt);
+  static Insertable<SavedSentence> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? lessonId,
+    Expression<String>? segmentId,
+    Expression<String>? sentenceText,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (lessonId != null) 'lesson_id': lessonId,
+      if (segmentId != null) 'segment_id': segmentId,
+      if (sentenceText != null) 'sentence_text': sentenceText,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedSentencesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? groupId,
+    Value<String>? lessonId,
+    Value<String>? segmentId,
+    Value<String>? sentenceText,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SavedSentencesCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      lessonId: lessonId ?? this.lessonId,
+      segmentId: segmentId ?? this.segmentId,
+      sentenceText: sentenceText ?? this.sentenceText,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (lessonId.present) {
+      map['lesson_id'] = Variable<String>(lessonId.value);
+    }
+    if (segmentId.present) {
+      map['segment_id'] = Variable<String>(segmentId.value);
+    }
+    if (sentenceText.present) {
+      map['sentence_text'] = Variable<String>(sentenceText.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedSentencesCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('lessonId: $lessonId, ')
+          ..write('segmentId: $segmentId, ')
+          ..write('sentenceText: $sentenceText, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$EchoDatabase extends GeneratedDatabase {
   _$EchoDatabase(QueryExecutor e) : super(e);
   $EchoDatabaseManager get managers => $EchoDatabaseManager(this);
@@ -7520,6 +8248,8 @@ abstract class _$EchoDatabase extends GeneratedDatabase {
     this,
   );
   late final $JobsTable jobs = $JobsTable(this);
+  late final $SentenceGroupsTable sentenceGroups = $SentenceGroupsTable(this);
+  late final $SavedSentencesTable savedSentences = $SavedSentencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7538,6 +8268,8 @@ abstract class _$EchoDatabase extends GeneratedDatabase {
     reviewItems,
     practiceSessions,
     jobs,
+    sentenceGroups,
+    savedSentences,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7603,6 +8335,20 @@ abstract class _$EchoDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('jobs', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sentence_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('saved_sentences', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'lessons',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('saved_sentences', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -8007,6 +8753,24 @@ final class $$LessonsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SavedSentencesTable, List<SavedSentence>>
+  _savedSentencesRefsTable(_$EchoDatabase db) => MultiTypedResultKey.fromTable(
+    db.savedSentences,
+    aliasName: 'lessons__id__saved_sentences__lesson_id',
+  );
+
+  $$SavedSentencesTableProcessedTableManager get savedSentencesRefs {
+    final manager = $$SavedSentencesTableTableManager(
+      $_db,
+      $_db.savedSentences,
+    ).filter((f) => f.lessonId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_savedSentencesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$LessonsTableFilterComposer
@@ -8139,6 +8903,31 @@ class $$LessonsTableFilterComposer
           }) => $$JobsTableFilterComposer(
             $db: $db,
             $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> savedSentencesRefs(
+    Expression<bool> Function($$SavedSentencesTableFilterComposer f) f,
+  ) {
+    final $$SavedSentencesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.savedSentences,
+      getReferencedColumn: (t) => t.lessonId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SavedSentencesTableFilterComposer(
+            $db: $db,
+            $table: $db.savedSentences,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8338,6 +9127,31 @@ class $$LessonsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> savedSentencesRefs<T extends Object>(
+    Expression<T> Function($$SavedSentencesTableAnnotationComposer a) f,
+  ) {
+    final $$SavedSentencesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.savedSentences,
+      getReferencedColumn: (t) => t.lessonId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SavedSentencesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.savedSentences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$LessonsTableTableManager
@@ -8357,6 +9171,7 @@ class $$LessonsTableTableManager
             bool speakersRefs,
             bool revisionsRefs,
             bool jobsRefs,
+            bool savedSentencesRefs,
           })
         > {
   $$LessonsTableTableManager(_$EchoDatabase db, $LessonsTable table)
@@ -8439,6 +9254,7 @@ class $$LessonsTableTableManager
                 speakersRefs = false,
                 revisionsRefs = false,
                 jobsRefs = false,
+                savedSentencesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8446,6 +9262,7 @@ class $$LessonsTableTableManager
                     if (speakersRefs) db.speakers,
                     if (revisionsRefs) db.revisions,
                     if (jobsRefs) db.jobs,
+                    if (savedSentencesRefs) db.savedSentences,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -8506,6 +9323,26 @@ class $$LessonsTableTableManager
                           referencedColumn: 'lesson_id',
                           typedResults: items,
                         ),
+                      if (savedSentencesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Lesson,
+                          $LessonsTable,
+                          SavedSentence,
+                          $SavedSentencesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LessonsTableReferences
+                              ._savedSentencesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LessonsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).savedSentencesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'lesson_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8530,6 +9367,7 @@ typedef $$LessonsTableProcessedTableManager =
         bool speakersRefs,
         bool revisionsRefs,
         bool jobsRefs,
+        bool savedSentencesRefs,
       })
     >;
 typedef $$SpeakersTableCreateCompanionBuilder =
@@ -14144,6 +14982,732 @@ typedef $$JobsTableProcessedTableManager =
       Job,
       PrefetchHooks Function({bool lessonId})
     >;
+typedef $$SentenceGroupsTableCreateCompanionBuilder =
+    SentenceGroupsCompanion Function({
+      required String id,
+      required String name,
+      Value<int> ordinal,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SentenceGroupsTableUpdateCompanionBuilder =
+    SentenceGroupsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<int> ordinal,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$SentenceGroupsTableReferences
+    extends
+        BaseReferences<_$EchoDatabase, $SentenceGroupsTable, SentenceGroup> {
+  $$SentenceGroupsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SavedSentencesTable, List<SavedSentence>>
+  _savedSentencesRefsTable(_$EchoDatabase db) => MultiTypedResultKey.fromTable(
+    db.savedSentences,
+    aliasName: 'sentence_groups__id__saved_sentences__group_id',
+  );
+
+  $$SavedSentencesTableProcessedTableManager get savedSentencesRefs {
+    final manager = $$SavedSentencesTableTableManager(
+      $_db,
+      $_db.savedSentences,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_savedSentencesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SentenceGroupsTableFilterComposer
+    extends Composer<_$EchoDatabase, $SentenceGroupsTable> {
+  $$SentenceGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ordinal => $composableBuilder(
+    column: $table.ordinal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> savedSentencesRefs(
+    Expression<bool> Function($$SavedSentencesTableFilterComposer f) f,
+  ) {
+    final $$SavedSentencesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.savedSentences,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SavedSentencesTableFilterComposer(
+            $db: $db,
+            $table: $db.savedSentences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SentenceGroupsTableOrderingComposer
+    extends Composer<_$EchoDatabase, $SentenceGroupsTable> {
+  $$SentenceGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ordinal => $composableBuilder(
+    column: $table.ordinal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SentenceGroupsTableAnnotationComposer
+    extends Composer<_$EchoDatabase, $SentenceGroupsTable> {
+  $$SentenceGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get ordinal =>
+      $composableBuilder(column: $table.ordinal, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> savedSentencesRefs<T extends Object>(
+    Expression<T> Function($$SavedSentencesTableAnnotationComposer a) f,
+  ) {
+    final $$SavedSentencesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.savedSentences,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SavedSentencesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.savedSentences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SentenceGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$EchoDatabase,
+          $SentenceGroupsTable,
+          SentenceGroup,
+          $$SentenceGroupsTableFilterComposer,
+          $$SentenceGroupsTableOrderingComposer,
+          $$SentenceGroupsTableAnnotationComposer,
+          $$SentenceGroupsTableCreateCompanionBuilder,
+          $$SentenceGroupsTableUpdateCompanionBuilder,
+          (SentenceGroup, $$SentenceGroupsTableReferences),
+          SentenceGroup,
+          PrefetchHooks Function({bool savedSentencesRefs})
+        > {
+  $$SentenceGroupsTableTableManager(
+    _$EchoDatabase db,
+    $SentenceGroupsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SentenceGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SentenceGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SentenceGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> ordinal = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SentenceGroupsCompanion(
+                id: id,
+                name: name,
+                ordinal: ordinal,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<int> ordinal = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SentenceGroupsCompanion.insert(
+                id: id,
+                name: name,
+                ordinal: ordinal,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SentenceGroupsTable, SentenceGroup>(table),
+                  $$SentenceGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({savedSentencesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (savedSentencesRefs) db.savedSentences,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (savedSentencesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      SentenceGroup,
+                      $SentenceGroupsTable,
+                      SavedSentence,
+                      $SavedSentencesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SentenceGroupsTableReferences
+                          ._savedSentencesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$SentenceGroupsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).savedSentencesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'group_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SentenceGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$EchoDatabase,
+      $SentenceGroupsTable,
+      SentenceGroup,
+      $$SentenceGroupsTableFilterComposer,
+      $$SentenceGroupsTableOrderingComposer,
+      $$SentenceGroupsTableAnnotationComposer,
+      $$SentenceGroupsTableCreateCompanionBuilder,
+      $$SentenceGroupsTableUpdateCompanionBuilder,
+      (SentenceGroup, $$SentenceGroupsTableReferences),
+      SentenceGroup,
+      PrefetchHooks Function({bool savedSentencesRefs})
+    >;
+typedef $$SavedSentencesTableCreateCompanionBuilder =
+    SavedSentencesCompanion Function({
+      required String id,
+      required String groupId,
+      required String lessonId,
+      required String segmentId,
+      required String sentenceText,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SavedSentencesTableUpdateCompanionBuilder =
+    SavedSentencesCompanion Function({
+      Value<String> id,
+      Value<String> groupId,
+      Value<String> lessonId,
+      Value<String> segmentId,
+      Value<String> sentenceText,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$SavedSentencesTableReferences
+    extends
+        BaseReferences<_$EchoDatabase, $SavedSentencesTable, SavedSentence> {
+  $$SavedSentencesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SentenceGroupsTable _groupIdTable(_$EchoDatabase db) => db
+      .sentenceGroups
+      .createAlias('saved_sentences__group_id__sentence_groups__id');
+
+  $$SentenceGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$SentenceGroupsTableTableManager(
+      $_db,
+      $_db.sentenceGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $LessonsTable _lessonIdTable(_$EchoDatabase db) =>
+      db.lessons.createAlias('saved_sentences__lesson_id__lessons__id');
+
+  $$LessonsTableProcessedTableManager get lessonId {
+    final $_column = $_itemColumn<String>('lesson_id')!;
+
+    final manager = $$LessonsTableTableManager(
+      $_db,
+      $_db.lessons,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_lessonIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SavedSentencesTableFilterComposer
+    extends Composer<_$EchoDatabase, $SavedSentencesTable> {
+  $$SavedSentencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get segmentId => $composableBuilder(
+    column: $table.segmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sentenceText => $composableBuilder(
+    column: $table.sentenceText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SentenceGroupsTableFilterComposer get groupId {
+    final $$SentenceGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.sentenceGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SentenceGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.sentenceGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LessonsTableFilterComposer get lessonId {
+    final $$LessonsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.lessonId,
+      referencedTable: $db.lessons,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LessonsTableFilterComposer(
+            $db: $db,
+            $table: $db.lessons,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedSentencesTableOrderingComposer
+    extends Composer<_$EchoDatabase, $SavedSentencesTable> {
+  $$SavedSentencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get segmentId => $composableBuilder(
+    column: $table.segmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sentenceText => $composableBuilder(
+    column: $table.sentenceText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SentenceGroupsTableOrderingComposer get groupId {
+    final $$SentenceGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.sentenceGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SentenceGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sentenceGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LessonsTableOrderingComposer get lessonId {
+    final $$LessonsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.lessonId,
+      referencedTable: $db.lessons,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LessonsTableOrderingComposer(
+            $db: $db,
+            $table: $db.lessons,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedSentencesTableAnnotationComposer
+    extends Composer<_$EchoDatabase, $SavedSentencesTable> {
+  $$SavedSentencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get segmentId =>
+      $composableBuilder(column: $table.segmentId, builder: (column) => column);
+
+  GeneratedColumn<String> get sentenceText => $composableBuilder(
+    column: $table.sentenceText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SentenceGroupsTableAnnotationComposer get groupId {
+    final $$SentenceGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.sentenceGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SentenceGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sentenceGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LessonsTableAnnotationComposer get lessonId {
+    final $$LessonsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.lessonId,
+      referencedTable: $db.lessons,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LessonsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.lessons,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedSentencesTableTableManager
+    extends
+        RootTableManager<
+          _$EchoDatabase,
+          $SavedSentencesTable,
+          SavedSentence,
+          $$SavedSentencesTableFilterComposer,
+          $$SavedSentencesTableOrderingComposer,
+          $$SavedSentencesTableAnnotationComposer,
+          $$SavedSentencesTableCreateCompanionBuilder,
+          $$SavedSentencesTableUpdateCompanionBuilder,
+          (SavedSentence, $$SavedSentencesTableReferences),
+          SavedSentence,
+          PrefetchHooks Function({bool groupId, bool lessonId})
+        > {
+  $$SavedSentencesTableTableManager(
+    _$EchoDatabase db,
+    $SavedSentencesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedSentencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedSentencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedSentencesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String> lessonId = const Value.absent(),
+                Value<String> segmentId = const Value.absent(),
+                Value<String> sentenceText = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedSentencesCompanion(
+                id: id,
+                groupId: groupId,
+                lessonId: lessonId,
+                segmentId: segmentId,
+                sentenceText: sentenceText,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String groupId,
+                required String lessonId,
+                required String segmentId,
+                required String sentenceText,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SavedSentencesCompanion.insert(
+                id: id,
+                groupId: groupId,
+                lessonId: lessonId,
+                segmentId: segmentId,
+                sentenceText: sentenceText,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SavedSentencesTable, SavedSentence>(table),
+                  $$SavedSentencesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false, lessonId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.groupId,
+                                referencedTable: $$SavedSentencesTableReferences
+                                    ._groupIdTable(db),
+                                referencedColumn:
+                                    $$SavedSentencesTableReferences
+                                        ._groupIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (lessonId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.lessonId,
+                                referencedTable: $$SavedSentencesTableReferences
+                                    ._lessonIdTable(db),
+                                referencedColumn:
+                                    $$SavedSentencesTableReferences
+                                        ._lessonIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SavedSentencesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$EchoDatabase,
+      $SavedSentencesTable,
+      SavedSentence,
+      $$SavedSentencesTableFilterComposer,
+      $$SavedSentencesTableOrderingComposer,
+      $$SavedSentencesTableAnnotationComposer,
+      $$SavedSentencesTableCreateCompanionBuilder,
+      $$SavedSentencesTableUpdateCompanionBuilder,
+      (SavedSentence, $$SavedSentencesTableReferences),
+      SavedSentence,
+      PrefetchHooks Function({bool groupId, bool lessonId})
+    >;
 
 class $EchoDatabaseManager {
   final _$EchoDatabase _db;
@@ -14173,4 +15737,8 @@ class $EchoDatabaseManager {
   $$PracticeSessionsTableTableManager get practiceSessions =>
       $$PracticeSessionsTableTableManager(_db, _db.practiceSessions);
   $$JobsTableTableManager get jobs => $$JobsTableTableManager(_db, _db.jobs);
+  $$SentenceGroupsTableTableManager get sentenceGroups =>
+      $$SentenceGroupsTableTableManager(_db, _db.sentenceGroups);
+  $$SavedSentencesTableTableManager get savedSentences =>
+      $$SavedSentencesTableTableManager(_db, _db.savedSentences);
 }

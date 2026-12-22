@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import '../../data/app_paths.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
+import '../../data/groups/group_lesson.dart';
+import '../../data/groups/sentence_groups.dart';
 import '../../data/jobs/job_runner.dart' show idiomSetOf;
 import '../../data/lessons/conversation.dart';
 import '../../data/lessons/idiom_set.dart';
@@ -23,7 +25,7 @@ class StudioGroup {
 }
 
 class StudioSentence {
-  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups, this.note, this.turn});
+  StudioSentence({required this.id, required this.speakerId, required this.words, required this.groups, this.note, this.turn, this.saved});
   final String id;
   final String? speakerId;
   final List<SpokenWord> words;
@@ -34,6 +36,9 @@ class StudioSentence {
 
   /// In a conversation: whose line this is, and the idioms it uses.
   final TurnNote? turn;
+
+  /// In a group of saved sentences: the lesson it came from, its idioms.
+  final SavedNote? saved;
 
   /// The learner's own line in a conversation.
   bool get mine => turn?.me ?? false;
@@ -58,6 +63,7 @@ class StudioLesson {
     this.resumeSentence = 0,
     this.fromScript = false,
     this.conversation = false,
+    this.group = false,
   });
 
   final String lessonId;
@@ -82,6 +88,10 @@ class StudioLesson {
 
   /// Voiced from a conversation (tagged so when it was made).
   final bool conversation;
+
+  /// Saved sentences practised together (a group from the Review page),
+  /// not a lesson of its own: not edited, its sentences not saved again.
+  final bool group;
 
   /// A conversation to role-play: the learner's lines are practised, the
   /// others' lines are heard before them.
@@ -156,9 +166,16 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
         ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
         ..limit(1))
       .getSingleOrNull();
-  final audio = job == null ? null : p.join(paths.jobDir(job.id).path, 'audio.wav');
+  final group = lesson.sourceType == 'group';
+  final audio = group
+      ? p.join(groupAudioDir(paths, revisionId).path, 'audio.wav')
+      : job == null
+          ? null
+          : p.join(paths.jobDir(job.id).path, 'audio.wav');
   if (audio == null || !File(audio).existsSync()) {
-    throw const StudioLoadError("This lesson's audio is missing. Import the file again to practice it.");
+    throw StudioLoadError(group
+        ? "This group's audio is missing. Open it again from Review to put it back together."
+        : "This lesson's audio is missing. Import the file again to practice it.");
   }
 
   final track = revision.mediaId == null
@@ -209,6 +226,7 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
         groups: groups,
         note: SentenceNote.fromJson(detail),
         turn: TurnNote.fromJson(detail),
+        saved: SavedNote.fromJson(detail),
       ));
     }
   }
@@ -249,6 +267,7 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
     resumeSentence: _onMyLine(resumeIndex(lesson.lastPositionJson, sentences), sentences),
     fromScript: lesson.sourceType == 'script',
     conversation: conversation,
+    group: group,
   );
 }
 

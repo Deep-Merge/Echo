@@ -99,7 +99,7 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         LEFT JOIN media_items m ON m.id = r.media_id
         LEFT JOIN jobs j ON j.id = (SELECT j2.id FROM jobs j2 WHERE j2.lesson_id = l.id AND j2.operation = 'import'
                                     ORDER BY j2.updated_at DESC LIMIT 1)
-        WHERE l.status != 'archived'
+        WHERE l.status != 'archived' AND l.source_type != 'group'
         ORDER BY COALESCE(l.last_opened_at, l.created_at) DESC
         ''',
       readsFrom: {db.lessons, db.speakers, db.revisions, db.mediaItems, db.featureTracks, db.jobs, db.segments, db.attempts, db.comparisons},

@@ -136,6 +136,18 @@ Every Library card has an icon for its kind beside the title: speech bubbles for
 
 A synthetic voice is natural but is a model's reading: each line gets one neutral delivery. Use it alongside recordings of real speakers.
 
+## Saved sentences (Review)
+
+Save the sentences you want to keep practising into groups you name yourself, such as "Sentences" or "Idioms", and practise each group every day.
+
+- **Make a group:** on **Review**, press **New group**, or name one in the Studio while saving a sentence.
+- **Save a sentence:** press the heart beside it in the Studio. It sits next to the sentence number on the PC and at the top on the phone. Tap a group to put the sentence in it, or tap again to take it out. One sentence can be in several groups. The heart turns red while the sentence is saved anywhere.
+- **Practise a group:** press **Practise** on Review. Echo puts the group together as one lesson, with each sentence cut from its own lesson's audio, and opens it in the Studio. Listen, Echo, Build up and Blind recall all work on it. Each sentence shows the lesson it came from, and an idiom sentence also shows the idiom and its meaning. The group is put together again only when its sentences change.
+- **Daily:** each group shows when you last practised it (Practised today, yesterday, or n days ago).
+- **Manage:** open a group to see its sentences and remove any of them. You can also rename or delete the group; the lessons the sentences came from stay.
+
+If a lesson is edited, its saved sentences are found again by their words. Deleting a lesson removes its saved sentences. Groups stay on the device where you made them, and the phone keeps its own.
+
 ## Android and the phone link
 
 Build the APK on a PC with Flutter, the Android SDK, NDK and CMake (from Android Studio's SDK Manager):
@@ -228,7 +240,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 299 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 317 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

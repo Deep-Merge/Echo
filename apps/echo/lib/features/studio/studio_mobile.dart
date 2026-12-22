@@ -22,6 +22,7 @@ import 'coach_panel.dart';
 import 'idiom_heading.dart';
 import 'turn_heading.dart';
 import 'melody_graph.dart';
+import 'save_sentence.dart';
 import 'sentences_column.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
@@ -135,6 +136,7 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                   _Neighbour(text: textOf(k), up: true, onTap: st.busy ? null : () => ctl.stepSentence(-1)),
                 const SizedBox(height: Space.x2),
                 IdiomHeading(lesson: lesson, sentence: st.sentence, compact: true),
+                SavedHeading(lesson: lesson, sentence: st.sentence, compact: true),
                 TurnHeading(lesson: lesson, state: st, controller: ctl, compact: true),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
@@ -232,7 +234,13 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Space.x1, Space.x1, Space.x2, Space.x2),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.lineSubtle))),
       child: Row(children: [
-        EchoIconButton(icon: LucideIcons.arrowLeft, tooltip: 'Back to Library', size: 40, iconSize: 20, onPressed: () => context.go(Destination.library.path)),
+        EchoIconButton(
+          icon: LucideIcons.arrowLeft,
+          tooltip: lesson.group ? 'Back to Review' : 'Back to Library',
+          size: 40,
+          iconSize: 20,
+          onPressed: () => context.go(lesson.group ? Destination.review.path : Destination.library.path),
+        ),
         Expanded(
           child: Pressable(
             onPressed: () => _sentences(context),
@@ -246,6 +254,7 @@ class _Header extends StatelessWidget {
             ]),
           ),
         ),
+        SaveSentenceButton(lesson: lesson, sentence: st.sentence, size: 40, iconSize: 20),
         _ModeChip(state: st, controller: controller),
         EchoIconButton(
           icon: LucideIcons.slidersHorizontal,

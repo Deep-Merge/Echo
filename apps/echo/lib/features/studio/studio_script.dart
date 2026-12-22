@@ -47,6 +47,7 @@ class StudioScript extends StatelessWidget {
     final phrase = <int>{
       if (note != null && !note.isPhrase) ...phraseSpan(texts, note.phrase),
       for (final i in s.turn?.idioms ?? const <Idiom>[]) ...phraseSpan(texts, i.phrase),
+      for (final (phrase, _) in s.saved?.idioms ?? const <(String, String)>[]) ...phraseSpan(texts, phrase),
     };
     return ValueListenableBuilder<int?>(
       valueListenable: playhead,

@@ -21,6 +21,7 @@ void main() {
     raw.execute('DROP INDEX idx_segments_parent');
     raw.execute('ALTER TABLE segments DROP COLUMN uncertain');
     raw.execute('ALTER TABLE segments DROP COLUMN detail_json');
+    _dropV4(raw);
     raw.execute('PRAGMA user_version = 1');
     raw.close();
 
@@ -37,7 +38,7 @@ void main() {
     expect(s.uncertain, isTrue);
     expect(s.detailJson, '{"asr":0.4}');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 3);
+    expect(version.data.values.single, 4);
     final index = await db.customSelect("SELECT name FROM sqlite_master WHERE name = 'idx_segments_parent'").get();
     expect(index, hasLength(1));
   });
@@ -59,6 +60,7 @@ void main() {
     for (final id in ['a', 'b', 'c', 'd']) {
       raw.execute("INSERT INTO feature_tracks (id, media_id, kind, extractor_version, hop_us, cache_path) VALUES ('$id', 'm', 'pitch', 'x', 10000, 'features/m.ecft')");
     }
+    _dropV4(raw);
     raw.execute('PRAGMA user_version = 2');
     raw.close();
 
@@ -73,4 +75,37 @@ void main() {
       reason: 'a second track for the same file is refused',
     );
   });
+
+  test('a v3 database gains sentence groups', () async {
+    final dir = Directory.systemTemp.createTempSync('echo_migrate_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File(p.join(dir.path, 'echo.sqlite'));
+    final fresh = EchoDatabase(NativeDatabase(file));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    final raw = sqlite3.open(file.path);
+    _dropV4(raw);
+    raw.execute('PRAGMA user_version = 3');
+    raw.close();
+
+    final db = EchoDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final now = DateTime.utc(2026, 12, 21);
+    await db.into(db.lessons).insert(LessonsCompanion.insert(id: 'l', title: 't', sourceType: 'audio', createdAt: now));
+    await db.into(db.sentenceGroups).insert(SentenceGroupsCompanion.insert(id: 'g', name: 'Idioms', createdAt: now));
+    await db.into(db.savedSentences).insert(SavedSentencesCompanion.insert(
+          id: 's', groupId: 'g', lessonId: 'l', segmentId: 'x', sentenceText: 'Hello.', createdAt: now,
+        ));
+    // Deleting the lesson takes its saved sentences with it.
+    await db.delete(db.lessons).go();
+    expect(await db.select(db.savedSentences).get(), isEmpty);
+    expect((await db.select(db.sentenceGroups).getSingle()).name, 'Idioms');
+  });
+}
+
+/// Back to before v4: no sentence groups.
+void _dropV4(Database raw) {
+  raw.execute('DROP INDEX IF EXISTS idx_saved_sentences');
+  raw.execute('DROP TABLE saved_sentences');
+  raw.execute('DROP TABLE sentence_groups');
 }

@@ -7,7 +7,7 @@ enum Destination {
   today('/today', 'Today', 'Your plan for today'),
   library('/library', 'Library', 'Lessons, imports and the starter pack'),
   studio('/studio', 'Studio', 'Listen, imitate and compare'),
-  review('/review', 'Review', 'Revisit difficult moments'),
+  review('/review', 'Review', 'Your saved sentences, practised every day'),
   progress('/progress', 'Progress', 'How your speaking is changing'),
   link('/link', 'Phone & PC', 'Practise on your phone with this PC’s lessons'),
   settings('/settings', 'Settings', 'Audio, appearance, processing and data'),
