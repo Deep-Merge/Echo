@@ -184,18 +184,29 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                 ),
                 const SizedBox(height: Space.x3),
                 if (st.busy || take == null) _StatusLine(state: st) else _ResultStrip(lessonId: lesson.lessonId),
-                if (take != null && !st.busy) ...[
+                if (!st.busy) ...[
                   const SizedBox(height: Space.x2),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: EchoButton(
-                      label: st.playing && st.source == PlaySource.together ? 'Stop' : 'Play together',
-                      icon: st.playing && st.source == PlaySource.together ? LucideIcons.square : LucideIcons.layers,
-                      size: EchoButtonSize.small,
-                      variant: EchoButtonVariant.secondary,
-                      tooltip: 'The original and my take at the same time',
-                      onPressed: () => ctl.togglePlay(PlaySource.together),
-                    ),
+                    child: Wrap(spacing: Space.x2, runSpacing: Space.x2, children: [
+                      if (take != null)
+                        EchoButton(
+                          label: st.playing && st.source == PlaySource.together ? 'Stop' : 'Play together',
+                          icon: st.playing && st.source == PlaySource.together ? LucideIcons.square : LucideIcons.layers,
+                          size: EchoButtonSize.small,
+                          variant: EchoButtonVariant.secondary,
+                          tooltip: 'The original and my take at the same time',
+                          onPressed: () => ctl.togglePlay(PlaySource.together),
+                        ),
+                      EchoButton(
+                        label: st.playing && st.source == PlaySource.lesson ? 'Stop lesson' : 'Play lesson',
+                        icon: st.playing && st.source == PlaySource.lesson ? LucideIcons.square : LucideIcons.listRestart,
+                        size: EchoButtonSize.small,
+                        variant: st.playing && st.source == PlaySource.lesson ? EchoButtonVariant.primary : EchoButtonVariant.secondary,
+                        tooltip: 'Every sentence in turn, over and over',
+                        onPressed: ctl.togglePlayLesson,
+                      ),
+                    ]),
                   ),
                 ],
                 if (st.loop != null) ...[

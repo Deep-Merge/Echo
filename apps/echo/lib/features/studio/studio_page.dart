@@ -208,6 +208,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.keyR): ctl.record,
       const SingleActivator(LogicalKeyboardKey.keyA): () => ctl.togglePlay(PlaySource.both),
       const SingleActivator(LogicalKeyboardKey.keyT): () => ctl.togglePlay(PlaySource.together),
+      const SingleActivator(LogicalKeyboardKey.keyP): ctl.togglePlayLesson,
       const SingleActivator(LogicalKeyboardKey.keyL): () {
         if (st.loop == null) ctl.setLoop(ctl.spanOf(ctl.unit));
         ctl.setRepeats(0);

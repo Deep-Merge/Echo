@@ -52,7 +52,7 @@ enum Phase { ready, preview, countdown, capture, checking, coach }
 
 /// What a play button plays: the original, my take, one after the other
 /// (both), or the two at the same time (together).
-enum PlaySource { original, mine, both, together }
+enum PlaySource { original, mine, both, together, lesson }
 
 /// What the Studio marks before you speak. Each can be switched off as the
 /// learner improves; with none, only the plain text shows until a take is
@@ -669,6 +669,7 @@ class StudioController extends Notifier<StudioState> {
   }
 
   void play([PlaySource from = PlaySource.original]) {
+    if (from == PlaySource.lesson) return togglePlayLesson();
     final a = _audio;
     if (a == null) return;
     final (s, e) = state.loop ?? spanOf(unit);
@@ -691,7 +692,7 @@ class StudioController extends Notifier<StudioState> {
       PlaySource.original => [original],
       PlaySource.mine => [mine!],
       PlaySource.both => [original, mine!],
-      PlaySource.together => const <PlayItem>[],
+      PlaySource.together || PlaySource.lesson => const <PlayItem>[],
     };
     _play(items, repeats: state.repeats, takePath: from == PlaySource.original ? null : take!.path, from: from);
   }
@@ -751,6 +752,54 @@ class StudioController extends Notifier<StudioState> {
     }
     if (token != _token || !ref.mounted) return;
     await _play([const PlayItem(Slot.take)], repeats: state.repeats, takePath: m.path, from: PlaySource.together);
+  }
+
+  /// Play lesson: every sentence of the lesson in order, from this one
+  /// round to the one before it, and again until stopped. The gap goes
+  /// between sentences, and the selection follows what is heard. Pressed
+  /// while it plays, it stops.
+  void togglePlayLesson() {
+    if (state.playing && state.source == PlaySource.lesson) return stop();
+    if (state.busy) return;
+    final a = _audio;
+    final n = lesson.sentences.length;
+    if (a == null || n == 0) return;
+    final order = <int>[];
+    final items = <PlayItem>[];
+    for (var k = 0; k < n; k++) {
+      final i = (state.sentence + k) % n;
+      final words = lesson.sentences[i].words;
+      if (words.isEmpty || words.last.endUs <= words.first.startUs) continue;
+      order.add(i);
+      items.add(PlayItem(Slot.reference, startUs: math.max(0, words.first.startUs - unitLeadUs), endUs: words.last.endUs + unitTailUs));
+    }
+    if (items.isEmpty) return;
+    _reset(notice: null);
+    if (state.group != null || state.loop != null) state = state.copyWith(group: null, loop: null, buildStep: 0);
+    _play(items, repeats: 0, from: PlaySource.lesson).then((_) {
+      if (!ref.mounted || state.source != PlaySource.lesson || !state.playing) return;
+      _followLesson(order);
+    });
+  }
+
+  /// Keeps the selected sentence on the one being heard.
+  void _followLesson(List<int> order) {
+    _playWatch?.cancel();
+    _playWatch = Timer.periodic(poll, (t) {
+      final a = _audio;
+      if (a == null || !a.isPlaying || !ref.mounted) {
+        t.cancel();
+        if (ref.mounted) state = state.copyWith(playing: false);
+        return;
+      }
+      final item = a.position().item;
+      if (item < 0 || item >= order.length) return;
+      final i = order[item];
+      if (i != state.sentence) {
+        state = state.copyWith(sentence: i, group: null, loop: null, buildStep: 0);
+        _savePosition(i);
+      }
+    });
   }
 
   void stop() {

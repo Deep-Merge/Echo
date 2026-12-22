@@ -224,8 +224,8 @@ class FakeStudioAudio implements StudioAudio {
   List<PlayItem> get lastPlan => plans.last.$1;
 
   /// Pretends the engine is audible at [us] of [slot].
-  void audibleAt(int us, {Slot slot = Slot.reference}) =>
-      _position = PlayPosition(PlayState.item, item: 0, repeat: 0, slot: slot, positionUs: us);
+  void audibleAt(int us, {Slot slot = Slot.reference, int item = 0}) =>
+      _position = PlayPosition(PlayState.item, item: item, repeat: 0, slot: slot, positionUs: us);
 
   @override
   Future<void> loadReference(String path) async => reference = path;
