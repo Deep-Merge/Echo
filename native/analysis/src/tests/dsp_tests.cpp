@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "device_watch.h"
 #include "endpoint.h"
 #include "loopback.h"
 #include "pitch.h"
@@ -468,7 +469,36 @@ void loopback_tests() {
 
 }  // namespace
 
+// A speaker switch (stop, then restart) is not a loss; staying stopped is.
+void device_watch_tests() {
+  echo::DeviceWatch w;
+  check("device: nothing stopped, nothing lost", !w.lost(1000, 300, false));
+
+  w.stopped(1000);
+  check("device: just stopped is not yet lost", !w.lost(1200, 2500, false));
+  w.running();  // the library restarted it on the new default
+  check("device: restarted within the grace is not lost", !w.lost(5000, 2500, false));
+
+  w.stopped(1000);
+  check("device: running again when checked is not lost", !w.lost(4000, 2500, true));
+  check("device: ...and the stop is forgotten", !w.lost(9000, 2500, false));
+
+  w.stopped(1000);
+  w.stopped(1800);  // a second stop of the same switch keeps the first time
+  check("device: still stopped after the grace is lost", w.lost(3500, 2500, false));
+  check("device: lost is reported once", !w.lost(9000, 2500, false));
+
+  w.stopped(10000);
+  check("device: a chosen device's stop counts after a short grace", w.lost(10300, 300, false));
+
+  echo::DeviceWatch c;
+  check("device: first change of a switch is told", c.changed(1000, 1500));
+  check("device: the same switch's other roles are not", !c.changed(1100, 1500) && !c.changed(1250, 1500));
+  check("device: a later switch is told again", c.changed(5000, 1500));
+}
+
 int main() {
+  device_watch_tests();
   player_tests();
   endpoint_tests();
   quality_tests();

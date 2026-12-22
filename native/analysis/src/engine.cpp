@@ -38,6 +38,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "third_party/miniaudio.h"
 
+#include "device_watch.h"
 #include "endpoint.h"
 #include "loopback.h"
 #include "pitch.h"
@@ -105,6 +106,8 @@ struct Engine {
   std::vector<DeviceEntry> devices[2];
   bool has_selection[2] = {false, false};
   ma_device_id selection[2]{};
+  // Stops nobody asked for, until they turn out to be a loss (see device_watch.h).
+  echo::DeviceWatch watch[2];
 
   // Output.
   ma_device playback{};
@@ -302,6 +305,16 @@ void capture_cb(ma_device*, void*, const void* in, ma_uint32 frames) {
   g.preroll_written += n;
 }
 
+int64_t now_ms() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// How long a stopped device may take to come back before it counts as lost.
+// One that follows the Windows default is moved by the audio library, which
+// stops and restarts it (a Bluetooth headset can take a second or more); a
+// chosen device is not moved, so its stop is real.
+int64_t grace_ms(int kind) { return g.has_selection[kind] ? 300 : 2500; }
+
 void notify_cb(const ma_device_notification* note) {
   if (note == nullptr) return;
   const bool is_out = note->pDevice == &g.playback;
@@ -313,9 +326,13 @@ void notify_cb(const ma_device_notification* note) {
       const bool expected = is_out ? g.stopping_playback.load() : g.stopping_capture.load();
       if (expected) break;
       if (is_in && g.capturing.exchange(false)) g.take_flags.fetch_or(ECHO_QUALITY_INTERRUPTED);
-      g.events.push(ECHO_EVENT_DEVICE_LOST, kind, 0);
+      // Not yet a loss: the library may be moving it to another device.
+      g.watch[kind].stopped(now_ms());
       break;
     }
+    case ma_device_notification_type_started:
+      g.watch[kind].running();
+      break;
     case ma_device_notification_type_rerouted:
       if (is_out) {
         const int64_t period = g.playback.playback.internalPeriodSizeInFrames;
@@ -323,7 +340,9 @@ void notify_cb(const ma_device_notification* note) {
         const int64_t rate = g.playback.playback.internalSampleRate;
         if (rate > 0) g.latency_estimate.store(period * periods * kRate / rate);
       }
-      g.events.push(ECHO_EVENT_DEVICE_CHANGED, kind, 0);
+      g.watch[kind].running();
+      // One switch reroutes once per Windows role: tell the app once.
+      if (g.watch[kind].changed(now_ms(), 1500)) g.events.push(ECHO_EVENT_DEVICE_CHANGED, kind, 0);
       break;
     default:
       break;
@@ -383,6 +402,7 @@ int32_t open_playback_locked() {
   const int64_t internal_rate = g.playback.playback.internalSampleRate;
   g.latency_estimate.store(internal_rate > 0 ? period * periods * kRate / internal_rate : 0);
   g.stopping_playback.store(false);
+  g.watch[ECHO_DEVICE_OUTPUT].running();
   // The output stream runs continuously so the clock never restarts.
   if (ma_device_start(&g.playback) != MA_SUCCESS) {
     ma_device_uninit(&g.playback);
@@ -398,6 +418,7 @@ void close_playback_locked() {
   g.stopping_playback.store(true);
   ma_device_uninit(&g.playback);  // joins the audio thread
   g.playback_open = false;
+  g.watch[ECHO_DEVICE_OUTPUT].running();
 }
 
 int32_t open_capture_locked(bool temporary) {
@@ -416,6 +437,7 @@ int32_t open_capture_locked(bool temporary) {
   g.input_level_db.store(-120.0f);
   g.noise_floor_db.store(-60.0f);
   g.stopping_capture.store(false);
+  g.watch[ECHO_DEVICE_INPUT].running();
   if (ma_device_start(&g.capture) != MA_SUCCESS) {
     ma_device_uninit(&g.capture);
     return fail("Could not start the microphone.");
@@ -431,6 +453,7 @@ void close_capture_locked() {
   g.stopping_capture.store(true);
   ma_device_uninit(&g.capture);  // joins the audio thread
   g.capture_open = false;
+  g.watch[ECHO_DEVICE_INPUT].running();
   g.capture_temporary = false;
   g.input_level_db.store(-120.0f);
 }
@@ -598,6 +621,15 @@ int32_t echo_current_device_name(int32_t kind, char* buf, int32_t cap) {
 
 int32_t echo_poll_event(EchoEvent* out) {
   if (out == nullptr) return 0;
+  // A device that stopped and stayed stopped is gone.
+  for (int kind = 0; kind < 2; ++kind) {
+    ma_device* dev = kind == ECHO_DEVICE_OUTPUT ? (g.playback_open ? &g.playback : nullptr)
+                                                : (g.capture_open ? &g.capture : nullptr);
+    const bool running = dev != nullptr && ma_device_get_state(dev) == ma_device_state_started;
+    if (dev != nullptr && g.watch[kind].lost(now_ms(), grace_ms(kind), running)) {
+      g.events.push(ECHO_EVENT_DEVICE_LOST, kind, 0);
+    }
+  }
   return g.events.pop(out) ? 1 : 0;
 }
 
