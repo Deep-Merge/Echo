@@ -2,6 +2,7 @@ import 'package:echo_native/echo_native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'engine_provider.dart';
+import 'reference_slot.dart';
 
 /// The engine as the Studio uses it: the lesson in the reference slot, the
 /// learner's takes in the take slot. A seam so practice can be tested
@@ -53,22 +54,12 @@ abstract class StudioAudio {
 class EngineStudioAudio implements StudioAudio {
   EngineStudioAudio(this._e);
   final EchoEngine _e;
-  String? _reference;
-  Future<void>? _referenceLoad;
   String? _take;
   Future<void>? _takeLoad;
 
   @override
-  Future<void> loadReference(String path) {
-    if (_reference == path && _referenceLoad != null) return _referenceLoad!;
-    _e.stop();
-    _reference = path;
-    return _referenceLoad = _e.loadFileAsync(Slot.reference, path).catchError((Object e) {
-      _reference = null;
-      _referenceLoad = null;
-      throw e;
-    });
-  }
+  Future<void> loadReference(String path) =>
+      ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
 
   @override
   void playPlan(List<PlayItem> items, {int repeats = 1, int gapUs = 0}) => _e.playPlan(items, repeats: repeats, gapUs: gapUs);

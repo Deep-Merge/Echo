@@ -16,6 +16,7 @@ import '../new_lesson/new_lesson_dialog.dart';
 
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
+import '../../platform/reference_slot.dart';
 import 'spike_colors.dart';
 import 'contour_painter.dart';
 
@@ -234,6 +235,7 @@ class _SpikePageState extends State<SpikePage>
       return;
     }
     try {
+      ReferenceSlot.forget(); // the lab's file replaces any lesson's
       await _withProgress(Slot.reference, 'Decoding ${file.name}', () => _engine.loadProgress(Slot.reference),
           () => _engine.loadFileAsync(Slot.reference, file.path));
     } catch (_) {

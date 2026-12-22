@@ -2,6 +2,7 @@ import 'package:echo_native/echo_native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'engine_provider.dart';
+import 'reference_slot.dart';
 
 /// Plays stretches of a lesson's audio. A seam over the native engine's
 /// reference slot so the Editor can be tested without audio hardware.
@@ -20,20 +21,10 @@ abstract class LessonPlayer {
 class EngineLessonPlayer implements LessonPlayer {
   EngineLessonPlayer(this._e);
   final EchoEngine _e;
-  String? _path;
-  Future<void>? _loading;
 
   @override
-  Future<void> load(String path) {
-    if (_path == path && _loading != null) return _loading!;
-    _e.stop();
-    _path = path;
-    return _loading = _e.loadFileAsync(Slot.reference, path).catchError((Object e) {
-      _path = null;
-      _loading = null;
-      throw e;
-    });
-  }
+  Future<void> load(String path) =>
+      ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
 
   @override
   void play(int startUs, int endUs) => _e.play(Slot.reference, startUs: startUs, endUs: endUs);
