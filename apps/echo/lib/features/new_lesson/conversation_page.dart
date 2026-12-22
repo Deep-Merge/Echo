@@ -45,7 +45,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
   final _title = TextEditingController();
   final _script = TextEditingController();
   final _idioms = TextEditingController();
-  double _speed = 1.0;
+  double _speed = defaultTtsSpeed;
 
   /// Voice and role chosen per person, by name (lower case).
   final _choices = <String, ConversationSpeaker>{};
@@ -89,7 +89,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
 
   void _fill(Conversation? c) {
     _title.text = c?.title ?? '';
-    _speed = c?.speed ?? 1.0;
+    _speed = c?.speed ?? defaultTtsSpeed;
     _choices
       ..clear()
       ..addAll({for (final s in c?.speakers ?? const <ConversationSpeaker>[]) s.name.toLowerCase(): s});

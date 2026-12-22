@@ -64,7 +64,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   final _title = TextEditingController();
   final _cards = <_Card>[];
   String _voice = ttsVoices.first.id;
-  double _speed = 1.0;
+  double _speed = defaultTtsSpeed;
   bool _starting = false;
   Timer? _save;
 
@@ -107,7 +107,7 @@ class _IdiomSetPageState extends ConsumerState<IdiomSetPage> {
   void _fill(IdiomSet? set) {
     _title.text = set?.title ?? '';
     _voice = voiceById(set?.voice).id;
-    _speed = set?.speed ?? 1.0;
+    _speed = set?.speed ?? defaultTtsSpeed;
     for (final c in _cards) {
       c.dispose();
     }

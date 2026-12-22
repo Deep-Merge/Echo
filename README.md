@@ -95,7 +95,7 @@ hit the ground running = start fast and well
 I'm ready to hit the ground running on day one.
 ```
 
-Choose a voice (Heart, Bella and Nicole are women; Michael, Puck and Fenrir are men; all American English) and a speed (Natural, Relaxed, Slow), then **Make lesson**. The draft is kept if you leave the page before that.
+Choose a voice (Heart, Bella and Nicole are women; Michael, Puck and Fenrir are men; all American English) and a speed (Brisk, the default for a new lesson, is a little quicker than the voice's own Natural pace; then Relaxed and Slow), then **Make lesson**. The draft is kept if you leave the page before that.
 
 On the PC, the worker speaks every line with Kokoro, offline. The first time, it downloads the voice model (326 MB, Apache-2.0). Each line becomes its own sentence: the phrase alone, then each example. The lines are then timed and their melody measured like a recording, with no speech recognition needed because the text is known. A five-idiom set is ready in well under a minute. Lessons made this way are labelled *Idioms · Synthetic voice*, and the voice shows as, for example, "Heart (synthetic)".
 

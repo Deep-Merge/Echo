@@ -24,7 +24,11 @@ const ttsVoices = <TtsVoice>[
 TtsVoice voiceById(String? id) => ttsVoices.firstWhere((v) => v.id == id, orElse: () => ttsVoices.first);
 
 /// Speaking speeds offered for a script: label and rate.
-const ttsSpeeds = <(String, double)>[('Natural', 1.0), ('Relaxed', 0.9), ('Slow', 0.8)];
+const ttsSpeeds = <(String, double)>[('Brisk', 1.1), ('Natural', 1.0), ('Relaxed', 0.9), ('Slow', 0.8)];
+
+/// The speed a new script lesson starts at: a touch quicker than the voice's
+/// own pace, which sounds slow next to real conversation.
+const defaultTtsSpeed = 1.1;
 
 /// One idiom or phrase: what it means and sentences that use it.
 @immutable
