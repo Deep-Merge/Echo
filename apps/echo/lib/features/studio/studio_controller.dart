@@ -317,6 +317,7 @@ class StudioController extends Notifier<StudioState> {
     final zoom = ref.read(sharedPreferencesProvider).getDouble(_zoomKey) ?? 1.0;
     final graphZoom = graphZooms.contains(zoom) ? zoom : 1.0;
     final at = l.resumeSentence.clamp(0, l.sentences.length - 1);
+    Future(() => _restoreTakes(l)).catchError((Object e) => debugPrint('Echo: reopening takes failed: $e'));
     final load = _audio?.loadReference(l.audioPath);
     if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom);
     _ready = load;
@@ -900,6 +901,93 @@ class StudioController extends Notifier<StudioState> {
     }
   }
 
+  /// How [content] and [track] (a take of [target]) compare with the original.
+  Comparison _judge(PracticeUnit target, ProsodyTrack? track, TakeAnalysis? content) {
+    if (content == null || track == null) return const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_speech', coverage: 0);
+    final s = lesson.sentences[target.sentence];
+    return compare(
+      reference: Utterance(
+        words: wordsOf(target),
+        track: lesson.track(s.speakerId),
+        groups: [
+          for (final g in s.groups)
+            if (g.end > target.first && g.first < target.end)
+              (math.max(g.first, target.first) - target.first, math.min(g.end, target.end) - target.first),
+        ],
+      ),
+      take: track,
+      content: content,
+    );
+  }
+
+  /// Takes kept for each unit when a lesson reopens (the newest ones).
+  static const restoredPerUnit = 3;
+
+  /// The learner's earlier takes of this lesson's sentences, wherever they
+  /// were made (here, or in a group of saved sentences holding them), back
+  /// in the Studio: to hear, to see on the graph, with their coaching.
+  Future<void> _restoreTakes(StudioLesson l) async {
+    final db = ref.read(databaseProvider);
+    final paths = ref.read(appPathsProvider);
+    final saved = await loadSavedTakes(db, paths, [for (var i = 0; i < l.sentences.length; i++) l.keyOf(i)]);
+    if (saved.isEmpty || !ref.mounted) return;
+    _profile ??= await loadLearnerProfile(db);
+    _recurring ??= await recurringKinds(db);
+    if (!ref.mounted || !identical(lesson, l)) return;
+    final byKey = <String, List<int>>{};
+    for (var i = 0; i < l.sentences.length; i++) {
+      (byKey[l.keyOf(i)] ??= []).add(i);
+    }
+    final perUnit = <PracticeUnit, List<SavedTake>>{};
+    for (final t in saved) {
+      for (final i in byKey[t.sentenceKey] ?? const <int>[]) {
+        final n = l.sentences[i].words.length;
+        final first = t.wordFirst ?? 0, end = t.wordEnd ?? n;
+        if (first < 0 || end > n || end <= first) continue;
+        (perUnit[PracticeUnit(i, first, end)] ??= []).add(t);
+      }
+    }
+    final restored = <TakeResult>[];
+    final known = {for (final t in state.takes) t.attemptId};
+    for (final MapEntry(key: unit, value: takes) in perUnit.entries) {
+      final keep = takes.length > restoredPerUnit ? takes.sublist(takes.length - restoredPerUnit) : takes;
+      for (final (k, t) in keep.indexed) {
+        if (known.contains(t.attemptId)) continue;
+        final track = t.track(_profile!.baselineHz ?? _medianOf(t.pitch?.$2) ?? 150);
+        final content = t.content;
+        final comparison = track == null || content == null
+            ? Comparison(verdict: Verdict.insufficientEvidence, reason: t.status == 'interrupted' ? 'no_voice' : 'no_speech', coverage: 0)
+            : _judge(unit, track, content);
+        restored.add(TakeResult(
+          attemptId: t.attemptId,
+          unit: unit,
+          path: t.path,
+          track: track,
+          content: content,
+          comparison: comparison,
+          coaching: coach(
+            comparison,
+            words: [for (final w in wordsOf(unit)) w.text],
+            goal: _profile!.goal,
+            recurring: _recurring!,
+            variant: k,
+            approximate: content?.approximate ?? false,
+          ),
+          quality: null,
+          mode: PracticeMode.values.firstWhere((m) => m.dbName == t.mode, orElse: () => PracticeMode.echo),
+        ));
+      }
+    }
+    if (restored.isEmpty || !ref.mounted) return;
+    state = state.copyWith(takes: [...restored, ...state.takes]);
+  }
+
+  static double? _medianOf(Float32List? hz) {
+    if (hz == null) return null;
+    final voiced = [for (final v in hz) if (v > 0) v]..sort();
+    return voiced.isEmpty ? null : voiced[voiced.length ~/ 2];
+  }
+
   Future<void> _compareTake(int token, PracticeUnit target) async {
     final a = _audio!;
     state = state.copyWith(phase: Phase.checking, notice: 'Comparing…');
@@ -942,22 +1030,7 @@ class StudioController extends Notifier<StudioState> {
         content = s0 == null || s1 == null || s1 <= s0 ? null : TakeAnalysis.approximate(words, s0, s1);
       }
       if (token != _token || !ref.mounted) return;
-      final s = lesson.sentences[target.sentence];
-      comparison = content == null
-          ? const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_speech', coverage: 0)
-          : compare(
-              reference: Utterance(
-                words: words,
-                track: lesson.track(s.speakerId),
-                groups: [
-                  for (final g in s.groups)
-                    if (g.end > target.first && g.first < target.end)
-                      (math.max(g.first, target.first) - target.first, math.min(g.end, target.end) - target.first),
-                ],
-              ),
-              take: track,
-              content: content,
-            );
+      comparison = _judge(target, track, content);
     }
 
     final previous = state.takes.where((t) => t.unit == target).length;
@@ -994,6 +1067,10 @@ class StudioController extends Notifier<StudioState> {
         comparison: comparison,
         coaching: coaching,
         now: ref.read(clockProvider)(),
+        sentenceKey: lesson.keyOf(target.sentence),
+        wordFirst: target.first,
+        wordEnd: target.end,
+        analysisJson: takeAnalysisJson(content, track),
       );
     } catch (e) {
       debugPrint('Echo: saving the take failed: $e');

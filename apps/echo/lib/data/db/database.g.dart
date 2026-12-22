@@ -4216,6 +4216,50 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sentenceKeyMeta = const VerificationMeta(
+    'sentenceKey',
+  );
+  @override
+  late final GeneratedColumn<String> sentenceKey = GeneratedColumn<String>(
+    'sentence_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _wordFirstMeta = const VerificationMeta(
+    'wordFirst',
+  );
+  @override
+  late final GeneratedColumn<int> wordFirst = GeneratedColumn<int>(
+    'word_first',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _wordEndMeta = const VerificationMeta(
+    'wordEnd',
+  );
+  @override
+  late final GeneratedColumn<int> wordEnd = GeneratedColumn<int>(
+    'word_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _analysisJsonMeta = const VerificationMeta(
+    'analysisJson',
+  );
+  @override
+  late final GeneratedColumn<String> analysisJson = GeneratedColumn<String>(
+    'analysis_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4228,6 +4272,10 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
     status,
     isBest,
     createdAt,
+    sentenceKey,
+    wordFirst,
+    wordEnd,
+    analysisJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4316,6 +4364,36 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('sentence_key')) {
+      context.handle(
+        _sentenceKeyMeta,
+        sentenceKey.isAcceptableOrUnknown(
+          data['sentence_key']!,
+          _sentenceKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('word_first')) {
+      context.handle(
+        _wordFirstMeta,
+        wordFirst.isAcceptableOrUnknown(data['word_first']!, _wordFirstMeta),
+      );
+    }
+    if (data.containsKey('word_end')) {
+      context.handle(
+        _wordEndMeta,
+        wordEnd.isAcceptableOrUnknown(data['word_end']!, _wordEndMeta),
+      );
+    }
+    if (data.containsKey('analysis_json')) {
+      context.handle(
+        _analysisJsonMeta,
+        analysisJson.isAcceptableOrUnknown(
+          data['analysis_json']!,
+          _analysisJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4365,6 +4443,22 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      sentenceKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sentence_key'],
+      ),
+      wordFirst: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}word_first'],
+      ),
+      wordEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}word_end'],
+      ),
+      analysisJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}analysis_json'],
+      ),
     );
   }
 
@@ -4389,6 +4483,19 @@ class Attempt extends DataClass implements Insertable<Attempt> {
   final String status;
   final bool isBest;
   final DateTime createdAt;
+
+  /// Which sentence the take is of (schema v5): its lesson and its words
+  /// ("lessonId|good morning everyone"). A take made in a group of saved
+  /// sentences carries its sentence's own lesson, so it is found from both.
+  final String? sentenceKey;
+
+  /// The words taken, [wordFirst, wordEnd) of the sentence (schema v5).
+  final int? wordFirst;
+  final int? wordEnd;
+
+  /// What reopening the take needs (schema v5): the words heard and when,
+  /// and its pitch. Takes made before v5 have none and aren't reopened.
+  final String? analysisJson;
   const Attempt({
     required this.id,
     required this.segmentId,
@@ -4400,6 +4507,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     required this.status,
     required this.isBest,
     required this.createdAt,
+    this.sentenceKey,
+    this.wordFirst,
+    this.wordEnd,
+    this.analysisJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4418,6 +4529,18 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     map['status'] = Variable<String>(status);
     map['is_best'] = Variable<bool>(isBest);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || sentenceKey != null) {
+      map['sentence_key'] = Variable<String>(sentenceKey);
+    }
+    if (!nullToAbsent || wordFirst != null) {
+      map['word_first'] = Variable<int>(wordFirst);
+    }
+    if (!nullToAbsent || wordEnd != null) {
+      map['word_end'] = Variable<int>(wordEnd);
+    }
+    if (!nullToAbsent || analysisJson != null) {
+      map['analysis_json'] = Variable<String>(analysisJson);
+    }
     return map;
   }
 
@@ -4437,6 +4560,18 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       status: Value(status),
       isBest: Value(isBest),
       createdAt: Value(createdAt),
+      sentenceKey: sentenceKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sentenceKey),
+      wordFirst: wordFirst == null && nullToAbsent
+          ? const Value.absent()
+          : Value(wordFirst),
+      wordEnd: wordEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(wordEnd),
+      analysisJson: analysisJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(analysisJson),
     );
   }
 
@@ -4456,6 +4591,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       status: serializer.fromJson<String>(json['status']),
       isBest: serializer.fromJson<bool>(json['isBest']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      sentenceKey: serializer.fromJson<String?>(json['sentenceKey']),
+      wordFirst: serializer.fromJson<int?>(json['wordFirst']),
+      wordEnd: serializer.fromJson<int?>(json['wordEnd']),
+      analysisJson: serializer.fromJson<String?>(json['analysisJson']),
     );
   }
   @override
@@ -4472,6 +4611,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       'status': serializer.toJson<String>(status),
       'isBest': serializer.toJson<bool>(isBest),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'sentenceKey': serializer.toJson<String?>(sentenceKey),
+      'wordFirst': serializer.toJson<int?>(wordFirst),
+      'wordEnd': serializer.toJson<int?>(wordEnd),
+      'analysisJson': serializer.toJson<String?>(analysisJson),
     };
   }
 
@@ -4486,6 +4629,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     String? status,
     bool? isBest,
     DateTime? createdAt,
+    Value<String?> sentenceKey = const Value.absent(),
+    Value<int?> wordFirst = const Value.absent(),
+    Value<int?> wordEnd = const Value.absent(),
+    Value<String?> analysisJson = const Value.absent(),
   }) => Attempt(
     id: id ?? this.id,
     segmentId: segmentId ?? this.segmentId,
@@ -4497,6 +4644,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     status: status ?? this.status,
     isBest: isBest ?? this.isBest,
     createdAt: createdAt ?? this.createdAt,
+    sentenceKey: sentenceKey.present ? sentenceKey.value : this.sentenceKey,
+    wordFirst: wordFirst.present ? wordFirst.value : this.wordFirst,
+    wordEnd: wordEnd.present ? wordEnd.value : this.wordEnd,
+    analysisJson: analysisJson.present ? analysisJson.value : this.analysisJson,
   );
   Attempt copyWithCompanion(AttemptsCompanion data) {
     return Attempt(
@@ -4516,6 +4667,14 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       status: data.status.present ? data.status.value : this.status,
       isBest: data.isBest.present ? data.isBest.value : this.isBest,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      sentenceKey: data.sentenceKey.present
+          ? data.sentenceKey.value
+          : this.sentenceKey,
+      wordFirst: data.wordFirst.present ? data.wordFirst.value : this.wordFirst,
+      wordEnd: data.wordEnd.present ? data.wordEnd.value : this.wordEnd,
+      analysisJson: data.analysisJson.present
+          ? data.analysisJson.value
+          : this.analysisJson,
     );
   }
 
@@ -4531,7 +4690,11 @@ class Attempt extends DataClass implements Insertable<Attempt> {
           ..write('qualityJson: $qualityJson, ')
           ..write('status: $status, ')
           ..write('isBest: $isBest, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('sentenceKey: $sentenceKey, ')
+          ..write('wordFirst: $wordFirst, ')
+          ..write('wordEnd: $wordEnd, ')
+          ..write('analysisJson: $analysisJson')
           ..write(')'))
         .toString();
   }
@@ -4548,6 +4711,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     status,
     isBest,
     createdAt,
+    sentenceKey,
+    wordFirst,
+    wordEnd,
+    analysisJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -4562,7 +4729,11 @@ class Attempt extends DataClass implements Insertable<Attempt> {
           other.qualityJson == this.qualityJson &&
           other.status == this.status &&
           other.isBest == this.isBest &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.sentenceKey == this.sentenceKey &&
+          other.wordFirst == this.wordFirst &&
+          other.wordEnd == this.wordEnd &&
+          other.analysisJson == this.analysisJson);
 }
 
 class AttemptsCompanion extends UpdateCompanion<Attempt> {
@@ -4576,6 +4747,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
   final Value<String> status;
   final Value<bool> isBest;
   final Value<DateTime> createdAt;
+  final Value<String?> sentenceKey;
+  final Value<int?> wordFirst;
+  final Value<int?> wordEnd;
+  final Value<String?> analysisJson;
   final Value<int> rowid;
   const AttemptsCompanion({
     this.id = const Value.absent(),
@@ -4588,6 +4763,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     this.status = const Value.absent(),
     this.isBest = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.sentenceKey = const Value.absent(),
+    this.wordFirst = const Value.absent(),
+    this.wordEnd = const Value.absent(),
+    this.analysisJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AttemptsCompanion.insert({
@@ -4601,6 +4780,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     required String status,
     this.isBest = const Value.absent(),
     required DateTime createdAt,
+    this.sentenceKey = const Value.absent(),
+    this.wordFirst = const Value.absent(),
+    this.wordEnd = const Value.absent(),
+    this.analysisJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        segmentId = Value(segmentId),
@@ -4619,6 +4802,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     Expression<String>? status,
     Expression<bool>? isBest,
     Expression<DateTime>? createdAt,
+    Expression<String>? sentenceKey,
+    Expression<int>? wordFirst,
+    Expression<int>? wordEnd,
+    Expression<String>? analysisJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4632,6 +4819,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
       if (status != null) 'status': status,
       if (isBest != null) 'is_best': isBest,
       if (createdAt != null) 'created_at': createdAt,
+      if (sentenceKey != null) 'sentence_key': sentenceKey,
+      if (wordFirst != null) 'word_first': wordFirst,
+      if (wordEnd != null) 'word_end': wordEnd,
+      if (analysisJson != null) 'analysis_json': analysisJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4647,6 +4838,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     Value<String>? status,
     Value<bool>? isBest,
     Value<DateTime>? createdAt,
+    Value<String?>? sentenceKey,
+    Value<int?>? wordFirst,
+    Value<int?>? wordEnd,
+    Value<String?>? analysisJson,
     Value<int>? rowid,
   }) {
     return AttemptsCompanion(
@@ -4660,6 +4855,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
       status: status ?? this.status,
       isBest: isBest ?? this.isBest,
       createdAt: createdAt ?? this.createdAt,
+      sentenceKey: sentenceKey ?? this.sentenceKey,
+      wordFirst: wordFirst ?? this.wordFirst,
+      wordEnd: wordEnd ?? this.wordEnd,
+      analysisJson: analysisJson ?? this.analysisJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4697,6 +4896,18 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (sentenceKey.present) {
+      map['sentence_key'] = Variable<String>(sentenceKey.value);
+    }
+    if (wordFirst.present) {
+      map['word_first'] = Variable<int>(wordFirst.value);
+    }
+    if (wordEnd.present) {
+      map['word_end'] = Variable<int>(wordEnd.value);
+    }
+    if (analysisJson.present) {
+      map['analysis_json'] = Variable<String>(analysisJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4716,6 +4927,10 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
           ..write('status: $status, ')
           ..write('isBest: $isBest, ')
           ..write('createdAt: $createdAt, ')
+          ..write('sentenceKey: $sentenceKey, ')
+          ..write('wordFirst: $wordFirst, ')
+          ..write('wordEnd: $wordEnd, ')
+          ..write('analysisJson: $analysisJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -12173,6 +12388,10 @@ typedef $$AttemptsTableCreateCompanionBuilder =
       required String status,
       Value<bool> isBest,
       required DateTime createdAt,
+      Value<String?> sentenceKey,
+      Value<int?> wordFirst,
+      Value<int?> wordEnd,
+      Value<String?> analysisJson,
       Value<int> rowid,
     });
 typedef $$AttemptsTableUpdateCompanionBuilder =
@@ -12187,6 +12406,10 @@ typedef $$AttemptsTableUpdateCompanionBuilder =
       Value<String> status,
       Value<bool> isBest,
       Value<DateTime> createdAt,
+      Value<String?> sentenceKey,
+      Value<int?> wordFirst,
+      Value<int?> wordEnd,
+      Value<String?> analysisJson,
       Value<int> rowid,
     });
 
@@ -12323,6 +12546,26 @@ class $$AttemptsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sentenceKey => $composableBuilder(
+    column: $table.sentenceKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get wordFirst => $composableBuilder(
+    column: $table.wordFirst,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get wordEnd => $composableBuilder(
+    column: $table.wordEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get analysisJson => $composableBuilder(
+    column: $table.analysisJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12490,6 +12733,26 @@ class $$AttemptsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sentenceKey => $composableBuilder(
+    column: $table.sentenceKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get wordFirst => $composableBuilder(
+    column: $table.wordFirst,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get wordEnd => $composableBuilder(
+    column: $table.wordEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get analysisJson => $composableBuilder(
+    column: $table.analysisJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SegmentsTableOrderingComposer get segmentId {
     final $$SegmentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12591,6 +12854,22 @@ class $$AttemptsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get sentenceKey => $composableBuilder(
+    column: $table.sentenceKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get wordFirst =>
+      $composableBuilder(column: $table.wordFirst, builder: (column) => column);
+
+  GeneratedColumn<int> get wordEnd =>
+      $composableBuilder(column: $table.wordEnd, builder: (column) => column);
+
+  GeneratedColumn<String> get analysisJson => $composableBuilder(
+    column: $table.analysisJson,
+    builder: (column) => column,
+  );
 
   $$SegmentsTableAnnotationComposer get segmentId {
     final $$SegmentsTableAnnotationComposer composer = $composerBuilder(
@@ -12756,6 +13035,10 @@ class $$AttemptsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<bool> isBest = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> sentenceKey = const Value.absent(),
+                Value<int?> wordFirst = const Value.absent(),
+                Value<int?> wordEnd = const Value.absent(),
+                Value<String?> analysisJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AttemptsCompanion(
                 id: id,
@@ -12768,6 +13051,10 @@ class $$AttemptsTableTableManager
                 status: status,
                 isBest: isBest,
                 createdAt: createdAt,
+                sentenceKey: sentenceKey,
+                wordFirst: wordFirst,
+                wordEnd: wordEnd,
+                analysisJson: analysisJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12782,6 +13069,10 @@ class $$AttemptsTableTableManager
                 required String status,
                 Value<bool> isBest = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> sentenceKey = const Value.absent(),
+                Value<int?> wordFirst = const Value.absent(),
+                Value<int?> wordEnd = const Value.absent(),
+                Value<String?> analysisJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AttemptsCompanion.insert(
                 id: id,
@@ -12794,6 +13085,10 @@ class $$AttemptsTableTableManager
                 status: status,
                 isBest: isBest,
                 createdAt: createdAt,
+                sentenceKey: sentenceKey,
+                wordFirst: wordFirst,
+                wordEnd: wordEnd,
+                analysisJson: analysisJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

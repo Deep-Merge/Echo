@@ -8,6 +8,9 @@ import 'package:uuid/uuid.dart';
 import '../app_paths.dart';
 import '../database_provider.dart';
 import '../db/database.dart';
+import '../lessons/sentence_key.dart';
+
+export '../lessons/sentence_key.dart';
 
 const _uuid = Uuid();
 
@@ -98,8 +101,6 @@ Set<String> groupsHolding(List<SavedSentence> saves, String segmentId, String te
   };
 }
 
-/// Words only, lower case: how a saved sentence is found again.
-String sentenceKey(String text) => text.toLowerCase().replaceAll(RegExp(r"[^a-z0-9' ]+"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
 Future<String> createGroup(EchoDatabase db, String name, {DateTime? now}) async {
   final id = _uuid.v4();

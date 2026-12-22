@@ -10,6 +10,8 @@ import '../../data/app_paths.dart';
 import '../../data/db/database.dart' hide Comparison;
 import '../../practice/coach.dart';
 import '../../practice/compare.dart';
+import '../../practice/prosody.dart';
+import '../../practice/take_analysis.dart';
 
 /// The learner's settings the coach needs.
 class LearnerProfile {
@@ -61,6 +63,10 @@ Future<void> saveAttempt(
   required Comparison comparison,
   required Coaching coaching,
   required DateTime now,
+  String? sentenceKey,
+  int? wordFirst,
+  int? wordEnd,
+  String? analysisJson,
 }) async {
   final bytes = File(takePath).readAsBytesSync();
   final (rate, channels, durationUs) = wavInfo(bytes);
@@ -86,6 +92,10 @@ Future<void> saveAttempt(
           qualityJson: Value(quality == null ? null : jsonEncode(qualityJson(quality))),
           status: attemptStatus(quality),
           createdAt: now,
+          sentenceKey: Value(sentenceKey),
+          wordFirst: Value(wordFirst),
+          wordEnd: Value(wordEnd),
+          analysisJson: Value(analysisJson),
         ));
     final comparisonId = 'cmp-$attemptId';
     await db.into(db.comparisons).insert(ComparisonsCompanion.insert(
@@ -171,3 +181,119 @@ Future<Set<String>> recurringKinds(EchoDatabase db) async {
   final frames = frameBytes == 0 ? 0 : dataLen ~/ frameBytes;
   return (rate, channels, rate == 0 ? 0 : frames * 1000000 ~/ rate);
 }
+
+/// A take's analysis as kept with it: the words heard and its pitch frames.
+String takeAnalysisJson(TakeAnalysis? content, ProsodyTrack? track) => jsonEncode({
+      if (content != null) 'content': content.toJson(),
+      if (track != null)
+        'pitch': {
+          'hop_us': track.hopUs,
+          'hz': _floats(track.hz),
+          'confidence': _floats(track.confidence),
+          'db': _floats(track.intensityDb),
+        },
+    });
+
+String _floats(Float32List f) => base64Encode(Uint8List.sublistView(Float32List.fromList(f)));
+Float32List _unfloats(String s) => Float32List.sublistView(Uint8List.fromList(base64Decode(s)));
+
+/// A take kept from an earlier visit, as [loadSavedTakes] finds it.
+class SavedTake {
+  const SavedTake({
+    required this.attemptId,
+    required this.sentenceKey,
+    required this.wordFirst,
+    required this.wordEnd,
+    required this.mode,
+    required this.status,
+    required this.path,
+    required this.content,
+    required this.pitch,
+  });
+  final String attemptId;
+  final String sentenceKey;
+  final int? wordFirst;
+  final int? wordEnd;
+  final String mode;
+  final String status;
+  final String path;
+  final TakeAnalysis? content;
+
+  /// hop µs, hz, confidence, dB; null when nothing was heard.
+  final (int, Float32List, Float32List, Float32List)? pitch;
+
+  ProsodyTrack? track(double baselineHz) => pitch == null
+      ? null
+      : ProsodyTrack(hopUs: pitch!.$1, hz: pitch!.$2, confidence: pitch!.$3, intensityDb: pitch!.$4, baselineHz: baselineHz);
+}
+
+/// Takes of the sentences [keys] name, oldest first, wherever they were
+/// made (the sentence's lesson or a group holding it): the ones that can be
+/// reopened, with their recording still on disk.
+Future<List<SavedTake>> loadSavedTakes(EchoDatabase db, AppPaths paths, Iterable<String> keys) async {
+  final list = keys.toSet().toList();
+  if (list.isEmpty) return const [];
+  final rows = await db.customSelect(
+    'SELECT a.id, a.sentence_key AS k, a.word_first AS f, a.word_end AS e, a.mode AS m, a.status AS s, a.analysis_json AS j, '
+    'm.relative_path AS p FROM attempts a JOIN media_items m ON m.id = a.take_media_id '
+    'WHERE a.analysis_json IS NOT NULL AND a.sentence_key IN (${List.filled(list.length, '?').join(', ')}) '
+    'ORDER BY a.created_at, a.rowid',
+    variables: [for (final k in list) Variable.withString(k)],
+  ).get();
+  final out = <SavedTake>[];
+  for (final r in rows) {
+    final path = paths.absolute(r.read<String>('p'));
+    if (!File(path).existsSync()) continue;
+    try {
+      final j = jsonDecode(r.read<String>('j')) as Map<String, dynamic>;
+      final content = j['content'] == null ? null : TakeAnalysis.fromJson((j['content'] as Map).cast<String, dynamic>());
+      final pitch = (j['pitch'] as Map?)?.cast<String, dynamic>();
+      out.add(SavedTake(
+        attemptId: r.read<String>('id'),
+        sentenceKey: r.read<String>('k'),
+        wordFirst: r.readNullable<int>('f'),
+        wordEnd: r.readNullable<int>('e'),
+        mode: r.read<String>('m'),
+        status: r.read<String>('s'),
+        path: path,
+        content: content,
+        pitch: pitch == null
+            ? null
+            : (
+                (pitch['hop_us'] as num).toInt(),
+                _unfloats(pitch['hz'] as String),
+                _unfloats(pitch['confidence'] as String),
+                _unfloats(pitch['db'] as String),
+              ),
+      ));
+    } on Object catch (e) {
+      // A take whose analysis can't be read is skipped, not fatal.
+      assert(() {
+        // ignore: avoid_print
+        print('Echo: a saved take could not be read: $e');
+        return true;
+      }());
+    }
+  }
+  return out;
+}
+
+/// The newest recording of sentence [key] (the whole sentence when there is
+/// one), for playing it outside the Studio: (path, duration µs); null when
+/// it was never recorded. Updates as takes are made and removed.
+Stream<(String, int)?> latestTake(EchoDatabase db, AppPaths paths, String key) => db
+    .customSelect(
+      'SELECT m.relative_path AS p, m.duration_us AS d FROM attempts a JOIN media_items m ON m.id = a.take_media_id '
+      "WHERE a.sentence_key = ? AND a.status != 'no_speech' "
+      'ORDER BY (a.word_first IS NULL OR a.word_first = 0) DESC, a.created_at DESC, a.rowid DESC',
+      variables: [Variable.withString(key)],
+      readsFrom: {db.attempts, db.mediaItems},
+    )
+    .watch()
+    .map((rows) {
+      for (final r in rows) {
+        final path = paths.absolute(r.read<String>('p'));
+        if (File(path).existsSync()) return (path, r.read<int>('d'));
+      }
+      return null;
+    });

@@ -67,8 +67,32 @@ class TakeAnalysis {
 
   static int _us(Object? s) => ((s as num) * 1e6).round();
 
+  /// The worker's format, so [TakeAnalysis.fromJson] reads it back.
+  Map<String, Object?> toJson() => {
+        'duration': durationUs / 1e6,
+        'text': text,
+        if (approximate) 'approximate': true,
+        'heard': [
+          for (final h in heard)
+            {
+              'text': h.word.text,
+              'start': h.word.startUs / 1e6,
+              'end': h.word.endUs / 1e6,
+              if (h.word.probability != null) 'asr_probability': h.word.probability,
+              if (h.word.syllables.isNotEmpty)
+                'syllables': [
+                  for (final y in h.word.syllables) {'start': y.startUs / 1e6, 'end': y.endUs / 1e6, if (y.stress != null) 'stress': y.stress},
+                ],
+              'op': h.op.name,
+              'expected': h.expected,
+            },
+        ],
+        'expected': [for (final e in expected) {'text': e.text, 'op': e.op.name, 'heard': e.heard}],
+      };
+
   factory TakeAnalysis.fromJson(Map<String, dynamic> j) => TakeAnalysis(
         durationUs: _us(j['duration']),
+        approximate: j['approximate'] == true,
         text: j['text'] as String,
         heard: [
           for (final w in (j['heard'] as List).cast<Map<String, dynamic>>())

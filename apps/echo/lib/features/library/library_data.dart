@@ -87,12 +87,12 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
                j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
                (SELECT COUNT(*) FROM segments s
                  WHERE s.revision_id = l.active_revision_id AND s.type = 'sentence') AS sentences,
-               (SELECT COUNT(DISTINCT CASE WHEN s.type = 'sentence' THEN s.id ELSE s.parent_id END)
-                  FROM attempts a JOIN segments s ON s.id = a.segment_id
-                 WHERE a.revision_id = l.active_revision_id AND s.type IN ('sentence', 'group')) AS practised,
-               (SELECT COUNT(DISTINCT s.id)
+               -- By sentence: takes made in a group of saved sentences count for their lesson.
+               (SELECT COUNT(DISTINCT a.sentence_key) FROM attempts a
+                 WHERE substr(a.sentence_key, 1, length(l.id) + 1) = l.id || '|') AS practised,
+               (SELECT COUNT(DISTINCT a.sentence_key)
                   FROM attempts a JOIN segments s ON s.id = a.segment_id JOIN comparisons c ON c.attempt_id = a.id
-                 WHERE a.revision_id = l.active_revision_id AND s.type = 'sentence'
+                 WHERE substr(a.sentence_key, 1, length(l.id) + 1) = l.id || '|' AND s.type = 'sentence'
                    AND json_extract(c.metrics_json, '\$.cue') LIKE 'match.%') AS matched
         FROM lessons l
         LEFT JOIN revisions r ON r.id = l.active_revision_id
@@ -122,8 +122,9 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         jobProgress: r.readNullable<double>('job_progress'),
         jobError: _error(r.readNullable<String>('job_error')),
         sentences: r.read<int>('sentences'),
-        practised: r.read<int>('practised'),
-        matched: r.read<int>('matched'),
+        // A sentence edited away keeps its takes: never more than there are.
+        practised: math.min(r.read<int>('practised'), r.read<int>('sentences')),
+        matched: math.min(r.read<int>('matched'), r.read<int>('sentences')),
       ),
     );
 

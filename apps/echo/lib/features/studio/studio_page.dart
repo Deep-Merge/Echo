@@ -194,7 +194,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     final st = ref.watch(studioControllerProvider(lesson.lessonId));
     final ctl = _ctl;
     final take = ctl.latestTake;
-    final status = ref.watch(unitStatusProvider(lesson.revisionId)).value ?? const {};
+    final status = ref.watch(unitStatusProvider(lesson)).value ?? const {};
     final favorite = ref.watch(_favoriteProvider(lesson.lessonId)).value ?? false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncTicker(ref.read(studioControllerProvider(lesson.lessonId)));

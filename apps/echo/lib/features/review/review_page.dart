@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +13,9 @@ import '../../data/groups/sentence_groups.dart';
 import '../../design/components/components.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
+import '../../platform/lesson_player.dart';
 import '../studio/studio_page.dart' show studioPath;
+import '../studio/studio_store.dart' show latestTake;
 
 /// Review: the learner's groups of saved sentences ("Sentences", "Idioms"…),
 /// each practised in the Studio as one lesson, every day.
@@ -234,6 +238,7 @@ class _Sentences extends ConsumerWidget {
                   Text(s.lessonTitle, style: echo.text.caption.copyWith(color: p.textTertiary), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               ),
+              PlayMyTake(sentenceKey: takeKey(s.lessonId, s.text)),
               EchoIconButton(
                 icon: LucideIcons.x,
                 tooltip: 'Remove from group',
@@ -242,6 +247,76 @@ class _Sentences extends ConsumerWidget {
             ]),
           ),
       ]),
+    );
+  }
+}
+
+/// The learner's newest recording of a sentence, wherever it was made.
+final latestTakeProvider = StreamProvider.autoDispose.family<(String, int)?, String>(
+  (ref, key) => latestTake(ref.watch(databaseProvider), ref.watch(appPathsProvider), key),
+);
+
+/// Plays the learner's newest recording of sentence [sentenceKey]; stops it
+/// when pressed again. Greyed out until the sentence has been recorded.
+class PlayMyTake extends ConsumerStatefulWidget {
+  const PlayMyTake({super.key, required this.sentenceKey});
+  final String sentenceKey;
+
+  @override
+  ConsumerState<PlayMyTake> createState() => _PlayMyTakeState();
+}
+
+class _PlayMyTakeState extends ConsumerState<PlayMyTake> {
+  Timer? _watch;
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    if (_playing) _player?.stop();
+    super.dispose();
+  }
+
+  LessonPlayer? get _player => ref.read(lessonPlayerProvider);
+
+  Future<void> _toggle((String, int) take) async {
+    final player = _player;
+    if (player == null) return;
+    if (_playing) {
+      player.stop();
+      _done();
+      return;
+    }
+    setState(() => _playing = true);
+    try {
+      await player.load(take.$1);
+      if (!mounted || !_playing) return;
+      player.play(0, take.$2);
+      _watch = Timer.periodic(const Duration(milliseconds: 150), (_) {
+        if (!player.isPlaying) _done();
+      });
+    } catch (e) {
+      _done();
+      if (mounted) EchoToast.show(context, "Your recording couldn't be played: $e", icon: LucideIcons.triangleAlert, tone: Tone.caution);
+    }
+  }
+
+  void _done() {
+    _watch?.cancel();
+    _watch = null;
+    if (mounted) setState(() => _playing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final take = ref.watch(latestTakeProvider(widget.sentenceKey)).value;
+    final p = context.echo.palette;
+    return EchoIconButton(
+      icon: _playing ? LucideIcons.square : LucideIcons.mic,
+      tooltip: take == null ? 'Not recorded yet' : (_playing ? 'Stop' : 'Play my recording'),
+      color: take == null ? null : p.learner,
+      selected: _playing,
+      onPressed: take == null || _player == null ? null : () => _toggle(take),
     );
   }
 }

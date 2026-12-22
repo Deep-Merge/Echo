@@ -128,6 +128,19 @@ class Attempts extends Table with _Id {
   TextColumn get status => text()();
   BoolColumn get isBest => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// Which sentence the take is of (schema v5): its lesson and its words
+  /// ("lessonId|good morning everyone"). A take made in a group of saved
+  /// sentences carries its sentence's own lesson, so it is found from both.
+  TextColumn get sentenceKey => text().nullable()();
+
+  /// The words taken, [wordFirst, wordEnd) of the sentence (schema v5).
+  IntColumn get wordFirst => integer().nullable()();
+  IntColumn get wordEnd => integer().nullable()();
+
+  /// What reopening the take needs (schema v5): the words heard and when,
+  /// and its pitch. Takes made before v5 have none and aren't reopened.
+  TextColumn get analysisJson => text().nullable()();
 }
 
 class Comparisons extends Table with _Id {

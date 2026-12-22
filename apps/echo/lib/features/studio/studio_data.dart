@@ -127,6 +127,14 @@ class StudioLesson {
     return myLines.where((k) => k < i).lastOrNull;
   }
 
+  /// Which sentence [i] is, for its takes: its own lesson and its words. In
+  /// a group of saved sentences, the lesson it was saved from, so takes made
+  /// in either place are found from both.
+  String keyOf(int i) {
+    final s = sentences[i];
+    return takeKey(s.saved?.lessonId ?? lessonId, s.text);
+  }
+
   late final _tracks = <String?, ProsodyTrack>{};
 
   /// The reference frames relative to [speakerId]'s own baseline.
@@ -321,21 +329,33 @@ String positionJson(int sentence, String sentenceId) => jsonEncode({'sentence': 
 /// Practice state of a segment, for the groups column.
 enum UnitStatus { fresh, practiced, matchedWithHelp, recalled }
 
-/// Best status per segment id (sentences and groups) of a revision: a take
-/// whose chosen cue was praise counts as a match; in Blind recall, as recalled.
-final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitStatus>, String>((ref, revisionId) {
+/// Best status per segment id (sentences and groups) of a lesson: a take
+/// whose chosen cue was praise counts as a match; in Blind recall, as
+/// recalled. Takes of the same sentence made elsewhere (in its own lesson,
+/// or a group of saved sentences holding it) count too.
+final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitStatus>, StudioLesson>((ref, lesson) {
   final db = ref.watch(databaseProvider);
+  final keys = <String, List<int>>{};
+  for (var i = 0; i < lesson.sentences.length; i++) {
+    (keys[lesson.keyOf(i)] ??= []).add(i);
+  }
   return db
       .customSelect(
-        'SELECT a.segment_id AS s, a.mode AS m, c.metrics_json AS j, sg.type AS t, sg.parent_id AS parent FROM attempts a '
+        'SELECT a.segment_id AS s, a.revision_id AS rev, a.mode AS m, a.sentence_key AS k, a.word_first AS f, a.word_end AS e, '
+        'c.metrics_json AS j, sg.type AS t, sg.parent_id AS parent FROM attempts a '
         'LEFT JOIN comparisons c ON c.attempt_id = a.id LEFT JOIN segments sg ON sg.id = a.segment_id '
-        'WHERE a.revision_id = ?',
-        variables: [Variable.withString(revisionId)],
+        'WHERE a.revision_id = ? OR a.sentence_key IN (${List.filled(keys.length, '?').join(', ')})',
+        variables: [Variable.withString(lesson.revisionId), for (final k in keys.keys) Variable.withString(k)],
         readsFrom: {db.attempts, db.comparisons, db.segments},
       )
       .watch()
       .map((rows) {
     final out = <String, UnitStatus>{};
+    void raise(String id, UnitStatus s) {
+      final old = out[id];
+      if (old == null || s.index > old.index) out[id] = s;
+    }
+
     for (final r in rows) {
       final json = r.readNullable<String>('j');
       final cue = json == null ? null : (jsonDecode(json) as Map)['cue'] as String?;
@@ -343,16 +363,26 @@ final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitSta
       final s = !matched
           ? UnitStatus.practiced
           : (r.read<String>('m') == 'blind_recall' ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
-      void raise(String id, UnitStatus s) {
-        final old = out[id];
-        if (old == null || s.index > old.index) out[id] = s;
+      if (r.read<String>('rev') == lesson.revisionId) {
+        raise(r.read<String>('s'), s);
+        // Practising part of a sentence counts as practising the sentence; a
+        // match only counts for the part that matched.
+        final parent = r.readNullable<String>('parent');
+        if (r.readNullable<String>('t') == 'group' && parent != null) raise(parent, UnitStatus.practiced);
+        continue;
       }
-
-      raise(r.read<String>('s'), s);
-      // Practising part of a sentence counts as practising the sentence; a
-      // match only counts for the part that matched.
-      final parent = r.readNullable<String>('parent');
-      if (r.readNullable<String>('t') == 'group' && parent != null) raise(parent, UnitStatus.practiced);
+      // Made elsewhere: found by its sentence and the words it took.
+      for (final i in keys[r.readNullable<String>('k')] ?? const <int>[]) {
+        final sentence = lesson.sentences[i];
+        final first = r.readNullable<int>('f') ?? 0, end = r.readNullable<int>('e') ?? sentence.words.length;
+        if (first == 0 && end == sentence.words.length) {
+          raise(sentence.id, s);
+          continue;
+        }
+        raise(sentence.id, UnitStatus.practiced);
+        final g = sentence.groups.where((g) => g.first == first && g.end == end).firstOrNull;
+        if (g != null) raise(g.id, s);
+      }
     }
     return out;
   });

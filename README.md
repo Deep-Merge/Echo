@@ -146,6 +146,16 @@ Save the sentences you want to keep practising into groups you name yourself, su
 - **Daily:** each group shows when you last practised it (Practised today, yesterday, or n days ago).
 - **Manage:** open a group to see its sentences and remove any of them. You can also rename or delete the group; the lessons the sentences came from stay.
 
+### Your recordings
+
+Every take you record is kept with its sentence, whichever way you opened it: from the Library, the Studio tab, or a group on Review.
+
+- **In the Studio:** when a lesson opens again, your newest takes of each sentence (and each part you practised) come back. **Mine** plays them, the graph shows them over the original, and the coaching is the same as when you recorded them. Undo (`Ctrl+Z`) still removes a take for good.
+- **Across groups:** a sentence practised in a group is the same sentence as in its own lesson. A take made in either place shows in both, and counts in the sentence list's marks and on the Library card.
+- **On Review:** the mic button beside each saved sentence plays your newest recording of it. It is greyed out until you have recorded the sentence.
+
+A sentence is known by its lesson and its words, so editing a sentence's words starts its recordings afresh. Takes recorded before this version count as practice but can't be reopened, because their analysis wasn't kept.
+
 If a lesson is edited, its saved sentences are found again by their words. Deleting a lesson removes its saved sentences. Groups stay on the device where you made them, and the phone keeps its own.
 
 ## Android and the phone link
@@ -240,7 +250,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 317 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 322 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 
