@@ -25,6 +25,7 @@ import 'idiom_heading.dart';
 import 'save_sentence.dart';
 import 'sentences_column.dart';
 import 'melody_graph.dart';
+import 'mock_conversation_view.dart';
 import 'take_overlay.dart';
 import 'studio_mobile.dart';
 import 'studio_script.dart';
@@ -209,6 +210,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.keyA): () => ctl.togglePlay(PlaySource.both),
       const SingleActivator(LogicalKeyboardKey.keyT): () => ctl.togglePlay(PlaySource.together),
       const SingleActivator(LogicalKeyboardKey.keyP): ctl.togglePlayLesson,
+      const SingleActivator(LogicalKeyboardKey.keyC): ctl.startConversation,
       const SingleActivator(LogicalKeyboardKey.keyL): () {
         if (st.loop == null) ctl.setLoop(ctl.spanOf(ctl.unit));
         ctl.setRepeats(0);
@@ -242,6 +244,25 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.numpadSubtract, control: true): () => ctl.zoomGraph(-1),
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () => ctl.setGraphZoom(1.0),
     };
+
+    if (st.conversation != null) {
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): ctl.finishAnswer,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter): ctl.finishAnswer,
+          const SingleActivator(LogicalKeyboardKey.escape): ctl.endConversation,
+          // From the report: once more.
+          const SingleActivator(LogicalKeyboardKey.keyC): () {
+            if (st.conversation?.done ?? false) ctl.startConversation();
+          },
+        },
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          child: MockConversationView(lesson: lesson, state: st, controller: ctl, level: _level),
+        ),
+      );
+    }
 
     final unit = ctl.unit;
     final cue = take?.coaching.primary;
@@ -365,13 +386,13 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         if (!wide) {
                           return ListView(
                             padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
-                            children: [_header(context, st, ctl, showGroups), const SizedBox(height: Space.x6), ...main],
+                            children: [_header(context, st, ctl, showGroups, status), const SizedBox(height: Space.x6), ...main],
                           );
                         }
                         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, 0),
-                            child: _header(context, st, ctl, showGroups),
+                            child: _header(context, st, ctl, showGroups, status),
                           ),
                           Expanded(
                             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -420,7 +441,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     );
   }
 
-  Widget _header(BuildContext context, StudioState st, StudioController ctl, bool showGroups) {
+  Widget _header(BuildContext context, StudioState st, StudioController ctl, bool showGroups, Map<String, UnitStatus> status) {
     final echo = context.echo;
     final p = echo.palette;
     final lesson = widget.lesson;
@@ -482,6 +503,16 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
           onChanged: st.busy ? null : ctl.setMode,
         ),
         HintsButton(state: st, controller: ctl),
+        if (lesson.isConversation && lesson.myLines.isNotEmpty)
+          EchoButton(
+            label: 'Mock conversation',
+            icon: LucideIcons.messagesSquare,
+            shortcut: 'C',
+            // Once every line has been practised, this is the next step.
+            variant: lesson.myLines.every((i) => status.containsKey(lesson.keyOf(i))) ? EchoButtonVariant.learner : EchoButtonVariant.secondary,
+            tooltip: 'The whole conversation: hear their lines and answer each one without the script, then get a report',
+            onPressed: st.busy ? null : ctl.startConversation,
+          ),
         EchoButton(
           label: 'Sentences',
           icon: showGroups ? LucideIcons.panelLeftClose : LucideIcons.listOrdered,

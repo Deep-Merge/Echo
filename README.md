@@ -135,6 +135,18 @@ In the Studio, a conversation is practised from your side:
 - Above your line is the line it answers, with a button to hear it. In **Listen**, **Echo** and **Blind recall**, a round starts with that line, then your line plays (Echo) or you answer from memory (Blind recall). Build up, a selected group or a loop practise your line alone.
 - The idioms your line uses are listed with their meanings and highlighted in it.
 - The sentence list shows the whole conversation; the other people's lines are muted. You can still open and practise them.
+- The Library card counts only your lines ("5 of 5 practised"), since the other people's lines aren't yours to say.
+
+**Mock conversation** (the button beside Hints, or `C`; on the phone, under your line) runs the whole conversation as a role-play once you know your lines: the other person's line plays, then you answer with no script on screen, from memory or in your own words. A pause of about a second ends your answer (or press Enter / **That's my answer**), and the next line follows straight away; Esc ends it. The button turns orange once every line of yours has been practised.
+
+Your answers are checked while the conversation goes on, and at the end a report covers the whole conversation:
+
+- an overall match with the original (from the answers that kept to your lines), and Clarity, Intonation, Stress and Rhythm averaged over them;
+- **Answer time** (from the end of their line to your first word), **Pace** against the original, and how many of your prepared words you said;
+- a few plain sentences on what went well and what to work on;
+- line by line: their line, what you said (as recognised), your prepared line, the score or "Own words", the one thing to work on, and buttons to hear your answer, the original, or go and practise that line.
+
+An answer in your own words is judged on how clearly and readily you said it: its melody can't be laid over the original's. **Copy for AI feedback** copies the conversation as it went, with what you said under each prepared line, as a prompt for ChatGPT or Claude to judge the words. Every answer is kept as a take of its line (mode `role_play`), so it comes back in the Studio like any other.
 
 **Edit conversation** (lesson card menu, the speech-bubbles button in the Studio, or Practice settings on the phone) reopens the page; **Save and re-voice** voices it again in the same lesson, keeping your earlier practice in its history. On the phone, the PC voices it.
 
@@ -236,6 +248,7 @@ Practise a lesson: **Library → open a lesson** (lessons with flagged words ope
 | `A` | The original, then my take |
 | `T` | The original and my take at the same time (the **▶ Together** button; on the phone, **Play together** under the result). Both start at the first word, at the same loudness; with a loop, the same words of each |
 | `P` | Play lesson: every sentence of the lesson in turn, from the one you are on round to the one before it, over and over until you stop it. The selection follows what you hear; speed and the Timing gap apply (on the phone, **Play lesson** under the sentence) |
+| `C` | Mock conversation, in a conversation lesson: their lines play, you answer each without the script, then a report on the whole conversation. Enter ends an answer, Esc the conversation |
 | `L` | Loop the selection |
 | `←` / `→` | Previous / next sentence |
 | `↑` / `↓` | Previous / next thought group (back to the whole sentence after the last) |
@@ -260,7 +273,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 330 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 337 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

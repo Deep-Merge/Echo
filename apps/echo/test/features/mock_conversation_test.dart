@@ -1,0 +1,123 @@
+import 'package:echo/app/app.dart';
+import 'package:echo/features/library/library_data.dart';
+import 'package:echo/features/studio/mock_conversation.dart';
+import 'package:echo/features/studio/studio_controller.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/golden_support.dart';
+import '../support/studio_support.dart';
+import 'studio_test.dart' show key, pumpStudio, settleRound;
+
+/// "Shall we start?", as the learner answers the interviewer.
+final shallWeStart = FakeTake(
+  [('Shall', 0.6, 0.9), ('we', 0.9, 1.05), ('start?', 1.05, 1.5)],
+  (t) => t >= 0.6 && t < 0.9
+      ? 130
+      : t >= 0.9 && t < 1.05
+          ? 125
+          : t >= 1.05 && t < 1.5
+              ? 120 + 30 * (t - 1.05) / 0.45
+              : 0,
+);
+
+StudioState studio(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
+
+void main() {
+  setUpAll(loadGoldenFonts);
+
+  testWidgets('mock conversation: their line plays, I answer without the script, then the report', (tester) async {
+    final (data, audio, analyzed) = await pumpStudio(tester, conversation: true, take: shallWeStart);
+    await tester.tap(find.text('Mock conversation'));
+    await tester.pump();
+    expect(find.text('MOCK CONVERSATION'), findsOneWidget);
+    expect(find.text('Shall we start?'), findsNothing, reason: 'my line is not shown while I answer');
+
+    await settleRound(tester);
+    final first = audio.plans.first.$1.single;
+    expect(first.startUs, lessThan(1000000), reason: 'the interviewer’s line first');
+    expect(first.endUs, lessThan(3000000));
+    expect(audio.captures, 1, reason: 'then my answer is recorded');
+    expect(analyzed.single.$2, 'Shall we start?', reason: 'checked against the line I prepared');
+
+    final c = studio(tester).conversation!;
+    expect(c.done, isTrue);
+    final answer = c.answers.values.single;
+    expect(answer.heardText, 'Shall we start?');
+    expect(answer.responseUs, 750000, reason: 'from the end of their line to my first word');
+
+    expect(find.text('THE WHOLE CONVERSATION'), findsOneWidget);
+    expect(find.text('1 of 1 lines answered'), findsOneWidget);
+    expect(find.text('YOU SAID'), findsOneWidget);
+    expect(find.textContaining('Interviewer: Good morning, everyone.'), findsOneWidget);
+
+    // The answer is kept like any take, as a role-play.
+    final rows = await data.db.customSelect("SELECT mode, sentence_key FROM attempts").get();
+    expect(rows.single.read<String>('mode'), 'role_play');
+    expect(rows.single.read<String>('sentence_key'), startsWith('L1|'));
+
+    // The words, for an AI to judge.
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    await tester.tap(find.text('Copy for AI feedback'));
+    await tester.pump();
+    expect(copied, contains('Interviewer: Good morning, everyone.'));
+    expect(copied, contains('Me (prepared): Shall we start?'));
+    expect(copied, contains('Me (said): Shall we start?'));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    await tester.pump(const Duration(seconds: 5));
+
+    await tester.tap(find.text('Back to practice'));
+    await tester.pumpAndSettle();
+    expect(studio(tester).conversation, isNull);
+    expect(find.text('Mock conversation'), findsOneWidget);
+    expect(studio(tester).takes, hasLength(1), reason: 'the answer is there to hear and compare in the Studio');
+    await unmountApp(tester);
+  });
+
+  testWidgets('Esc ends the conversation; Enter ends my answer', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, conversation: true, take: shallWeStart);
+    await key(tester, LogicalKeyboardKey.keyC);
+    for (var i = 0; i < 60 && studio(tester).conversation?.step != ConversationStep.yourTurn; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(studio(tester).conversation!.step, ConversationStep.yourTurn);
+    expect(find.text('Your turn: answer now'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(audio.isCapturing, isFalse, reason: 'Enter: that is my answer');
+    await settleRound(tester);
+    expect(studio(tester).conversation!.done, isTrue);
+
+    await key(tester, LogicalKeyboardKey.keyC);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(studio(tester).conversation!.running, isTrue, reason: 'C again: a new conversation');
+    await key(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(studio(tester).conversation, isNull);
+    expect(audio.isPlaying, isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('phone: Mock conversation sits under the line', (tester) async {
+    await pumpStudio(tester, conversation: true, take: shallWeStart, size: const Size(412, 915));
+    await tester.tap(find.text('Mock conversation'));
+    await settleRound(tester);
+    expect(studio(tester).conversation!.done, isTrue);
+    expect(find.text('THE WHOLE CONVERSATION'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  test('a conversation card counts only my lines', () async {
+    final data = TestData();
+    await seedStudioLesson(data, conversation: true);
+    final card = (await lessonSummaries(data.db).get()).single;
+    expect(card.sentences, 1, reason: 'the interviewer’s line is not practised');
+    await data.db.close();
+  });
+}

@@ -85,8 +85,15 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
                (SELECT COUNT(*) FROM speakers s WHERE s.lesson_id = l.id) AS speakers,
                m.duration_us, (SELECT ft.cache_path FROM feature_tracks ft WHERE ft.media_id = m.id AND ft.kind = 'pitch' LIMIT 1) AS features, r.spoken_text,
                j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
-               (SELECT COUNT(*) FROM segments s
-                 WHERE s.revision_id = l.active_revision_id AND s.type = 'sentence') AS sentences,
+               -- In a conversation, only the learner's own lines are practised.
+               (SELECT CASE WHEN mine > 0 THEN mine ELSE total END FROM (
+                  SELECT COUNT(*) AS total,
+                         COALESCE(SUM(CASE WHEN json_valid(s.detail_json)
+                                           THEN (CASE WHEN json_extract(s.detail_json, '\$.kind') = 'turn'
+                                                       AND json_extract(s.detail_json, '\$.me') = 1 THEN 1 ELSE 0 END)
+                                           ELSE 0 END), 0) AS mine
+                    FROM segments s
+                   WHERE s.revision_id = l.active_revision_id AND s.type = 'sentence')) AS sentences,
                -- By sentence: takes made in a group of saved sentences count for their lesson.
                (SELECT COUNT(DISTINCT a.sentence_key) FROM attempts a
                  WHERE substr(a.sentence_key, 1, length(l.id) + 1) = l.id || '|') AS practised,

@@ -362,7 +362,7 @@ final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitSta
       final matched = cue != null && cue.startsWith('match.');
       final s = !matched
           ? UnitStatus.practiced
-          : (r.read<String>('m') == 'blind_recall' ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
+          : (const {'blind_recall', 'role_play'}.contains(r.read<String>('m')) ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
       if (r.read<String>('rev') == lesson.revisionId) {
         raise(r.read<String>('s'), s);
         // Practising part of a sentence counts as practising the sentence; a

@@ -198,6 +198,17 @@ class _MobileStudioState extends ConsumerState<MobileStudio> {
                           tooltip: 'The original and my take at the same time',
                           onPressed: () => ctl.togglePlay(PlaySource.together),
                         ),
+                      if (lesson.isConversation && lesson.myLines.isNotEmpty)
+                        EchoButton(
+                          label: 'Mock conversation',
+                          icon: LucideIcons.messagesSquare,
+                          size: EchoButtonSize.small,
+                          variant: lesson.myLines.every((i) => widget.status.containsKey(lesson.keyOf(i)))
+                              ? EchoButtonVariant.learner
+                              : EchoButtonVariant.secondary,
+                          tooltip: 'Their lines play; answer each without the script',
+                          onPressed: ctl.startConversation,
+                        ),
                       EchoButton(
                         label: st.playing && st.source == PlaySource.lesson ? 'Stop lesson' : 'Play lesson',
                         icon: st.playing && st.source == PlaySource.lesson ? LucideIcons.square : LucideIcons.listRestart,

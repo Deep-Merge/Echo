@@ -33,6 +33,7 @@ import '../../practice/compare.dart';
 import '../../practice/overlay_mix.dart';
 import '../../practice/prosody.dart';
 import '../../practice/take_analysis.dart';
+import 'mock_conversation.dart';
 import 'studio_data.dart';
 import 'studio_store.dart';
 
@@ -105,6 +106,17 @@ class PracticeUnit {
   int get hashCode => Object.hash(sentence, first, end);
 }
 
+/// A take just recorded: saved, its sound measured, its words not yet
+/// checked. [analysis] is null when there was no speech in it.
+class CapturedTake {
+  const CapturedTake({required this.attemptId, required this.path, required this.quality, required this.status, required this.analysis});
+  final String attemptId;
+  final String path;
+  final QualityReport quality;
+  final String status;
+  final SlotAnalysis? analysis;
+}
+
 /// One analysed take.
 class TakeResult {
   const TakeResult({
@@ -160,6 +172,7 @@ class StudioState {
     this.notice,
     this.playing = false,
     this.loadingAudio = false,
+    this.conversation,
   });
 
   final int sentence;
@@ -209,6 +222,9 @@ class StudioState {
   /// The lesson audio is still being decoded (seconds for a long lesson).
   final bool loadingAudio;
 
+  /// A mock conversation, running or with its report showing; null otherwise.
+  final MockConversation? conversation;
+
   StudioState copyWith({
     int? sentence,
     Object? group = _keep,
@@ -228,6 +244,7 @@ class StudioState {
     Object? notice = _keep,
     bool? playing,
     bool? loadingAudio,
+    Object? conversation = _keep,
   }) =>
       StudioState(
         sentence: sentence ?? this.sentence,
@@ -248,6 +265,7 @@ class StudioState {
         notice: identical(notice, _keep) ? this.notice : notice as String?,
         playing: playing ?? this.playing,
         loadingAudio: loadingAudio ?? this.loadingAudio,
+        conversation: identical(conversation, _keep) ? this.conversation : conversation as MockConversation?,
       );
 
   bool get busy => phase == Phase.preview || phase == Phase.countdown || phase == Phase.capture || phase == Phase.checking;
@@ -1105,31 +1123,59 @@ class StudioController extends Notifier<StudioState> {
   }
 
   Future<void> _compareTake(int token, PracticeUnit target) async {
-    final a = _audio!;
     state = state.copyWith(phase: Phase.checking, notice: 'Comparing…');
+    final captured = await _captureTake(token);
+    if (captured == null) return;
+    final result = await _judgeTake(token, captured, target, mode: state.mode, variant: state.takes.where((t) => t.unit == target).length);
+    if (result == null) return;
+
+    var buildStep = state.buildStep;
+    String? notice;
+    if (state.mode == PracticeMode.buildUp && result.coaching.primary.positive && buildStep + 1 < buildSteps(target.sentence).length) {
+      buildStep++;
+      notice = 'Matched. Next: add the group before it.';
+    }
+    state = state.copyWith(phase: Phase.coach, takes: [...state.takes, result], buildStep: buildStep, notice: notice);
+  }
+
+  /// Saves the take just recorded and measures its sound (pitch, loudness,
+  /// where speech starts and ends): what needs the take slot, before the
+  /// next take can be recorded. Null when the learner moved on meanwhile.
+  Future<CapturedTake?> _captureTake(int token) async {
+    final a = _audio!;
     final db = ref.read(databaseProvider);
     final paths = ref.read(appPathsProvider);
     _profile ??= await loadLearnerProfile(db);
     _recurring ??= await recurringKinds(db);
-    if (token != _token || !ref.mounted) return;
+    if (token != _token || !ref.mounted) return null;
 
     final attemptId = const Uuid().v4();
     paths.takes.createSync(recursive: true);
     final path = p.join(paths.takes.path, '$attemptId.wav');
     final quality = a.takeQuality();
     a.saveTake(path);
+    final status = attemptStatus(quality);
+    final analysis = status == 'no_speech' || status == 'interrupted' ? null : await a.analyzeTake();
+    if (token != _token || !ref.mounted) return null;
+    return CapturedTake(attemptId: attemptId, path: path, quality: quality, status: status, analysis: analysis);
+  }
 
+  /// What was said in [c] (a take of [target]) and how it compares with the
+  /// original, coached and saved. Needs the speech worker, not the take
+  /// slot: a conversation goes on while this runs. Null when the learner
+  /// moved on meanwhile.
+  Future<TakeResult?> _judgeTake(int token, CapturedTake c, PracticeUnit target, {required PracticeMode mode, String? dbMode, required int variant}) async {
+    final db = ref.read(databaseProvider);
+    final paths = ref.read(appPathsProvider);
     final words = wordsOf(target);
     final texts = [for (final w in words) w.text];
     ProsodyTrack? track;
     TakeAnalysis? content;
     Comparison comparison;
-    final status = attemptStatus(quality);
-    if (status == 'no_speech' || status == 'interrupted') {
-      comparison = Comparison(verdict: Verdict.insufficientEvidence, reason: status == 'no_speech' ? 'no_speech' : 'no_voice', coverage: 0);
+    final analysis = c.analysis;
+    if (analysis == null) {
+      comparison = Comparison(verdict: Verdict.insufficientEvidence, reason: c.status == 'no_speech' ? 'no_speech' : 'no_voice', coverage: 0);
     } else {
-      final analysis = await a.analyzeTake();
-      if (token != _token || !ref.mounted) return;
       final pitch = analysis.pitch;
       track = ProsodyTrack(
         hopUs: pitch.hopUs,
@@ -1139,47 +1185,46 @@ class StudioController extends Notifier<StudioState> {
         baselineHz: _profile!.baselineHz ?? (pitch.medianHz > 0 ? pitch.medianHz : 150),
       );
       try {
-        content = await ref.read(takeAnalyzerProvider)(path, texts.join(' ')).timeout(const Duration(seconds: 60));
+        content = await ref.read(takeAnalyzerProvider)(c.path, texts.join(' ')).timeout(const Duration(seconds: 60));
       } on Exception catch (e) {
         if (e is! WorkerException && e is! TimeoutException) rethrow;
         final s0 = analysis.speechStartUs, s1 = analysis.speechEndUs;
         content = s0 == null || s1 == null || s1 <= s0 ? null : TakeAnalysis.approximate(words, s0, s1);
       }
-      if (token != _token || !ref.mounted) return;
+      if (token != _token || !ref.mounted) return null;
       comparison = _judge(target, track, content);
     }
 
-    final previous = state.takes.where((t) => t.unit == target).length;
     final coaching = coach(
       comparison,
       words: texts,
       goal: _profile!.goal,
       recurring: _recurring!,
-      variant: previous,
+      variant: variant,
       approximate: content?.approximate ?? false,
     );
     final result = TakeResult(
-      attemptId: attemptId,
+      attemptId: c.attemptId,
       unit: target,
-      path: path,
+      path: c.path,
       track: track,
       content: content,
       comparison: comparison,
       coaching: coaching,
-      quality: quality,
-      mode: state.mode,
+      quality: c.quality,
+      mode: mode,
     );
     try {
       await saveAttempt(
         db,
         paths,
-        attemptId: attemptId,
+        attemptId: c.attemptId,
         segmentId: segmentIdOf(target),
         revisionId: lesson.revisionId,
-        mode: state.mode.dbName,
+        mode: dbMode ?? mode.dbName,
         speed: state.speed,
-        takePath: path,
-        quality: quality,
+        takePath: c.path,
+        quality: c.quality,
         comparison: comparison,
         coaching: coaching,
         now: ref.read(clockProvider)(),
@@ -1191,15 +1236,148 @@ class StudioController extends Notifier<StudioState> {
     } catch (e) {
       debugPrint('Echo: saving the take failed: $e');
     }
-    if (token != _token || !ref.mounted) return;
+    if (token != _token || !ref.mounted) return null;
+    return result;
+  }
 
-    var buildStep = state.buildStep;
-    String? notice;
-    if (state.mode == PracticeMode.buildUp && coaching.primary.positive && buildStep + 1 < buildSteps(target.sentence).length) {
-      buildStep++;
-      notice = 'Matched. Next: add the group before it.';
+  // --- mock conversation ----------------------------------------------------------
+
+  /// How long the learner may pause before an answer counts as finished.
+  static const answerSilenceUs = 1200000;
+
+  /// Mock conversation: the other person's lines play, and the learner
+  /// answers each with no script on screen; the next line follows the
+  /// answer. Answers are checked while the conversation goes on; at the end
+  /// the report shows. Esc ends it.
+  Future<void> startConversation() async {
+    final l = lesson;
+    final a = _audio;
+    if (a == null || !l.isConversation || l.myLines.isEmpty) return;
+    if (state.busy || (state.conversation?.running ?? false)) return;
+    _reset(notice: null);
+    if (!await _micAllowed()) return;
+    final token = ++_token;
+    MockConversation c() => state.conversation!;
+    bool alive() => token == _token && ref.mounted && state.conversation != null;
+    state = state.copyWith(conversation: MockConversation(lines: l.myLines), group: null, loop: null, buildStep: 0, phase: Phase.preview);
+    try {
+      await _ready;
+    } catch (_) {
+      if (alive()) state = state.copyWith(conversation: null, phase: Phase.ready);
+      return;
     }
-    state = state.copyWith(phase: Phase.coach, takes: [...state.takes, result], buildStep: buildStep, notice: notice);
+    if (!alive()) return;
+
+    Future<bool> hear((int, int) lines, ConversationStep step) async {
+      final s = l.sentences[lines.$1], e = l.sentences[lines.$2];
+      state = state.copyWith(sentence: lines.$2, phase: Phase.preview, conversation: c().copyWith(step: step, shownUpTo: lines.$2));
+      a.playPlan([
+        PlayItem(Slot.reference, startUs: math.max(0, s.words.first.startUs - unitLeadUs), endUs: e.words.last.endUs + unitTailUs),
+      ], repeats: 1, gapUs: 0);
+      state = state.copyWith(playing: true);
+      if (!await _waitUntil(token, () => !a.isPlaying) || !alive()) return false;
+      state = state.copyWith(playing: false);
+      return true;
+    }
+
+    final pending = <Future<void>>[];
+    for (final (k, i) in l.myLines.indexed) {
+      state = state.copyWith(conversation: c().copyWith(at: k));
+      final cue = l.cueOf(i);
+      if (cue != null) {
+        if (!await hear(cue, ConversationStep.theySpeak)) return;
+      } else if (k == 0 && i > 0) {
+        // Lines before the learner's first that cueOf leaves out (no turn note).
+        if (!await hear((0, i - 1), ConversationStep.theySpeak)) return;
+      }
+      const lead = Duration(milliseconds: 150);
+      if (!await _delay(token, lead) || !alive()) return;
+
+      final target = PracticeUnit(i, 0, l.sentences[i].words.length);
+      final words = l.sentences[i].words;
+      final lineUs = words.last.endUs - words.first.startUs;
+      final speechUs = words.fold<int>(0, (sum, w) => sum + (w.endUs - w.startUs));
+      final maxUs = math.max(lineUs * 3 + 6000000, 15000000);
+      try {
+        // In your own words a line can start late: until a third of the
+        // line's speech is heard, only a long pause ends it.
+        a.startCapture(trailingSilenceUs: answerSilenceUs, expectedSpeechUs: speechUs ~/ 3);
+      } catch (e) {
+        state = state.copyWith(conversation: null, phase: Phase.ready, notice: "The microphone didn't start: $e");
+        return;
+      }
+      state = state.copyWith(sentence: i, phase: Phase.capture, conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: i));
+      final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
+      try {
+        a.stopCapture();
+      } catch (_) {
+        if (!finished || !alive()) return;
+        state = state.copyWith(conversation: c().withAnswer(ConversationAnswer(sentence: i, missed: true, checking: false)));
+        continue;
+      }
+      if (!finished || !alive()) return;
+      state = state.copyWith(phase: Phase.checking);
+      final captured = await _captureTake(token);
+      if (captured == null || !alive()) return;
+      final an = captured.analysis;
+      final s0 = an?.speechStartUs, s1 = an?.speechEndUs;
+      state = state.copyWith(
+        conversation: c().withAnswer(ConversationAnswer(
+          sentence: i,
+          responseUs: s0 == null ? null : s0 + lead.inMicroseconds,
+          speechUs: s0 == null || s1 == null || s1 <= s0 ? null : s1 - s0,
+          missed: an == null,
+        )),
+      );
+      // Checked while the conversation goes on.
+      pending.add(() async {
+        TakeResult? r;
+        try {
+          r = await _judgeTake(token, captured, target, mode: PracticeMode.blindRecall, dbMode: 'role_play', variant: 0);
+        } catch (e) {
+          debugPrint('Echo: checking an answer failed: $e');
+        }
+        if (!alive()) return;
+        final prev = c().answers[i]!;
+        state = state.copyWith(
+          conversation: c().withAnswer(prev.copyWith(take: r, checking: false)),
+          takes: r == null ? null : [...state.takes, r],
+        );
+      }());
+    }
+
+    final closing = closingLines(l);
+    if (closing != null && !await hear(closing, ConversationStep.closing)) return;
+    state = state.copyWith(phase: Phase.checking, conversation: c().copyWith(step: ConversationStep.checking, shownUpTo: l.sentences.length - 1));
+    await Future.wait(pending);
+    if (!alive()) return;
+    state = state.copyWith(phase: Phase.ready, conversation: c().copyWith(step: ConversationStep.done));
+  }
+
+  /// Enter while answering: that's my answer.
+  void finishAnswer() {
+    if (state.conversation?.step == ConversationStep.yourTurn) stopRecording();
+  }
+
+  /// Esc: stop the conversation and go back to practising lines. From the
+  /// report, the line [sentence] is opened (when given).
+  void endConversation({int? sentence}) {
+    if (state.conversation == null) return;
+    _reset(notice: null);
+    final at = sentence ?? (lesson.myLines.contains(state.sentence) ? state.sentence : lesson.myLines.first);
+    state = state.copyWith(conversation: null, sentence: at, group: null, loop: null, buildStep: 0);
+  }
+
+  /// In the report: my answer to line [sentence], or the original line.
+  void hearAnswer(int sentence, {bool original = false}) {
+    final a = state.conversation?.answers[sentence];
+    if (state.playing) stop();
+    if (original || a?.take == null) {
+      final w = lesson.sentences[sentence].words;
+      _play([PlayItem(Slot.reference, startUs: math.max(0, w.first.startUs - unitLeadUs), endUs: w.last.endUs + unitTailUs)]);
+      return;
+    }
+    _play([const PlayItem(Slot.take)], takePath: a!.take!.path, from: PlaySource.mine);
   }
 
   /// Ctrl+Z: forget the latest take of this unit.
