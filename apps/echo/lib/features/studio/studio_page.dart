@@ -251,6 +251,7 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
           const SingleActivator(LogicalKeyboardKey.enter): ctl.finishAnswer,
           const SingleActivator(LogicalKeyboardKey.numpadEnter): ctl.finishAnswer,
           const SingleActivator(LogicalKeyboardKey.escape): ctl.endConversation,
+          const SingleActivator(LogicalKeyboardKey.keyH): ctl.toggleMyLines,
           // From the report: once more.
           const SingleActivator(LogicalKeyboardKey.keyC): () {
             if (st.conversation?.done ?? false) ctl.startConversation();

@@ -32,7 +32,7 @@ enum ConversationStep {
 /// The learner's answer to one line.
 @immutable
 class ConversationAnswer {
-  const ConversationAnswer({required this.sentence, this.take, this.responseUs, this.speechUs, this.missed = false, this.checking = true});
+  const ConversationAnswer({required this.sentence, this.take, this.responseUs, this.speechUs, this.missed = false, this.checking = true, this.withLine = false});
 
   /// The learner's line (sentence index) this answers.
   final int sentence;
@@ -50,8 +50,18 @@ class ConversationAnswer {
   /// The words are still being checked.
   final bool checking;
 
-  ConversationAnswer copyWith({TakeResult? take, bool? missed, bool? checking}) =>
-      ConversationAnswer(sentence: sentence, take: take ?? this.take, responseUs: responseUs, speechUs: speechUs, missed: missed ?? this.missed, checking: checking ?? this.checking);
+  /// The learner's line was on screen while answering: read, not recalled.
+  final bool withLine;
+
+  ConversationAnswer copyWith({TakeResult? take, bool? missed, bool? checking}) => ConversationAnswer(
+    sentence: sentence,
+    take: take ?? this.take,
+    responseUs: responseUs,
+    speechUs: speechUs,
+    missed: missed ?? this.missed,
+    checking: checking ?? this.checking,
+    withLine: withLine,
+  );
 
   /// What the learner said, as recognised; null until checked or when not recognised.
   String? get heardText {
@@ -199,6 +209,9 @@ class ConversationReport {
   final double? scriptShare;
 
   int get answered => lines.where((l) => !l.missed).length;
+
+  /// Answers given with the learner's line on screen.
+  int get withLine => lines.where((l) => !l.missed && (l.answer?.withLine ?? false)).length;
   int get ownWords => lines.where((l) => l.ownWords).length;
   int? get percent => overall == null ? null : (overall! * 100).round();
 
@@ -257,6 +270,14 @@ class ConversationReport {
     }
     final ex = extremes;
     if (ex != null) out.add('Strongest: ${ex.$1.label}. Work on: ${ex.$2.label}.');
+    final seen = withLine;
+    if (seen > 0) {
+      out.add(
+        seen == answered
+            ? 'Your lines were on screen for every answer. Next time, hide them (H) and answer from memory.'
+            : 'Your line was on screen for $seen of $answered answers; the others you said from memory.',
+      );
+    }
     return out;
   }
 }

@@ -71,6 +71,7 @@ enum Hint {
 const _hintsKey = 'studio.hints';
 const _countdownKey = 'studio.countdownMs';
 const _zoomKey = 'studio.graphZoom';
+const _myLinesKey = 'conversation.showMyLines';
 
 /// Graph zoom steps: below 1 fits more of a sentence on screen (smaller
 /// words, shorter rows), above 1 spreads it out.
@@ -173,6 +174,7 @@ class StudioState {
     this.playing = false,
     this.loadingAudio = false,
     this.conversation,
+    this.showMyLines = false,
   });
 
   final int sentence;
@@ -225,6 +227,9 @@ class StudioState {
   /// A mock conversation, running or with its report showing; null otherwise.
   final MockConversation? conversation;
 
+  /// In a mock conversation, the learner's own lines are on screen.
+  final bool showMyLines;
+
   StudioState copyWith({
     int? sentence,
     Object? group = _keep,
@@ -245,6 +250,7 @@ class StudioState {
     bool? playing,
     bool? loadingAudio,
     Object? conversation = _keep,
+    bool? showMyLines,
   }) =>
       StudioState(
         sentence: sentence ?? this.sentence,
@@ -266,6 +272,7 @@ class StudioState {
         playing: playing ?? this.playing,
         loadingAudio: loadingAudio ?? this.loadingAudio,
         conversation: identical(conversation, _keep) ? this.conversation : conversation as MockConversation?,
+        showMyLines: showMyLines ?? this.showMyLines,
       );
 
   bool get busy => phase == Phase.preview || phase == Phase.countdown || phase == Phase.capture || phase == Phase.checking;
@@ -338,9 +345,10 @@ class StudioController extends Notifier<StudioState> {
     final zoom = ref.read(sharedPreferencesProvider).getDouble(_zoomKey) ?? 1.0;
     final graphZoom = graphZooms.contains(zoom) ? zoom : 1.0;
     final at = l.resumeSentence.clamp(0, l.sentences.length - 1);
+    final myLines = ref.read(sharedPreferencesProvider).getBool(_myLinesKey) ?? false;
     Future(() => _restoreTakes(l)).catchError((Object e) => debugPrint('Echo: reopening takes failed: $e'));
     final load = _audio?.loadReference(l.audioPath);
-    if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom);
+    if (load == null) return StudioState(sentence: at, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom, showMyLines: myLines);
     _ready = load;
     load.then(
       (_) {
@@ -350,7 +358,7 @@ class StudioController extends Notifier<StudioState> {
         if (ref.mounted) state = state.copyWith(loadingAudio: false, notice: "The lesson audio couldn't be loaded: $e");
       },
     );
-    return StudioState(sentence: at, loadingAudio: true, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom);
+    return StudioState(sentence: at, loadingAudio: true, hints: hints, countdownMs: countdownMs, graphZoom: graphZoom, showMyLines: myLines);
   }
 
   Set<Hint> _savedHints() {
@@ -1306,13 +1314,14 @@ class StudioController extends Notifier<StudioState> {
         state = state.copyWith(conversation: null, phase: Phase.ready, notice: "The microphone didn't start: $e");
         return;
       }
+      _lineSeen = state.showMyLines;
       state = state.copyWith(sentence: i, phase: Phase.capture, conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: i));
       final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
       try {
         a.stopCapture();
       } catch (_) {
         if (!finished || !alive()) return;
-        state = state.copyWith(conversation: c().withAnswer(ConversationAnswer(sentence: i, missed: true, checking: false)));
+        state = state.copyWith(conversation: c().withAnswer(ConversationAnswer(sentence: i, missed: true, checking: false, withLine: _lineSeen)));
         continue;
       }
       if (!finished || !alive()) return;
@@ -1327,6 +1336,7 @@ class StudioController extends Notifier<StudioState> {
           responseUs: s0 == null ? null : s0 + lead.inMicroseconds,
           speechUs: s0 == null || s1 == null || s1 <= s0 ? null : s1 - s0,
           missed: an == null,
+          withLine: _lineSeen,
         )),
       );
       // Checked while the conversation goes on.
@@ -1352,6 +1362,17 @@ class StudioController extends Notifier<StudioState> {
     await Future.wait(pending);
     if (!alive()) return;
     state = state.copyWith(phase: Phase.ready, conversation: c().copyWith(step: ConversationStep.done));
+  }
+
+  /// Whether the current answer had the learner's line on screen at any point.
+  bool _lineSeen = false;
+
+  /// H in a mock conversation: my lines on screen, or not; remembered.
+  void toggleMyLines() {
+    final on = !state.showMyLines;
+    state = state.copyWith(showMyLines: on);
+    if (on && state.conversation?.step == ConversationStep.yourTurn) _lineSeen = true;
+    ref.read(sharedPreferencesProvider).setBool(_myLinesKey, on);
   }
 
   /// Enter while answering: that's my answer.

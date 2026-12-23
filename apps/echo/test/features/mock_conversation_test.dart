@@ -104,6 +104,40 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('H shows my line while I answer; the report says it was on screen', (tester) async {
+    final (_, _, _) = await pumpStudio(tester, conversation: true, take: shallWeStart);
+    await key(tester, LogicalKeyboardKey.keyC);
+    for (var i = 0; i < 60 && studio(tester).conversation?.step != ConversationStep.yourTurn; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Shall we start?'), findsNothing, reason: 'hidden by default');
+    expect(find.text('Show my lines'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.keyH);
+    expect(studio(tester).showMyLines, isTrue);
+    expect(find.text('Shall we start?'), findsOneWidget, reason: 'now on screen while I answer');
+    expect(find.text('Hide my lines'), findsOneWidget);
+
+    await settleRound(tester);
+    expect(studio(tester).conversation!.answers.values.single.withLine, isTrue);
+    expect(find.text('with your line on screen'), findsOneWidget);
+    expect(find.textContaining('Your lines were on screen for every answer'), findsOneWidget);
+
+    // Remembered for next time, and switched off again with the button.
+    await tester.tap(find.text('Again'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(studio(tester).showMyLines, isTrue);
+    for (var i = 0; i < 60 && studio(tester).conversation?.step != ConversationStep.yourTurn; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.text('Hide my lines'));
+    await tester.pump();
+    expect(find.text('Shall we start?'), findsNothing);
+    await settleRound(tester);
+    expect(studio(tester).conversation!.answers.values.single.withLine, isTrue, reason: 'it was on screen for part of the answer');
+    await unmountApp(tester);
+  });
+
   testWidgets('phone: Mock conversation sits under the line', (tester) async {
     await pumpStudio(tester, conversation: true, take: shallWeStart, size: const Size(412, 915));
     await tester.tap(find.text('Mock conversation'));

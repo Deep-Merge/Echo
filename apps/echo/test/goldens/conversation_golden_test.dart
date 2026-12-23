@@ -65,6 +65,9 @@ void main() {
     await until(tester, ConversationStep.yourTurn);
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/mock_conversation_turn_dark.png'));
+    await tester.tap(find.text('Show my lines'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/mock_conversation_turn_line_dark.png'));
     await settleRound(tester);
     await unmountApp(tester);
   });

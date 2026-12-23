@@ -127,51 +127,64 @@ class _TranscriptState extends State<_Transcript> {
       }
       final a = c.answers[i];
       final answering = c.step == ConversationStep.yourTurn && i == current && a == null;
+      final line = s.words.map((w) => w.text).join(' ');
+      final shown = widget.state.showMyLines;
+      final body = answering
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(LucideIcons.mic, size: 16, color: p.record),
+                    const SizedBox(width: Space.x2),
+                    Expanded(child: Text('Your turn: answer now', style: echo.text.label)),
+                  ],
+                ),
+                if (shown) ...[const SizedBox(height: Space.x2), Text(line, style: echo.text.displaySmall.copyWith(fontSize: 20, height: 1.35))],
+                const SizedBox(height: Space.x2),
+                ValueListenableBuilder<double>(
+                  valueListenable: widget.level,
+                  builder: (_, v, _) => LevelMeter(level: v, tone: Tone.record),
+                ),
+                const SizedBox(height: Space.x3),
+                EchoButton(
+                  label: "That's my answer",
+                  icon: LucideIcons.check,
+                  size: EchoButtonSize.small,
+                  variant: EchoButtonVariant.secondary,
+                  shortcut: 'Enter',
+                  onPressed: widget.controller.finishAnswer,
+                ),
+              ],
+            )
+          : a == null
+          ? Text('…', style: echo.text.bodySecondary)
+          : a.missed
+          ? Text('No answer heard', style: echo.text.bodySecondary.copyWith(fontStyle: FontStyle.italic))
+          : a.checking
+          ? Row(
+              children: [
+                SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.textTertiary)),
+                const SizedBox(width: Space.x2),
+                Text('Answered · checking', style: echo.text.bodySecondary),
+              ],
+            )
+          : Text(a.heardText ?? 'Answered', style: echo.text.body);
       rows.add(
         _Bubble(
           who: 'You',
           mine: true,
           active: answering,
-          child: answering
+          child: shown && !answering
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(LucideIcons.mic, size: 16, color: p.record),
-                        const SizedBox(width: Space.x2),
-                        Expanded(child: Text('Your turn: answer now', style: echo.text.label)),
-                      ],
-                    ),
-                    const SizedBox(height: Space.x2),
-                    ValueListenableBuilder<double>(
-                      valueListenable: widget.level,
-                      builder: (_, v, _) => LevelMeter(level: v, tone: Tone.record),
-                    ),
-                    const SizedBox(height: Space.x3),
-                    EchoButton(
-                      label: "That's my answer",
-                      icon: LucideIcons.check,
-                      size: EchoButtonSize.small,
-                      variant: EchoButtonVariant.secondary,
-                      shortcut: 'Enter',
-                      onPressed: widget.controller.finishAnswer,
-                    ),
+                    body,
+                    const SizedBox(height: Space.x1),
+                    Text('Your line: $line', style: echo.text.caption.copyWith(color: p.textTertiary)),
                   ],
                 )
-              : a == null
-              ? Text('…', style: echo.text.bodySecondary)
-              : a.missed
-              ? Text('No answer heard', style: echo.text.bodySecondary.copyWith(fontStyle: FontStyle.italic))
-              : a.checking
-              ? Row(
-                  children: [
-                    SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.textTertiary)),
-                    const SizedBox(width: Space.x2),
-                    Text('Answered · checking', style: echo.text.bodySecondary),
-                  ],
-                )
-              : Text(a.heardText ?? 'Answered', style: echo.text.body),
+              : body,
         ),
       );
     }
@@ -214,6 +227,16 @@ class _TranscriptState extends State<_Transcript> {
               Expanded(
                 child: Text(status, style: echo.text.caption.copyWith(color: p.textSecondary)),
               ),
+              EchoButton(
+                label: widget.state.showMyLines ? 'Hide my lines' : 'Show my lines',
+                icon: widget.state.showMyLines ? LucideIcons.eyeOff : LucideIcons.eye,
+                size: EchoButtonSize.small,
+                variant: widget.state.showMyLines ? EchoButtonVariant.secondary : EchoButtonVariant.ghost,
+                shortcut: context.compact ? null : 'H',
+                tooltip: widget.state.showMyLines ? 'Answer from memory: hide your lines' : 'Show your line while you answer',
+                onPressed: widget.controller.toggleMyLines,
+              ),
+              const SizedBox(width: Space.x2),
               EchoButton(
                 label: 'End',
                 icon: LucideIcons.square,
@@ -522,6 +545,7 @@ class _LineCard extends StatelessWidget {
                       const SizedBox(height: Space.x1),
                       Text('answered after ${secondsLabel(a!.responseUs!)}', style: echo.text.caption.copyWith(color: p.textTertiary)),
                     ],
+                    if (!line.missed && (a?.withLine ?? false)) ...[const SizedBox(height: Space.x1), Text('with your line on screen', style: echo.text.caption.copyWith(color: p.caution))],
                   ],
                 ),
               ],
