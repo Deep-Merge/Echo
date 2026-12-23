@@ -2,6 +2,9 @@ import 'package:echo/app/app.dart';
 import 'package:echo/features/library/library_data.dart';
 import 'package:echo/features/studio/mock_conversation.dart';
 import 'package:echo/features/studio/studio_controller.dart';
+import 'package:echo/practice/overlay_mix.dart';
+import 'package:echo_native/echo_native.dart' show Slot;
+import 'package:path/path.dart' as p;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +81,33 @@ void main() {
     expect(studio(tester).conversation, isNull);
     expect(find.text('Mock conversation'), findsOneWidget);
     expect(studio(tester).takes, hasLength(1), reason: 'the answer is there to hear and compare in the Studio');
+    await unmountApp(tester);
+  });
+
+  testWidgets('the report plays the whole conversation: their lines and my answers in turn', (tester) async {
+    final (data, audio, _) = await pumpStudio(tester, conversation: true, take: shallWeStart);
+    await tester.tap(find.text('Mock conversation'));
+    await settleRound(tester);
+
+    await tester.tap(find.text('Play the whole conversation'));
+    for (var i = 0; i < 100 && !studio(tester).playing; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(studio(tester).source, PlaySource.conversation);
+    final mix = audio.loadedTake!;
+    expect(p.dirname(mix), p.join(data.root.path, 'cache', 'conversation'));
+    expect(audio.lastPlan.single.slot, Slot.take, reason: 'one sound, from start to finish');
+    final pcm = await tester.runAsync(() => readWavPart(mix));
+    // Their line (0.5–2.0 s, padded), a pause, then my speech (0.6–1.5 s of the take, padded).
+    final us = pcm!.samples.length * 1000000 ~/ pcm.rate;
+    expect(us, closeTo((2120000 - 440000) + 450000 + (1500000 + 250000 - 480000), 60000));
+    await tester.pump();
+    expect(find.text('Stop'), findsOneWidget);
+
+    await tester.tap(find.text('Stop'));
+    await tester.pump();
+    expect(studio(tester).playing, isFalse);
     await unmountApp(tester);
   });
 

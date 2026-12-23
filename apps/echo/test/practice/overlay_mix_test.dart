@@ -28,6 +28,18 @@ void main() {
     expect(peak(mix), lessThanOrEqualTo(0.98 + 1e-6));
   });
 
+  test('turns follow one another with a pause, at the same loudness', () {
+    final theirs = tone(4800, 0.8);
+    final mine = tone(2400, 0.2, hz: 300); // a quieter microphone
+    final joined = joinTurns([theirs, Float32List(0), mine], 1200);
+    expect(joined, hasLength(4800 + 1200 + 2400), reason: 'an empty part adds no pause');
+    expect(peak(Float32List.sublistView(joined, 4800, 6000)), 0, reason: 'silence between the turns');
+    final a = peak(Float32List.sublistView(joined, 0, 4800)), b = peak(Float32List.sublistView(joined, 6000));
+    expect(b / a, closeTo(1, 0.05), reason: 'my answer raised to their level');
+    expect(math.max(a, b), lessThanOrEqualTo(0.98 + 1e-6));
+    expect(joinTurns(const [], 100), isEmpty);
+  });
+
   test('a WAV part is read back from where it starts', () async {
     final dir = Directory.systemTemp.createTempSync('echo_mix_');
     addTearDown(() => dir.deleteSync(recursive: true));

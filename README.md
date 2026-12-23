@@ -146,6 +146,8 @@ Your answers are checked while the conversation goes on, and at the end a report
 - a few plain sentences on what went well and what to work on;
 - line by line: their line, what you said (as recognised), your prepared line, the score or "Own words", the one thing to work on, and buttons to hear your answer, the original, or go and practise that line.
 
+**Play the whole conversation** (on the report) plays it back as it went: the other person's lines from the lesson and your answers from your recordings, in turn, with a short pause between turns. Each answer is trimmed to your speech, and every turn is brought to the same loudness, so the synthetic voice and your microphone sound alike. The speed buttons apply; press it again to stop.
+
 An answer in your own words is judged on how clearly and readily you said it: its melody can't be laid over the original's. **Copy for AI feedback** copies the conversation as it went, with what you said under each prepared line, as a prompt for ChatGPT or Claude to judge the words. Every answer is kept as a take of its line (mode `role_play`), so it comes back in the Studio like any other.
 
 **Edit conversation** (lesson card menu, the speech-bubbles button in the Studio, or Practice settings on the phone) reopens the page; **Save and re-voice** voices it again in the same lesson, keeping your earlier practice in its history. On the phone, the PC voices it.
@@ -273,7 +275,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 338 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 340 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

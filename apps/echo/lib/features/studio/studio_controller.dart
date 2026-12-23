@@ -50,10 +50,9 @@ enum PracticeMode {
 
 enum Phase { ready, preview, countdown, capture, checking, coach }
 
-
 /// What a play button plays: the original, my take, one after the other
 /// (both), or the two at the same time (together).
-enum PlaySource { original, mine, both, together, lesson }
+enum PlaySource { original, mine, both, together, lesson, conversation }
 
 /// What the Studio marks before you speak. Each can be switched off as the
 /// learner improves; with none, only the plain text shows until a take is
@@ -147,9 +146,9 @@ class TakeResult {
 
   /// Quality issues worth mentioning even when the take was compared.
   List<String> get warnings => [
-        for (final f in quality?.flags ?? const <QualityFlag>{})
-          if (f == QualityFlag.clipping || f == QualityFlag.tooQuiet || f == QualityFlag.noisy || f == QualityFlag.dropouts) f.label,
-      ];
+    for (final f in quality?.flags ?? const <QualityFlag>{})
+      if (f == QualityFlag.clipping || f == QualityFlag.tooQuiet || f == QualityFlag.noisy || f == QualityFlag.dropouts) f.label,
+  ];
 }
 
 @immutable
@@ -251,29 +250,28 @@ class StudioState {
     bool? loadingAudio,
     Object? conversation = _keep,
     bool? showMyLines,
-  }) =>
-      StudioState(
-        sentence: sentence ?? this.sentence,
-        group: identical(group, _keep) ? this.group : group as int?,
-        loop: identical(loop, _keep) ? this.loop : loop as (int, int)?,
-        mode: mode ?? this.mode,
-        phase: phase ?? this.phase,
-        source: source ?? this.source,
-        repeats: repeats ?? this.repeats,
-        speed: speed ?? this.speed,
-        gapMs: gapMs ?? this.gapMs,
-        countdownMs: countdownMs ?? this.countdownMs,
-        graphZoom: graphZoom ?? this.graphZoom,
-        hints: hints ?? this.hints,
-        takes: takes ?? this.takes,
-        buildStep: buildStep ?? this.buildStep,
-        countdown: countdown ?? this.countdown,
-        notice: identical(notice, _keep) ? this.notice : notice as String?,
-        playing: playing ?? this.playing,
-        loadingAudio: loadingAudio ?? this.loadingAudio,
-        conversation: identical(conversation, _keep) ? this.conversation : conversation as MockConversation?,
-        showMyLines: showMyLines ?? this.showMyLines,
-      );
+  }) => StudioState(
+    sentence: sentence ?? this.sentence,
+    group: identical(group, _keep) ? this.group : group as int?,
+    loop: identical(loop, _keep) ? this.loop : loop as (int, int)?,
+    mode: mode ?? this.mode,
+    phase: phase ?? this.phase,
+    source: source ?? this.source,
+    repeats: repeats ?? this.repeats,
+    speed: speed ?? this.speed,
+    gapMs: gapMs ?? this.gapMs,
+    countdownMs: countdownMs ?? this.countdownMs,
+    graphZoom: graphZoom ?? this.graphZoom,
+    hints: hints ?? this.hints,
+    takes: takes ?? this.takes,
+    buildStep: buildStep ?? this.buildStep,
+    countdown: countdown ?? this.countdown,
+    notice: identical(notice, _keep) ? this.notice : notice as String?,
+    playing: playing ?? this.playing,
+    loadingAudio: loadingAudio ?? this.loadingAudio,
+    conversation: identical(conversation, _keep) ? this.conversation : conversation as MockConversation?,
+    showMyLines: showMyLines ?? this.showMyLines,
+  );
 
   bool get busy => phase == Phase.preview || phase == Phase.countdown || phase == Phase.capture || phase == Phase.checking;
 
@@ -307,8 +305,7 @@ final takeAnalyzerProvider = Provider<TakeAnalyzer>((ref) {
   };
 });
 
-final studioControllerProvider =
-    NotifierProvider.autoDispose.family<StudioController, StudioState, String>(StudioController.new);
+final studioControllerProvider = NotifierProvider.autoDispose.family<StudioController, StudioState, String>(StudioController.new);
 
 class StudioController extends Notifier<StudioState> {
   StudioController(this.lessonId);
@@ -463,9 +460,7 @@ class StudioController extends Notifier<StudioState> {
   /// Remembers the sentence, so the lesson reopens where the learner stopped.
   void _savePosition(int i) {
     final db = ref.read(databaseProvider);
-    (db.update(db.lessons)..where((l) => l.id.equals(lessonId)))
-        .write(LessonsCompanion(lastPositionJson: Value(positionJson(i, lesson.sentences[i].id))))
-        .ignore();
+    (db.update(db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(lastPositionJson: Value(positionJson(i, lesson.sentences[i].id)))).ignore();
   }
 
   void selectGroup(int? g) {
@@ -518,8 +513,7 @@ class StudioController extends Notifier<StudioState> {
 
   /// Whether a round starts with the other person's line: the whole line is
   /// practised (not a group, a loop or a build-up step).
-  (int, int)? get _roundCue =>
-      state.group != null || state.loop != null || state.mode == PracticeMode.buildUp ? null : cueSpan();
+  (int, int)? get _roundCue => state.group != null || state.loop != null || state.mode == PracticeMode.buildUp ? null : cueSpan();
 
   /// Plays the other person's line before this one.
   void hearCue() {
@@ -555,7 +549,6 @@ class StudioController extends Notifier<StudioState> {
     state = state.copyWith(mode: m, buildStep: 0, loop: null);
   }
 
-
   /// A: original -> mine -> both.
 
   void setRepeats(int n) => state = state.copyWith(repeats: n);
@@ -576,6 +569,7 @@ class StudioController extends Notifier<StudioState> {
       play();
     }
   }
+
   void setGapMs(int ms) => state = state.copyWith(gapMs: ms.clamp(0, 3000));
 
   /// One [graphZooms] step out (-1) or in (+1).
@@ -718,7 +712,7 @@ class StudioController extends Notifier<StudioState> {
       PlaySource.original => [original],
       PlaySource.mine => [mine!],
       PlaySource.both => [original, mine!],
-      PlaySource.together || PlaySource.lesson => const <PlayItem>[],
+      PlaySource.together || PlaySource.lesson || PlaySource.conversation => const <PlayItem>[],
     };
     _play(items, repeats: state.repeats, takePath: from == PlaySource.original ? null : take!.path, from: from);
   }
@@ -838,8 +832,7 @@ class StudioController extends Notifier<StudioState> {
   void audition(int sentenceIndex, int word, {bool repeat = false}) {
     if (state.busy) return;
     final w = lesson.sentences[sentenceIndex].words[word];
-    _play([PlayItem(Slot.reference, startUs: math.max(0, w.startUs - contextUs), endUs: w.endUs + contextUs)],
-        repeats: repeat ? 0 : 1);
+    _play([PlayItem(Slot.reference, startUs: math.max(0, w.startUs - contextUs), endUs: w.endUs + contextUs)], repeats: repeat ? 0 : 1);
   }
 
   /// Double-click a group: repeat it until stopped.
@@ -861,11 +854,7 @@ class StudioController extends Notifier<StudioState> {
     final a = _audio;
     if (take == null || a == null) return;
     final s = cue.takeStartUs, e = cue.takeEndUs;
-    _play([
-      s == null || e == null
-          ? const PlayItem(Slot.take)
-          : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
-    ], takePath: take.path);
+    _play([s == null || e == null ? const PlayItem(Slot.take) : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs)], takePath: take.path);
   }
 
   /// The whole line the latest take was of: the original's, or the take itself.
@@ -887,12 +876,14 @@ class StudioController extends Notifier<StudioState> {
     final a = _audio;
     if (take == null || a == null) return hearOriginal(cue);
     final s = cue.takeStartUs, e = cue.takeEndUs;
-    _play([
-      PlayItem(Slot.reference, startUs: math.max(0, cue.refStartUs - contextUs), endUs: cue.refEndUs + contextUs),
-      s == null || e == null
-          ? const PlayItem(Slot.take)
-          : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
-    ], takePath: take.path, from: PlaySource.both);
+    _play(
+      [
+        PlayItem(Slot.reference, startUs: math.max(0, cue.refStartUs - contextUs), endUs: cue.refEndUs + contextUs),
+        s == null || e == null ? const PlayItem(Slot.take) : PlayItem(Slot.take, startUs: math.max(0, s - contextUs), endUs: e + contextUs),
+      ],
+      takePath: take.path,
+      from: PlaySource.both,
+    );
   }
 
   // --- practice flow ------------------------------------------------------------
@@ -941,10 +932,7 @@ class StudioController extends Notifier<StudioState> {
   Future<bool> _micAllowed() async {
     if (await ref.read(micPermissionProvider)()) return true;
     if (ref.mounted) {
-      state = state.copyWith(
-        phase: Phase.ready,
-        notice: 'Echo needs the microphone to record you. Allow it in Android Settings › Apps › Echo › Permissions.',
-      );
+      state = state.copyWith(phase: Phase.ready, notice: 'Echo needs the microphone to record you. Allow it in Android Settings › Apps › Echo › Permissions.');
     }
     return false;
   }
@@ -987,7 +975,11 @@ class StudioController extends Notifier<StudioState> {
       return false;
     }
     if (token != _token || !ref.mounted) return false;
-    a.playPlan([PlayItem(Slot.reference, startUs: s, endUs: e)], repeats: listens, gapUs: state.gapMs * 1000);
+    a.playPlan(
+      [PlayItem(Slot.reference, startUs: s, endUs: e)],
+      repeats: listens,
+      gapUs: state.gapMs * 1000,
+    );
     state = state.copyWith(playing: true);
     if (!await _waitUntil(token, () => !a.isPlaying)) return false;
     state = state.copyWith(playing: false);
@@ -1053,8 +1045,7 @@ class StudioController extends Notifier<StudioState> {
         track: lesson.track(s.speakerId),
         groups: [
           for (final g in s.groups)
-            if (g.end > target.first && g.first < target.end)
-              (math.max(g.first, target.first) - target.first, math.min(g.end, target.end) - target.first),
+            if (g.end > target.first && g.first < target.end) (math.max(g.first, target.first) - target.first, math.min(g.end, target.end) - target.first),
         ],
       ),
       take: track,
@@ -1100,24 +1091,19 @@ class StudioController extends Notifier<StudioState> {
         final comparison = track == null || content == null
             ? Comparison(verdict: Verdict.insufficientEvidence, reason: t.status == 'interrupted' ? 'no_voice' : 'no_speech', coverage: 0)
             : _judge(unit, track, content);
-        restored.add(TakeResult(
-          attemptId: t.attemptId,
-          unit: unit,
-          path: t.path,
-          track: track,
-          content: content,
-          comparison: comparison,
-          coaching: coach(
-            comparison,
-            words: [for (final w in wordsOf(unit)) w.text],
-            goal: _profile!.goal,
-            recurring: _recurring!,
-            variant: k,
-            approximate: content?.approximate ?? false,
+        restored.add(
+          TakeResult(
+            attemptId: t.attemptId,
+            unit: unit,
+            path: t.path,
+            track: track,
+            content: content,
+            comparison: comparison,
+            coaching: coach(comparison, words: [for (final w in wordsOf(unit)) w.text], goal: _profile!.goal, recurring: _recurring!, variant: k, approximate: content?.approximate ?? false),
+            quality: null,
+            mode: PracticeMode.values.firstWhere((m) => m.dbName == t.mode, orElse: () => PracticeMode.echo),
           ),
-          quality: null,
-          mode: PracticeMode.values.firstWhere((m) => m.dbName == t.mode, orElse: () => PracticeMode.echo),
-        ));
+        );
       }
     }
     if (restored.isEmpty || !ref.mounted) return;
@@ -1126,7 +1112,10 @@ class StudioController extends Notifier<StudioState> {
 
   static double? _medianOf(Float32List? hz) {
     if (hz == null) return null;
-    final voiced = [for (final v in hz) if (v > 0) v]..sort();
+    final voiced = [
+      for (final v in hz)
+        if (v > 0) v,
+    ]..sort();
     return voiced.isEmpty ? null : voiced[voiced.length ~/ 2];
   }
 
@@ -1203,25 +1192,8 @@ class StudioController extends Notifier<StudioState> {
       comparison = _judge(target, track, content);
     }
 
-    final coaching = coach(
-      comparison,
-      words: texts,
-      goal: _profile!.goal,
-      recurring: _recurring!,
-      variant: variant,
-      approximate: content?.approximate ?? false,
-    );
-    final result = TakeResult(
-      attemptId: c.attemptId,
-      unit: target,
-      path: c.path,
-      track: track,
-      content: content,
-      comparison: comparison,
-      coaching: coaching,
-      quality: c.quality,
-      mode: mode,
-    );
+    final coaching = coach(comparison, words: texts, goal: _profile!.goal, recurring: _recurring!, variant: variant, approximate: content?.approximate ?? false);
+    final result = TakeResult(attemptId: c.attemptId, unit: target, path: c.path, track: track, content: content, comparison: comparison, coaching: coaching, quality: c.quality, mode: mode);
     try {
       await saveAttempt(
         db,
@@ -1253,6 +1225,81 @@ class StudioController extends Notifier<StudioState> {
   /// How long the learner may pause before an answer counts as finished.
   static const answerSilenceUs = 1200000;
 
+  /// From the end of their line to the start of recording the answer.
+  static const answerLeadUs = 150000;
+
+  /// The last whole-conversation recording: what it was made of, its file.
+  ({String key, String path})? _conversationMix;
+
+  /// From the report: the whole conversation as it went, their lines from
+  /// the lesson and my answers from my takes, one after the other. Pressed
+  /// while it plays, it stops.
+  Future<void> togglePlayConversation() async {
+    if (state.playing && state.source == PlaySource.conversation) return stop();
+    final c = state.conversation;
+    final a = _audio;
+    if (c == null || !c.done || a == null) return;
+    stop();
+    final token = _token;
+    final l = lesson;
+    final pieces = <(String, int, int?)>[];
+    for (var i = 0; i < l.sentences.length;) {
+      final s = l.sentences[i];
+      if (!s.mine) {
+        var j = i;
+        while (j + 1 < l.sentences.length && !l.sentences[j + 1].mine) {
+          j++;
+        }
+        pieces.add((l.audioPath, math.max(0, s.words.first.startUs - unitLeadUs), l.sentences[j].words.last.endUs + unitTailUs));
+        i = j + 1;
+        continue;
+      }
+      final ans = c.answers[i];
+      final t = ans?.take;
+      if (ans != null && t != null && !ans.missed) {
+        // Just my speech: not the moment before I started, nor the pause that ended it.
+        final r = ans.responseUs, d = ans.speechUs;
+        final start = r == null ? 0 : math.max(0, r - answerLeadUs - 120000);
+        final end = r == null || d == null ? null : r - answerLeadUs + d + 250000;
+        pieces.add((t.path, start, end));
+      }
+      i++;
+    }
+    if (pieces.isEmpty) return;
+    final key = [for (final (path, s, e) in pieces) '$path/$s/$e'].join('|');
+    var m = _conversationMix;
+    if (m == null || m.key != key || !File(m.path).existsSync()) {
+      state = state.copyWith(notice: 'Putting the conversation together…');
+      try {
+        const rate = 48000;
+        final parts = <Float32List>[];
+        for (final (path, s, e) in pieces) {
+          final pcm = await readWavPart(path, startUs: s, endUs: e);
+          parts.add(resample(pcm.samples, pcm.rate, rate));
+        }
+        final joined = joinTurns(parts, rate * 45 ~/ 100);
+        final dir = Directory(p.join(ref.read(appPathsProvider).root.path, 'cache', 'conversation'))..createSync(recursive: true);
+        for (final old in dir.listSync().whereType<File>()) {
+          try {
+            old.deleteSync();
+          } on FileSystemException {
+            // In use: removed next time.
+          }
+        }
+        final path = p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}.wav');
+        await File(path).writeAsBytes(wavF32(joined, rate), flush: true);
+        m = _conversationMix = (key: key, path: path);
+      } catch (e) {
+        if (ref.mounted) state = state.copyWith(notice: "The conversation couldn't be put together: $e");
+        return;
+      }
+      if (!ref.mounted) return;
+      state = state.copyWith(notice: null);
+    }
+    if (token != _token || !ref.mounted || state.conversation?.done != true) return;
+    await _play([const PlayItem(Slot.take)], repeats: 1, takePath: m.path, from: PlaySource.conversation);
+  }
+
   /// Mock conversation: the other person's lines play, and the learner
   /// answers each with no script on screen; the next line follows the
   /// answer. Answers are checked while the conversation goes on; at the end
@@ -1267,7 +1314,13 @@ class StudioController extends Notifier<StudioState> {
     final token = ++_token;
     MockConversation c() => state.conversation!;
     bool alive() => token == _token && ref.mounted && state.conversation != null;
-    state = state.copyWith(conversation: MockConversation(lines: l.myLines), group: null, loop: null, buildStep: 0, phase: Phase.preview);
+    state = state.copyWith(
+      conversation: MockConversation(lines: l.myLines),
+      group: null,
+      loop: null,
+      buildStep: 0,
+      phase: Phase.preview,
+    );
     try {
       await _ready;
     } catch (_) {
@@ -1278,10 +1331,12 @@ class StudioController extends Notifier<StudioState> {
 
     Future<bool> hear((int, int) lines, ConversationStep step) async {
       final s = l.sentences[lines.$1], e = l.sentences[lines.$2];
-      state = state.copyWith(sentence: lines.$2, phase: Phase.preview, conversation: c().copyWith(step: step, shownUpTo: lines.$2));
-      a.playPlan([
-        PlayItem(Slot.reference, startUs: math.max(0, s.words.first.startUs - unitLeadUs), endUs: e.words.last.endUs + unitTailUs),
-      ], repeats: 1, gapUs: 0);
+      state = state.copyWith(
+        sentence: lines.$2,
+        phase: Phase.preview,
+        conversation: c().copyWith(step: step, shownUpTo: lines.$2),
+      );
+      a.playPlan([PlayItem(Slot.reference, startUs: math.max(0, s.words.first.startUs - unitLeadUs), endUs: e.words.last.endUs + unitTailUs)], repeats: 1, gapUs: 0);
       state = state.copyWith(playing: true);
       if (!await _waitUntil(token, () => !a.isPlaying) || !alive()) return false;
       state = state.copyWith(playing: false);
@@ -1298,7 +1353,7 @@ class StudioController extends Notifier<StudioState> {
         // Lines before the learner's first that cueOf leaves out (no turn note).
         if (!await hear((0, i - 1), ConversationStep.theySpeak)) return;
       }
-      const lead = Duration(milliseconds: 150);
+      const lead = Duration(microseconds: answerLeadUs);
       if (!await _delay(token, lead) || !alive()) return;
 
       final target = PracticeUnit(i, 0, l.sentences[i].words.length);
@@ -1315,13 +1370,19 @@ class StudioController extends Notifier<StudioState> {
         return;
       }
       _lineSeen = state.showMyLines;
-      state = state.copyWith(sentence: i, phase: Phase.capture, conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: i));
+      state = state.copyWith(
+        sentence: i,
+        phase: Phase.capture,
+        conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: i),
+      );
       final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
       try {
         a.stopCapture();
       } catch (_) {
         if (!finished || !alive()) return;
-        state = state.copyWith(conversation: c().withAnswer(ConversationAnswer(sentence: i, missed: true, checking: false, withLine: _lineSeen)));
+        state = state.copyWith(
+          conversation: c().withAnswer(ConversationAnswer(sentence: i, missed: true, checking: false, withLine: _lineSeen)),
+        );
         continue;
       }
       if (!finished || !alive()) return;
@@ -1331,13 +1392,15 @@ class StudioController extends Notifier<StudioState> {
       final an = captured.analysis;
       final s0 = an?.speechStartUs, s1 = an?.speechEndUs;
       state = state.copyWith(
-        conversation: c().withAnswer(ConversationAnswer(
-          sentence: i,
-          responseUs: s0 == null ? null : s0 + lead.inMicroseconds,
-          speechUs: s0 == null || s1 == null || s1 <= s0 ? null : s1 - s0,
-          missed: an == null,
-          withLine: _lineSeen,
-        )),
+        conversation: c().withAnswer(
+          ConversationAnswer(
+            sentence: i,
+            responseUs: s0 == null ? null : s0 + lead.inMicroseconds,
+            speechUs: s0 == null || s1 == null || s1 <= s0 ? null : s1 - s0,
+            missed: an == null,
+            withLine: _lineSeen,
+          ),
+        ),
       );
       // Checked while the conversation goes on.
       pending.add(() async {
@@ -1358,10 +1421,16 @@ class StudioController extends Notifier<StudioState> {
 
     final closing = closingLines(l);
     if (closing != null && !await hear(closing, ConversationStep.closing)) return;
-    state = state.copyWith(phase: Phase.checking, conversation: c().copyWith(step: ConversationStep.checking, shownUpTo: l.sentences.length - 1));
+    state = state.copyWith(
+      phase: Phase.checking,
+      conversation: c().copyWith(step: ConversationStep.checking, shownUpTo: l.sentences.length - 1),
+    );
     await Future.wait(pending);
     if (!alive()) return;
-    state = state.copyWith(phase: Phase.ready, conversation: c().copyWith(step: ConversationStep.done));
+    state = state.copyWith(
+      phase: Phase.ready,
+      conversation: c().copyWith(step: ConversationStep.done),
+    );
   }
 
   /// Whether the current answer had the learner's line on screen at any point.

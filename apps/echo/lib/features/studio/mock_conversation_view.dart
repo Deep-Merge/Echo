@@ -337,11 +337,20 @@ class _Report extends StatelessWidget {
       ),
     );
 
+    final whole = state.playing && state.source == PlaySource.conversation;
+    final preparing = state.notice?.startsWith('Putting the conversation') ?? false;
     final actions = Wrap(
       spacing: Space.x2,
       runSpacing: Space.x2,
       children: [
-        EchoButton(label: 'Again', icon: LucideIcons.rotateCcw, variant: EchoButtonVariant.primary, onPressed: controller.startConversation),
+        EchoButton(
+          label: whole ? 'Stop' : (preparing ? 'Preparing…' : 'Play the whole conversation'),
+          icon: whole ? LucideIcons.square : LucideIcons.play,
+          variant: EchoButtonVariant.learner,
+          tooltip: 'Their lines and your answers, one after the other, from start to finish',
+          onPressed: preparing ? null : controller.togglePlayConversation,
+        ),
+        EchoButton(label: 'Again', icon: LucideIcons.rotateCcw, onPressed: controller.startConversation),
         EchoButton(label: 'Copy for AI feedback', icon: LucideIcons.clipboardCopy, onPressed: () => _copy(context)),
         EchoButton(label: 'Back to practice', icon: LucideIcons.arrowLeft, variant: EchoButtonVariant.ghost, onPressed: () => controller.endConversation()),
       ],
@@ -421,6 +430,7 @@ class _Report extends StatelessWidget {
             ),
             const SizedBox(height: Space.x4),
             actions,
+            if (state.notice != null && !preparing) ...[const SizedBox(height: Space.x2), Text(state.notice!, style: echo.text.caption.copyWith(color: p.caution))],
             const SizedBox(height: Space.x6),
             const SectionHeader('Line by line'),
             const SizedBox(height: Space.x3),

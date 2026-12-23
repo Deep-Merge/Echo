@@ -141,6 +141,40 @@ Float32List overlay(Float32List original, int originalAt, Float32List mine, int 
   return out;
 }
 
+/// [parts] one after the other with [gap] samples of silence between
+/// them, each brought to the same loudness (the loudest part's level,
+/// within 0.25–4×), so a synthetic voice and a microphone sound alike; kept
+/// from clipping.
+Float32List joinTurns(List<Float32List> parts, int gap) {
+  final heard = [
+    for (final x in parts)
+      if (x.isNotEmpty) x,
+  ];
+  if (heard.isEmpty) return Float32List(0);
+  final levels = [for (final x in heard) _level(x)];
+  final target = levels.reduce(math.max) * 0.8;
+  final out = Float32List(heard.fold<int>(0, (n, x) => n + x.length) + gap * (heard.length - 1));
+  var at = 0;
+  for (final (k, x) in heard.indexed) {
+    final gain = levels[k] == 0 ? 1.0 : (target / levels[k]).clamp(0.25, 4.0);
+    for (var i = 0; i < x.length; i++) {
+      out[at + i] = x[i] * gain;
+    }
+    at += x.length + gap;
+  }
+  var peak = 0.0;
+  for (final v in out) {
+    peak = math.max(peak, v.abs());
+  }
+  if (peak > 0.98) {
+    final k = 0.98 / peak;
+    for (var i = 0; i < out.length; i++) {
+      out[i] *= k;
+    }
+  }
+  return out;
+}
+
 /// 32-bit float mono WAV.
 Uint8List wavF32(Float32List x, int rate) {
   final head = ByteData(44);
