@@ -42,6 +42,14 @@ dart run build_runner build --delete-conflicting-outputs   # after editing Drift
 flutter analyze
 ```
 
+To install it on this PC (Start menu entry, removable from Settings > Apps), and again after each update:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install_windows.ps1   # release build into %LOCALAPPDATA%\Programs\Echo
+```
+
+The installed copy shares lessons and settings with development builds (`%APPDATA%\dev.echo\echo`). Until the speech worker is bundled, its shortcut starts Echo in this checkout so it finds `workers\echo_worker\.venv`.
+
 Shortcuts: `Ctrl+K` command palette · `Ctrl+1…5` Today, Library, Studio, Review, Progress · `Ctrl+,` Settings · `Ctrl+N` new lesson (or drop a file anywhere on the window).
 
 Editor: `Space` play sentence · `←/→` word · `↑/↓` sentence · `S` split group before the word · `M` merge with the next group · `Enter` new sentence here · `P` preview the last cut · `C` the flagged word is right · `E` fix the words · `Delete` remove word · `Ctrl+Z / Ctrl+Y` undo/redo · `Ctrl+S` save (a new version; only retyped sentences are re-timed). Drag group boundaries and sentence edges on the waveform.
