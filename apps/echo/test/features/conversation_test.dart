@@ -69,7 +69,7 @@ Future<void> pumpConversation(WidgetTester tester, {Size size = const Size(1440,
   await tester.pumpAndSettle();
 }
 
-Finder _field(String label) => find.descendant(of: find.bySemanticsLabel(label), matching: find.byType(EditableText));
+Finder _field(Pattern label) => find.descendant(of: find.bySemanticsLabel(label), matching: find.byType(EditableText));
 
 void main() {
   setUpAll(loadGoldenFonts);
@@ -122,6 +122,46 @@ void main() {
     await tester.tap(find.text('Make lesson'));
     await tester.pumpAndSettle();
     expect((_Runner.started.single as Conversation).idioms.single.phrase, 'hit the ground running');
+    await unmountApp(tester);
+  });
+
+  testWidgets('lines: each turn a card, edited, added, removed; text shows the same conversation', (tester) async {
+    await pumpConversation(tester, prefs: {'conversation.draft': conversationDraft});
+    expect(find.text('Lines'), findsOneWidget);
+    expect(find.text('INTERVIEWER'), findsNWidgets(4));
+    expect(find.text('Your answer 2 of 4 · 2 sentences'), findsOneWidget);
+
+    await tester.enterText(_field('You, line 2'), 'Well, I like to touch base first.\n\nThen I sketch a plan.');
+    await tester.pumpAndSettle();
+    expect(find.text('Your answer 1 of 4 · 2 sentences'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete this line').first);
+    await tester.pumpAndSettle();
+    expect(find.text('7 lines · 4 yours'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field(RegExp('^You, line 8')), 'Thank you for your time.');
+    await tester.pumpAndSettle();
+    expect(find.text('8 lines · 5 yours'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Text'));
+    await tester.pumpAndSettle();
+    final text = tester.widget<EditableText>(_field('Conversation, one line per turn (an answer can have several sentences)')).controller.text;
+    expect(text.split('\n').first, 'You: Well, I like to touch base first. Then I sketch a plan.', reason: 'the first line, deleted, is gone; paragraphs join');
+    expect(text.split('\n').last, 'You: Thank you for your time.');
+
+    await tester.dragUntilVisible(find.text('Make lesson'), find.byType(Scrollable).first, const Offset(0, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make lesson'));
+    await tester.pumpAndSettle();
+    final made = _Runner.started.single as Conversation;
+    expect(made.turns, hasLength(8));
+    expect(made.myTurns, hasLength(5));
     await unmountApp(tester);
   });
 

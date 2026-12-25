@@ -49,6 +49,11 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
 
   /// Voice and role chosen per person, by name (lower case).
   final _choices = <String, ConversationSpeaker>{};
+
+  /// The conversation as lines, one card per turn; or, to paste or type a
+  /// whole conversation, as text.
+  bool _asText = true;
+  final _lines = <_Line>[];
   bool _starting = false;
   Timer? _save;
 
@@ -95,7 +100,72 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
       ..addAll({for (final s in c?.speakers ?? const <ConversationSpeaker>[]) s.name.toLowerCase(): s});
     _script.text = c == null ? '' : [for (final t in c.turns) '${c.speakers[t.speaker].name}: ${t.text}'].join('\n');
     _idioms.text = c == null ? '' : _idiomText(c.idioms);
+    if (c != null && c.turns.isNotEmpty) {
+      _showLines([for (final t in c.turns) (c.speakers[t.speaker].name, t.text)]);
+    } else {
+      _clearLines();
+      _asText = true;
+    }
     if (mounted) setState(() {});
+  }
+
+  void _clearLines() {
+    final gone = [..._lines];
+    _lines.clear();
+    // Their fields let go of them in the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final l in gone) {
+        l.dispose();
+      }
+    });
+  }
+
+  void _showLines(List<(String, String)> turns) {
+    _clearLines();
+    _lines.addAll([for (final (who, said) in turns) _line(who, said)]);
+    _asText = false;
+  }
+
+  _Line _line(String who, String text) => _Line(who, text)..text.addListener(_changed);
+
+  static String _said(_Line l) => l.text.text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
+
+  /// Lines or text: both are the same conversation.
+  void _view(bool asText) {
+    if (asText == _asText) return;
+    if (asText) {
+      _script.text = [
+        for (final l in _lines)
+          if (_said(l).isNotEmpty) '${l.who}: ${_said(l)}',
+      ].join('\n');
+      _clearLines();
+      _asText = true;
+    } else {
+      final pasted = parseConversation(_script.text);
+      _addIdioms(pasted.idioms);
+      _showLines(pasted.turns);
+    }
+    setState(() {});
+  }
+
+  void _insert(int at, String who) {
+    final l = _line(who, '');
+    setState(() => _lines.insert(at, l));
+    WidgetsBinding.instance.addPostFrameCallback((_) => l.focus.requestFocus());
+    _changed();
+  }
+
+  void _remove(_Line l) {
+    setState(() => _lines.remove(l));
+    WidgetsBinding.instance.addPostFrameCallback((_) => l.dispose());
+    _changed();
+  }
+
+  void _addIdioms(List<Idiom> idioms) {
+    final have = _listedIdioms(_idioms.text);
+    final keys = {for (final i in have) idiomKey(i.phrase)};
+    final added = [for (final i in idioms) if (keys.add(idiomKey(i.phrase))) i];
+    if (added.isNotEmpty) _idioms.text = _idiomText([...have, ...added]);
   }
 
   static String _idiomText(List<Idiom> idioms) =>
@@ -107,12 +177,23 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     _title.dispose();
     _script.dispose();
     _idioms.dispose();
+    for (final l in _lines) {
+      l.dispose();
+    }
     super.dispose();
   }
 
   /// The conversation as the page has it.
   Conversation get _conversation {
-    final pasted = parseConversation(_script.text);
+    final pasted = _asText
+        ? parseConversation(_script.text)
+        : (
+            turns: [
+              for (final l in _lines)
+                if (_said(l).isNotEmpty) (l.who, _said(l)),
+            ],
+            idioms: const <Idiom>[],
+          );
     final listed = <Idiom>[];
     final seen = <String>{};
     for (final i in [..._listedIdioms(_idioms.text), ...pasted.idioms]) {
@@ -176,9 +257,9 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     final pasted = parseConversation(text);
     if (pasted.turns.isEmpty) return;
     _script.text = [for (final (who, said) in pasted.turns) '$who: $said'].join('\n');
-    final have = _listedIdioms(_idioms.text);
-    final keys = {for (final i in have) idiomKey(i.phrase)};
-    _idioms.text = _idiomText([...have, for (final i in pasted.idioms) if (keys.add(idiomKey(i.phrase))) i]);
+    _addIdioms(pasted.idioms);
+    setState(() => _showLines(pasted.turns));
+    _changed();
     final c = _conversation;
     EchoToast.show(context, '${c.turns.length} lines, ${c.myTurns.length} of them yours', icon: LucideIcons.clipboardCheck);
   }
@@ -255,19 +336,29 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
           const SizedBox(height: Space.x5),
           Row(children: [
             const ScriptLabel('CONVERSATION'),
-            const Spacer(),
-            Text(
-              tidy.turns.isEmpty ? 'One line per turn' : '${tidy.turns.length} lines · ${tidy.myTurns.length} yours',
-              style: echo.text.caption.copyWith(color: p.textSecondary),
+            const SizedBox(width: Space.x3),
+            Expanded(
+              child: Text(
+                textAlign: TextAlign.right,
+                tidy.turns.isEmpty ? (_asText ? 'One line per turn' : 'No lines yet') : '${tidy.turns.length} lines · ${tidy.myTurns.length} yours',
+                style: echo.text.caption.copyWith(color: p.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+            const SizedBox(width: Space.x3),
+            SegmentedControl<bool>(segments: const [false, true], value: _asText, labelBuilder: (t) => t ? 'Text' : 'Lines', onChanged: _view),
           ]),
           const SizedBox(height: Space.x2),
-          ScriptField(
-            controller: _script,
-            hint: "Interviewer: So, how do you usually approach a new project?\nYou: Well, I like to touch base with the team first. That way we're all on the same page.",
-            label: 'Conversation, one line per turn (an answer can have several sentences)',
-            lines: 8,
-          ),
+          if (_asText)
+            ScriptField(
+              controller: _script,
+              hint: "Interviewer: So, how do you usually approach a new project?\nYou: Well, I like to touch base with the team first. That way we're all on the same page.",
+              label: 'Conversation, one line per turn (an answer can have several sentences)',
+              lines: 8,
+            )
+          else
+            ..._lineCards(c),
           if (c.speakers.isNotEmpty) ...[
             const SizedBox(height: Space.x5),
             const ScriptLabel('PEOPLE'),
@@ -323,7 +414,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
           if (!linked) ...[
             const SizedBox(height: Space.x3),
             ScriptNote(icon: LucideIcons.monitorSmartphone, text: 'The voices run on your PC. Pair with Echo on your PC in Phone & PC first.', tone: p.caution),
-          ] else if (problem != null && _script.text.trim().isNotEmpty) ...[
+          ] else if (problem != null && (_asText ? _script.text.trim().isNotEmpty : _lines.isNotEmpty)) ...[
             const SizedBox(height: Space.x3),
             ScriptNote(icon: LucideIcons.circleAlert, text: problem, tone: p.caution),
           ],
@@ -332,6 +423,164 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
             SizedBox(height: 48, child: make),
           ],
           const SizedBox(height: Space.x6),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A turn of the conversation, as a card: who says it and what they say.
+class _Line {
+  _Line(this.who, String text) : text = TextEditingController(text: text);
+  String who;
+  final TextEditingController text;
+  final focus = FocusNode();
+  final key = UniqueKey();
+
+  void dispose() {
+    text.dispose();
+    focus.dispose();
+  }
+}
+
+extension on _ConversationPageState {
+  /// The lines as cards, the other people's on the left and yours, numbered,
+  /// to the right; then buttons to add a line by each person.
+  List<Widget> _lineCards(Conversation c) {
+    final me = c.me == null ? 'You' : c.speakers[c.me!].name;
+    bool mine(String who) => who.toLowerCase() == me.toLowerCase();
+    final names = <String>[];
+    void add(String n) {
+      if (!names.any((x) => x.toLowerCase() == n.toLowerCase())) names.add(n);
+    }
+
+    for (final l in _lines) {
+      add(l.who);
+    }
+    if (names.length < 2) {
+      add('Interviewer');
+      add(me);
+    }
+    String after(String who) => names[(names.indexWhere((n) => n.toLowerCase() == who.toLowerCase()) + 1) % names.length];
+    final answers = _lines.where((l) => mine(l.who)).length;
+    var answer = 0;
+    return [
+      for (final (i, l) in _lines.indexed) ...[
+        _LineCard(
+          key: l.key,
+          line: l,
+          number: i + 1,
+          mine: mine(l.who),
+          caption: mine(l.who) ? 'Your answer ${++answer} of $answers' : null,
+          sentences: sentencesOf(_ConversationPageState._said(l)).length,
+          next: after(l.who),
+          onSwitch: () {
+            l.who = after(l.who);
+            _changed();
+          },
+          onInsert: () => _insert(i + 1, after(l.who)),
+          onRemove: () => _remove(l),
+        ),
+        const SizedBox(height: Space.x2),
+      ],
+      Wrap(spacing: Space.x2, runSpacing: Space.x2, children: [
+        for (final n in names)
+          EchoButton(
+            label: mine(n) ? 'Your answer' : '$n line',
+            icon: LucideIcons.plus,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.secondary,
+            onPressed: () => _insert(_lines.length, n),
+          ),
+      ]),
+    ];
+  }
+}
+
+class _LineCard extends StatelessWidget {
+  const _LineCard({
+    super.key,
+    required this.line,
+    required this.number,
+    required this.mine,
+    required this.caption,
+    required this.sentences,
+    required this.next,
+    required this.onSwitch,
+    required this.onInsert,
+    required this.onRemove,
+  });
+  final _Line line;
+  final int number;
+  final bool mine;
+  final String? caption;
+  final int sentences;
+
+  /// Who says it after a switch, and who a line added below is by.
+  final String next;
+  final VoidCallback onSwitch;
+  final VoidCallback onInsert;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final echo = context.echo;
+    final p = echo.palette;
+    final accent = mine ? p.learner : p.reference;
+    final indent = context.compact ? Space.x5 : Space.x7;
+    final about = [
+      ?caption,
+      if (mine && sentences > 1) '$sentences sentences',
+    ].join(' · ');
+    return Padding(
+      padding: EdgeInsets.only(left: mine ? indent : 0, right: mine ? 0 : indent),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: mine ? Color.alphaBlend(p.learner.withValues(alpha: 0.07), p.surface1) : p.surface1,
+          borderRadius: Radii.card,
+          border: Border.all(color: p.lineSubtle),
+        ),
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.x4 + 3, Space.x2, Space.x2, Space.x3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Icon(mine ? LucideIcons.userRoundCheck : LucideIcons.userRound, size: 14, color: accent),
+                const SizedBox(width: Space.x2),
+                Flexible(child: Text(line.who.toUpperCase(), style: echo.text.overline.copyWith(color: accent), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (about.isNotEmpty) ...[
+                  const SizedBox(width: Space.x2),
+                  Flexible(flex: 3, child: Text(about, style: echo.text.caption.copyWith(color: p.textTertiary), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ],
+                const Spacer(),
+                EchoIconButton(icon: LucideIcons.arrowLeftRight, tooltip: 'Said by $next instead', size: 28, iconSize: 14, onPressed: onSwitch),
+                EchoIconButton(icon: LucideIcons.listPlus, tooltip: 'Add a line by $next below', size: 28, iconSize: 14, onPressed: onInsert),
+                EchoIconButton(icon: LucideIcons.trash2, tooltip: 'Delete this line', size: 28, iconSize: 14, onPressed: onRemove),
+              ]),
+              const SizedBox(height: Space.x1),
+              Semantics(
+                label: '${line.who}, line $number',
+                textField: true,
+                child: TextField(
+                  controller: line.text,
+                  focusNode: line.focus,
+                  minLines: 1,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: echo.text.body.copyWith(color: p.textPrimary),
+                  cursorWidth: 1.5,
+                  decoration: InputDecoration.collapsed(
+                    hintText: mine ? 'Your answer: one sentence or several' : 'What ${line.who} says',
+                    hintStyle: echo.text.body.copyWith(color: p.textTertiary),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          // Whose line, at a glance: their colour down its edge.
+          Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: accent)),
         ]),
       ),
     );

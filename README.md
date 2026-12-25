@@ -126,6 +126,8 @@ You: Well, I like to touch base with the team first, just to make sure we're all
 
 An answer can have several sentences on its one line (`You: Sure. I led the redesign at my last job. We shipped it in March.`), or several paragraphs: lines and paragraphs without a name carry on the answer above them, up to a paragraph that reads like a chat app's note ("Let me know if…"). Each sentence can be up to 300 characters, and a conversation up to 120 sentences.
 
+Once there are lines, the page shows them as **Lines**: one card per turn, the other person's on the left with a lavender edge, yours indented with a peach edge and numbered ("Your answer 2 of 4 · 3 sentences"). Type in any card to change it (Enter starts a new paragraph of the same answer); each card can switch who says it, add a line below it, or be deleted, and the buttons under the last card add a line by each person. **Text** shows the same conversation as one box of `Name: line` lines, to paste or type a whole conversation; switching back reads it into cards again.
+
 The names say who speaks; they are never read aloud. Every person gets their own voice (the voice picker under **People**), and one of them is you: the person called "You" or "Me", otherwise the second to speak. **This is me** changes it. Up to four people. Under **Idioms to practise**, list the idioms the conversation is for, one per line (`touch base = check in briefly`); Echo warns about any your lines don't use.
 
 **Write with AI** asks ChatGPT or Claude for a conversation: the situation (the title, or what you type), how many lines are yours (3, 4 or 6), how long your answers are (**1 sentence**, **2–3 sentences**, the default, or **3–5 sentences**, like a full interview answer; remembered), your idioms (or "choose 3–5"), and the line about you shared with idiom sets. The answer comes back as the lines, then `Idioms:` and `phrase = meaning` lines; pasting it replaces the conversation on the page and adds its idioms. As with idioms, the reader ignores code fences, bold names, bullets, quotation marks, wrapped lines and the chat app's notes.
@@ -278,7 +280,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 344 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 345 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 
