@@ -23,11 +23,15 @@ void main() {
     root = Directory.systemTemp.createTempSync('echo_editor_');
     db = EchoDatabase(NativeDatabase.memory());
     await seedLesson(db);
-    await db
-        .into(db.jobs)
-        .insert(
-          JobsCompanion.insert(id: 'J1', operation: 'import', inputHash: 'abc', pipelineVersion: 'd3.1', stage: 'needs_review', lessonId: const Value('L1'), updatedAt: DateTime.utc(2026, 12, 17)),
-        );
+    await db.into(db.jobs).insert(JobsCompanion.insert(
+          id: 'J1',
+          operation: 'import',
+          inputHash: 'abc',
+          pipelineVersion: 'd3.1',
+          stage: 'needs_review',
+          lessonId: const Value('L1'),
+          updatedAt: DateTime.utc(2026, 12, 17),
+        ));
     Directory(p.join(root.path, 'jobs', 'J1')).createSync(recursive: true);
     realigned = [];
   });
@@ -37,19 +41,19 @@ void main() {
   });
 
   ProviderContainer app({bool failRealign = false}) {
-    final c = ProviderContainer(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(AppPaths(root)),
-        realignProvider.overrideWithValue((jobDir, startUs, endUs, text) async {
-          if (failRealign) throw const WorkerException('model_missing', 'The aligner model isn\'t installed.');
-          realigned.add((startUs, endUs, text));
-          final words = text.split(' ');
-          final step = (endUs - startUs) ~/ words.length;
-          return [for (final (i, w) in words.indexed) EditWord(text: w, startUs: startUs + i * step, endUs: startUs + (i + 1) * step)];
-        }),
-      ],
-    );
+    final c = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      appPathsProvider.overrideWithValue(AppPaths(root)),
+      realignProvider.overrideWithValue((jobDir, startUs, endUs, text) async {
+        if (failRealign) throw const WorkerException('model_missing', 'The aligner model isn\'t installed.');
+        realigned.add((startUs, endUs, text));
+        final words = text.split(' ');
+        final step = (endUs - startUs) ~/ words.length;
+        return [
+          for (final (i, w) in words.indexed) EditWord(text: w, startUs: startUs + i * step, endUs: startUs + (i + 1) * step),
+        ];
+      }),
+    ]);
     addTearDown(c.dispose);
     return c;
   }

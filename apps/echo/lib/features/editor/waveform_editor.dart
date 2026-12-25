@@ -66,7 +66,6 @@ class WaveformEditor extends StatefulWidget {
   final void Function(int startUs, int endUs) onPlay;
 
   static const padUs = 600000;
-
   /// Two rows of word labels: a word whose full text doesn't fit on the
   /// first row drops to the second, so short, fast words keep their spelling.
   static const labelLane = 44.0;
@@ -133,93 +132,90 @@ class _WaveformEditorState extends State<WaveformEditor> {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    return LayoutBuilder(
-      builder: (context, c) {
-        final width = c.maxWidth;
-        int? ghost;
-        final grip = _grip, dx = _dragX;
-        if (grip != null && dx != null) {
-          ghost = switch (grip) {
-            _BoundaryGrip(:final group) => _snap(group, dx, width).$2,
-            _TrimGrip() => _t(dx, width),
-          };
-        }
-        final cursor = switch (_grip ?? _hover) {
-          null => SystemMouseCursors.click,
-          _ => SystemMouseCursors.resizeColumn,
+    return LayoutBuilder(builder: (context, c) {
+      final width = c.maxWidth;
+      int? ghost;
+      final grip = _grip, dx = _dragX;
+      if (grip != null && dx != null) {
+        ghost = switch (grip) {
+          _BoundaryGrip(:final group) => _snap(group, dx, width).$2,
+          _TrimGrip() => _t(dx, width),
         };
-        return Semantics(
-          label:
-              'Waveform of sentence ${widget.sentence + 1}, ${_sent.groups.length} groups. '
-              'Use the transcript below to split or merge groups with the keyboard.',
-          child: MouseRegion(
-            cursor: cursor,
-            onHover: (e) {
-              final h = _hit(e.localPosition.dx, width);
-              if (h != _hover) setState(() => _hover = h);
+      }
+      final cursor = switch (_grip ?? _hover) {
+        null => SystemMouseCursors.click,
+        _ => SystemMouseCursors.resizeColumn,
+      };
+      return Semantics(
+        label: 'Waveform of sentence ${widget.sentence + 1}, ${_sent.groups.length} groups. '
+            'Use the transcript below to split or merge groups with the keyboard.',
+        child: MouseRegion(
+          cursor: cursor,
+          onHover: (e) {
+            final h = _hit(e.localPosition.dx, width);
+            if (h != _hover) setState(() => _hover = h);
+          },
+          onExit: (_) => setState(() => _hover = null),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (d) {
+              final h = _hit(d.localPosition.dx, width);
+              if (h != null) {
+                setState(() {
+                  _grip = h;
+                  _dragX = d.localPosition.dx;
+                });
+              }
             },
-            onExit: (_) => setState(() => _hover = null),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) {
-                final h = _hit(d.localPosition.dx, width);
-                if (h != null) {
-                  setState(() {
-                    _grip = h;
-                    _dragX = d.localPosition.dx;
-                  });
-                }
-              },
-              onHorizontalDragUpdate: (d) {
-                if (_grip != null) setState(() => _dragX = d.localPosition.dx.clamp(0, width));
-              },
-              onHorizontalDragEnd: (_) => _commit(width),
-              onHorizontalDragCancel: () => setState(_release),
-              onTapUp: (d) {
-                final t = _t(d.localPosition.dx, width);
-                final hit = widget.doc.wordAt(widget.sentence, t);
-                if (hit != null) widget.onSelectWord(hit.$1, hit.$2);
-              },
-              onDoubleTapDown: (d) {
-                final t = _t(d.localPosition.dx, width);
-                final hit = widget.doc.wordAt(widget.sentence, t);
-                if (hit != null) {
-                  final w = _sent.groups[hit.$1][hit.$2];
-                  widget.onPlay(w.startUs, w.endUs);
-                } else {
-                  widget.onPlay(t, _sent.endUs);
-                }
-              },
-              child: CustomPaint(
-                size: Size(width, c.maxHeight),
-                painter: _WaveformPainter(
-                  doc: widget.doc,
-                  sentence: widget.sentence,
-                  waveform: widget.waveform,
-                  view: _view,
-                  selected: widget.selectedWord,
-                  playheadUs: widget.playheadUs,
-                  cutUs: widget.cutUs,
-                  ghostUs: ghost,
-                  activeGrip: _grip ?? _hover,
-                  wave: p.textTertiary,
-                  waveActive: p.textSecondary,
-                  band: p.referenceSoft,
-                  bandAlt: p.surface2,
-                  line: p.reference,
-                  trim: p.learner,
-                  caution: p.caution,
-                  text: p.textPrimary,
-                  textDim: p.textTertiary,
-                  lane: p.surface1,
-                  labelStyle: echo.text.caption,
-                ),
+            onHorizontalDragUpdate: (d) {
+              if (_grip != null) setState(() => _dragX = d.localPosition.dx.clamp(0, width));
+            },
+            onHorizontalDragEnd: (_) => _commit(width),
+            onHorizontalDragCancel: () => setState(_release),
+            onTapUp: (d) {
+              final t = _t(d.localPosition.dx, width);
+              final hit = widget.doc.wordAt(widget.sentence, t);
+              if (hit != null) widget.onSelectWord(hit.$1, hit.$2);
+            },
+            onDoubleTapDown: (d) {
+              final t = _t(d.localPosition.dx, width);
+              final hit = widget.doc.wordAt(widget.sentence, t);
+              if (hit != null) {
+                final w = _sent.groups[hit.$1][hit.$2];
+                widget.onPlay(w.startUs, w.endUs);
+              } else {
+                widget.onPlay(t, _sent.endUs);
+              }
+            },
+            child: CustomPaint(
+              size: Size(width, c.maxHeight),
+              painter: _WaveformPainter(
+                doc: widget.doc,
+                sentence: widget.sentence,
+                waveform: widget.waveform,
+                view: _view,
+                selected: widget.selectedWord,
+                playheadUs: widget.playheadUs,
+                cutUs: widget.cutUs,
+                ghostUs: ghost,
+                activeGrip: _grip ?? _hover,
+                wave: p.textTertiary,
+                waveActive: p.textSecondary,
+                band: p.referenceSoft,
+                bandAlt: p.surface2,
+                line: p.reference,
+                trim: p.learner,
+                caution: p.caution,
+                text: p.textPrimary,
+                textDim: p.textTertiary,
+                lane: p.surface1,
+                labelStyle: echo.text.caption,
               ),
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
   }
 
   void _release() {
@@ -288,7 +284,10 @@ class _WaveformPainter extends CustomPainter {
     // Group bands.
     for (var g = 0; g < sent.groups.length; g++) {
       final grp = sent.groups[g];
-      canvas.drawRect(Rect.fromLTRB(x(grp.first.startUs), 0, x(grp.last.endUs), waveH), Paint()..color = g.isEven ? band : bandAlt.withValues(alpha: 0.9));
+      canvas.drawRect(
+        Rect.fromLTRB(x(grp.first.startUs), 0, x(grp.last.endUs), waveH),
+        Paint()..color = g.isEven ? band : bandAlt.withValues(alpha: 0.9),
+      );
     }
 
     // Envelope, one column per pixel; brighter inside the sentence.
@@ -335,11 +334,11 @@ class _WaveformPainter extends CustomPainter {
         canvas.drawLine(Offset(l, waveH + 4), Offset(l, size.height - 4), Paint()..color = textDim.withValues(alpha: 0.4));
         final style = labelStyle.copyWith(color: isSel ? text : text.withValues(alpha: 0.85));
         TextPainter painter(double maxWidth) => TextPainter(
-          text: TextSpan(text: word.text, style: style),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-          ellipsis: '…',
-        )..layout(maxWidth: math.max(0, maxWidth));
+              text: TextSpan(text: word.text, style: style),
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              ellipsis: '…',
+            )..layout(maxWidth: math.max(0, maxWidth));
         // The whole word, centred under it, on the first row it fits on.
         final full = painter(double.infinity);
         final centred = ((l + r - full.width) / 2).clamp(2.0, math.max(2.0, size.width - 2 - full.width)).toDouble();
@@ -393,24 +392,16 @@ class _WaveformPainter extends CustomPainter {
     }
     if (ghostUs != null) _handle(canvas, x(ghostUs!), size.height, text, 2, knob: false);
     if (playheadUs != null && playheadUs! >= a && playheadUs! <= b) {
-      canvas.drawLine(
-        Offset(x(playheadUs!), 0),
-        Offset(x(playheadUs!), size.height),
-        Paint()
-          ..color = text
-          ..strokeWidth = 1.5,
-      );
+      canvas.drawLine(Offset(x(playheadUs!), 0), Offset(x(playheadUs!), size.height), Paint()
+        ..color = text
+        ..strokeWidth = 1.5);
     }
   }
 
   void _handle(Canvas canvas, double x, double h, Color c, double width, {required bool knob}) {
-    canvas.drawLine(
-      Offset(x, 0),
-      Offset(x, h),
-      Paint()
-        ..color = c
-        ..strokeWidth = width,
-    );
+    canvas.drawLine(Offset(x, 0), Offset(x, h), Paint()
+      ..color = c
+      ..strokeWidth = width);
     if (knob) {
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 9), width: 8, height: 16), const Radius.circular(3)), Paint()..color = c);
     }
@@ -440,13 +431,10 @@ class _WaveformPainter extends CustomPainter {
       path.lineTo(math.min(px + 2, r), y + (up ? -1.2 : 1.2));
       up = !up;
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = c
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
+    canvas.drawPath(path, Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2);
   }
 
   @override

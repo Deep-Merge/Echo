@@ -39,14 +39,14 @@ String attemptStatus(QualityReport? q) {
 }
 
 Map<String, Object?> qualityJson(QualityReport q) => {
-  'peakDbfs': q.peakDbfs,
-  'clipFraction': q.clipFraction,
-  'noiseFloorDb': q.noiseFloorDb,
-  'speechLevelDb': q.speechLevelDb,
-  'snrDb': q.snrDb,
-  'dropouts': q.dropouts,
-  'flags': [for (final f in q.flags) f.name],
-}..updateAll((k, v) => v is double && !v.isFinite ? null : v);
+      'peakDbfs': q.peakDbfs,
+      'clipFraction': q.clipFraction,
+      'noiseFloorDb': q.noiseFloorDb,
+      'speechLevelDb': q.speechLevelDb,
+      'snrDb': q.snrDb,
+      'dropouts': q.dropouts,
+      'flags': [for (final f in q.flags) f.name],
+    }..updateAll((k, v) => v is double && !v.isFinite ? null : v);
 
 /// Writes a take with its comparison and cues. The WAV at [takePath] is
 /// already on disk under [AppPaths.takes].
@@ -72,72 +72,56 @@ Future<void> saveAttempt(
   final (rate, channels, durationUs) = wavInfo(bytes);
   await db.transaction(() async {
     final mediaId = 'take-$attemptId';
-    await db
-        .into(db.mediaItems)
-        .insert(
-          MediaItemsCompanion.insert(
-            id: mediaId,
-            relativePath: paths.relative(takePath),
-            checksum: sha256.convert(bytes).toString(),
-            durationUs: durationUs,
-            channels: channels,
-            sampleRate: rate,
-            origin: 'take',
-            createdAt: now,
-          ),
-        );
-    await db
-        .into(db.attempts)
-        .insert(
-          AttemptsCompanion.insert(
-            id: attemptId,
-            segmentId: segmentId,
-            revisionId: revisionId,
-            mode: mode,
-            speed: Value(speed),
-            takeMediaId: Value(mediaId),
-            qualityJson: Value(quality == null ? null : jsonEncode(qualityJson(quality))),
-            status: attemptStatus(quality),
-            createdAt: now,
-            sentenceKey: Value(sentenceKey),
-            wordFirst: Value(wordFirst),
-            wordEnd: Value(wordEnd),
-            analysisJson: Value(analysisJson),
-          ),
-        );
+    await db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
+          id: mediaId,
+          relativePath: paths.relative(takePath),
+          checksum: sha256.convert(bytes).toString(),
+          durationUs: durationUs,
+          channels: channels,
+          sampleRate: rate,
+          origin: 'take',
+          createdAt: now,
+        ));
+    await db.into(db.attempts).insert(AttemptsCompanion.insert(
+          id: attemptId,
+          segmentId: segmentId,
+          revisionId: revisionId,
+          mode: mode,
+          speed: Value(speed),
+          takeMediaId: Value(mediaId),
+          qualityJson: Value(quality == null ? null : jsonEncode(qualityJson(quality))),
+          status: attemptStatus(quality),
+          createdAt: now,
+          sentenceKey: Value(sentenceKey),
+          wordFirst: Value(wordFirst),
+          wordEnd: Value(wordEnd),
+          analysisJson: Value(analysisJson),
+        ));
     final comparisonId = 'cmp-$attemptId';
-    await db
-        .into(db.comparisons)
-        .insert(
-          ComparisonsCompanion.insert(
-            id: comparisonId,
-            attemptId: attemptId,
-            engineVersion: compareEngineVersion,
-            timeMap: Value(comparison.timeMap?.toBytes()),
-            coverage: comparison.coverage,
-            metricsJson: jsonEncode({...comparison.metricsJson(), 'cue': coaching.primary.templateId}),
-            evidenceJson: jsonEncode(comparison.evidenceJson()),
-          ),
-        );
+    await db.into(db.comparisons).insert(ComparisonsCompanion.insert(
+          id: comparisonId,
+          attemptId: attemptId,
+          engineVersion: compareEngineVersion,
+          timeMap: Value(comparison.timeMap?.toBytes()),
+          coverage: comparison.coverage,
+          metricsJson: jsonEncode({...comparison.metricsJson(), 'cue': coaching.primary.templateId}),
+          evidenceJson: jsonEncode(comparison.evidenceJson()),
+        ));
     var n = 0;
     for (final cue in [coaching.primary, ...coaching.more]) {
-      await db
-          .into(db.feedbackItems)
-          .insert(
-            FeedbackItemsCompanion.insert(
-              id: '$comparisonId-${n++}',
-              comparisonId: comparisonId,
-              category: cue.category.name,
-              wordsJson: jsonEncode(cue.words),
-              refStartUs: cue.refStartUs,
-              refEndUs: cue.refEndUs,
-              takeStartUs: Value(cue.takeStartUs),
-              takeEndUs: Value(cue.takeEndUs),
-              confidence: cue.confidence,
-              templateId: cue.templateId,
-              message: cue.message,
-            ),
-          );
+      await db.into(db.feedbackItems).insert(FeedbackItemsCompanion.insert(
+            id: '$comparisonId-${n++}',
+            comparisonId: comparisonId,
+            category: cue.category.name,
+            wordsJson: jsonEncode(cue.words),
+            refStartUs: cue.refStartUs,
+            refEndUs: cue.refEndUs,
+            takeStartUs: Value(cue.takeStartUs),
+            takeEndUs: Value(cue.takeEndUs),
+            confidence: cue.confidence,
+            templateId: cue.templateId,
+            message: cue.message,
+          ));
     }
   });
 }
@@ -146,7 +130,9 @@ Future<void> saveAttempt(
 Future<void> deleteAttempt(EchoDatabase db, AppPaths paths, String attemptId) async {
   final attempt = await (db.select(db.attempts)..where((a) => a.id.equals(attemptId))).getSingleOrNull();
   if (attempt == null) return;
-  final media = attempt.takeMediaId == null ? null : await (db.select(db.mediaItems)..where((m) => m.id.equals(attempt.takeMediaId!))).getSingleOrNull();
+  final media = attempt.takeMediaId == null
+      ? null
+      : await (db.select(db.mediaItems)..where((m) => m.id.equals(attempt.takeMediaId!))).getSingleOrNull();
   await db.transaction(() async {
     await (db.delete(db.attempts)..where((a) => a.id.equals(attemptId))).go();
     if (media != null) await (db.delete(db.mediaItems)..where((m) => m.id.equals(media.id))).go();
@@ -160,23 +146,18 @@ Future<void> deleteAttempt(EchoDatabase db, AppPaths paths, String attemptId) as
 /// Observation kinds the learner has been told about on at least two
 /// different days (plan §6.4 recurrence bonus).
 Future<Set<String>> recurringKinds(EchoDatabase db) async {
-  final rows = await db
-      .customSelect(
-        'SELECT f.template_id AS t, a.created_at AS d FROM feedback_items f '
-        'JOIN comparisons c ON c.id = f.comparison_id JOIN attempts a ON a.id = c.attempt_id',
-        readsFrom: {db.feedbackItems, db.comparisons, db.attempts},
-      )
-      .get();
+  final rows = await db.customSelect(
+    'SELECT f.template_id AS t, a.created_at AS d FROM feedback_items f '
+    'JOIN comparisons c ON c.id = f.comparison_id JOIN attempts a ON a.id = c.attempt_id',
+    readsFrom: {db.feedbackItems, db.comparisons, db.attempts},
+  ).get();
   final days = <String, Set<int>>{};
   for (final r in rows) {
     final kind = templateFamilies[templateFamily(r.read<String>('t'))];
     if (kind == null) continue;
     (days[kind] ??= {}).add(r.read<int>('d') ~/ 86400);
   }
-  return {
-    for (final e in days.entries)
-      if (e.value.length >= 2) e.key,
-  };
+  return {for (final e in days.entries) if (e.value.length >= 2) e.key};
 }
 
 /// (sample rate, channels, duration) of a PCM WAV.
@@ -203,9 +184,15 @@ Future<Set<String>> recurringKinds(EchoDatabase db) async {
 
 /// A take's analysis as kept with it: the words heard and its pitch frames.
 String takeAnalysisJson(TakeAnalysis? content, ProsodyTrack? track) => jsonEncode({
-  if (content != null) 'content': content.toJson(),
-  if (track != null) 'pitch': {'hop_us': track.hopUs, 'hz': _floats(track.hz), 'confidence': _floats(track.confidence), 'db': _floats(track.intensityDb)},
-});
+      if (content != null) 'content': content.toJson(),
+      if (track != null)
+        'pitch': {
+          'hop_us': track.hopUs,
+          'hz': _floats(track.hz),
+          'confidence': _floats(track.confidence),
+          'db': _floats(track.intensityDb),
+        },
+    });
 
 String _floats(Float32List f) => base64Encode(Uint8List.sublistView(Float32List.fromList(f)));
 Float32List _unfloats(String s) => Float32List.sublistView(Uint8List.fromList(base64Decode(s)));
@@ -235,7 +222,9 @@ class SavedTake {
   /// hop µs, hz, confidence, dB; null when nothing was heard.
   final (int, Float32List, Float32List, Float32List)? pitch;
 
-  ProsodyTrack? track(double baselineHz) => pitch == null ? null : ProsodyTrack(hopUs: pitch!.$1, hz: pitch!.$2, confidence: pitch!.$3, intensityDb: pitch!.$4, baselineHz: baselineHz);
+  ProsodyTrack? track(double baselineHz) => pitch == null
+      ? null
+      : ProsodyTrack(hopUs: pitch!.$1, hz: pitch!.$2, confidence: pitch!.$3, intensityDb: pitch!.$4, baselineHz: baselineHz);
 }
 
 /// Takes of the sentences [keys] name, oldest first, wherever they were
@@ -244,15 +233,13 @@ class SavedTake {
 Future<List<SavedTake>> loadSavedTakes(EchoDatabase db, AppPaths paths, Iterable<String> keys) async {
   final list = keys.toSet().toList();
   if (list.isEmpty) return const [];
-  final rows = await db
-      .customSelect(
-        'SELECT a.id, a.sentence_key AS k, a.word_first AS f, a.word_end AS e, a.mode AS m, a.status AS s, a.analysis_json AS j, '
-        'm.relative_path AS p FROM attempts a JOIN media_items m ON m.id = a.take_media_id '
-        'WHERE a.analysis_json IS NOT NULL AND a.sentence_key IN (${List.filled(list.length, '?').join(', ')}) '
-        'ORDER BY a.created_at, a.rowid',
-        variables: [for (final k in list) Variable.withString(k)],
-      )
-      .get();
+  final rows = await db.customSelect(
+    'SELECT a.id, a.sentence_key AS k, a.word_first AS f, a.word_end AS e, a.mode AS m, a.status AS s, a.analysis_json AS j, '
+    'm.relative_path AS p FROM attempts a JOIN media_items m ON m.id = a.take_media_id '
+    'WHERE a.analysis_json IS NOT NULL AND a.sentence_key IN (${List.filled(list.length, '?').join(', ')}) '
+    'ORDER BY a.created_at, a.rowid',
+    variables: [for (final k in list) Variable.withString(k)],
+  ).get();
   final out = <SavedTake>[];
   for (final r in rows) {
     final path = paths.absolute(r.read<String>('p'));
@@ -261,19 +248,24 @@ Future<List<SavedTake>> loadSavedTakes(EchoDatabase db, AppPaths paths, Iterable
       final j = jsonDecode(r.read<String>('j')) as Map<String, dynamic>;
       final content = j['content'] == null ? null : TakeAnalysis.fromJson((j['content'] as Map).cast<String, dynamic>());
       final pitch = (j['pitch'] as Map?)?.cast<String, dynamic>();
-      out.add(
-        SavedTake(
-          attemptId: r.read<String>('id'),
-          sentenceKey: r.read<String>('k'),
-          wordFirst: r.readNullable<int>('f'),
-          wordEnd: r.readNullable<int>('e'),
-          mode: r.read<String>('m'),
-          status: r.read<String>('s'),
-          path: path,
-          content: content,
-          pitch: pitch == null ? null : ((pitch['hop_us'] as num).toInt(), _unfloats(pitch['hz'] as String), _unfloats(pitch['confidence'] as String), _unfloats(pitch['db'] as String)),
-        ),
-      );
+      out.add(SavedTake(
+        attemptId: r.read<String>('id'),
+        sentenceKey: r.read<String>('k'),
+        wordFirst: r.readNullable<int>('f'),
+        wordEnd: r.readNullable<int>('e'),
+        mode: r.read<String>('m'),
+        status: r.read<String>('s'),
+        path: path,
+        content: content,
+        pitch: pitch == null
+            ? null
+            : (
+                (pitch['hop_us'] as num).toInt(),
+                _unfloats(pitch['hz'] as String),
+                _unfloats(pitch['confidence'] as String),
+                _unfloats(pitch['db'] as String),
+              ),
+      ));
     } on Object catch (e) {
       // A take whose analysis can't be read is skipped, not fatal.
       assert(() {

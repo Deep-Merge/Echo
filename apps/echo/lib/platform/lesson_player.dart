@@ -23,7 +23,8 @@ class EngineLessonPlayer implements LessonPlayer {
   final EchoEngine _e;
 
   @override
-  Future<void> load(String path) => ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
+  Future<void> load(String path) =>
+      ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
 
   @override
   void play(int startUs, int endUs) => _e.play(Slot.reference, startUs: startUs, endUs: endUs);

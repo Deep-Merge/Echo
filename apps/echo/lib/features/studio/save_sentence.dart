@@ -39,10 +39,10 @@ class SaveSentenceButton extends ConsumerWidget {
 }
 
 Future<void> showSaveSentence(BuildContext context, {required StudioLesson lesson, required int sentence}) => showEchoSheet<void>(
-  context,
-  title: 'Save sentence',
-  builder: (_) => SaveSentenceSheet(lesson: lesson, sentence: sentence),
-);
+      context,
+      title: 'Save sentence',
+      builder: (_) => SaveSentenceSheet(lesson: lesson, sentence: sentence),
+    );
 
 /// Which groups hold this sentence: tap one to put it in or take it out;
 /// make a group by naming it.
@@ -94,30 +94,32 @@ class _SaveSentenceSheetState extends ConsumerState<SaveSentenceSheet> {
     final groups = ref.watch(sentenceGroupsProvider).value;
     final saves = ref.watch(lessonSavesProvider(widget.lesson.lessonId)).value ?? const [];
     final holding = groupsHolding(saves, _s.id, _s.text);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('“${_s.text}”', style: echo.text.body.copyWith(color: p.textSecondary)),
-        const SizedBox(height: Space.x4),
-        if (groups != null && groups.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.x3),
-            child: Text('Make a group first, for example “Sentences” or “Idioms”. Practise each group every day from Review.', style: echo.text.caption.copyWith(color: p.textSecondary)),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Text('“${_s.text}”', style: echo.text.body.copyWith(color: p.textSecondary)),
+      const SizedBox(height: Space.x4),
+      if (groups != null && groups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.x3),
+          child: Text(
+            'Make a group first, for example “Sentences” or “Idioms”. Practise each group every day from Review.',
+            style: echo.text.caption.copyWith(color: p.textSecondary),
           ),
-        for (final g in groups ?? const <GroupSummary>[]) _GroupRow(group: g, saved: holding.contains(g.id), onTap: () => _toggle(g.id, holding.contains(g.id))),
-        const SizedBox(height: Space.x2),
-        Row(
-          children: [
-            Expanded(
-              child: EchoTextField(controller: _name, hint: 'New group, e.g. Idioms', onSubmitted: (_) => _create()),
-            ),
-            const SizedBox(width: Space.x2),
-            EchoButton(label: 'Make group', icon: LucideIcons.plus, onPressed: _create),
-          ],
         ),
-      ],
-    );
+      for (final g in groups ?? const <GroupSummary>[])
+        _GroupRow(group: g, saved: holding.contains(g.id), onTap: () => _toggle(g.id, holding.contains(g.id))),
+      const SizedBox(height: Space.x2),
+      Row(children: [
+        Expanded(
+          child: EchoTextField(
+            controller: _name,
+            hint: 'New group, e.g. Idioms',
+            onSubmitted: (_) => _create(),
+          ),
+        ),
+        const SizedBox(width: Space.x2),
+        EchoButton(label: 'Make group', icon: LucideIcons.plus, onPressed: _create),
+      ]),
+    ]);
   }
 }
 
@@ -138,19 +140,18 @@ class _GroupRow extends StatelessWidget {
       builder: (context, s) => Container(
         margin: const EdgeInsets.only(bottom: Space.x2),
         padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
-        decoration: BoxDecoration(color: saved ? p.referenceSoft : (s.hovered ? p.surface3 : p.surface2), borderRadius: Radii.card),
-        child: Row(
-          children: [
-            Icon(saved ? LucideIcons.heart : LucideIcons.folder, size: 18, color: saved ? p.record : p.textTertiary),
-            const SizedBox(width: Space.x3),
-            Expanded(
-              child: Text(group.name, style: echo.text.label.copyWith(color: saved ? p.reference : p.textPrimary)),
-            ),
-            Text('${group.count}', style: echo.text.caption.copyWith(color: p.textTertiary)),
-            const SizedBox(width: Space.x3),
-            Icon(saved ? LucideIcons.check : LucideIcons.plus, size: 16, color: saved ? p.reference : p.textTertiary),
-          ],
+        decoration: BoxDecoration(
+          color: saved ? p.referenceSoft : (s.hovered ? p.surface3 : p.surface2),
+          borderRadius: Radii.card,
         ),
+        child: Row(children: [
+          Icon(saved ? LucideIcons.heart : LucideIcons.folder, size: 18, color: saved ? p.record : p.textTertiary),
+          const SizedBox(width: Space.x3),
+          Expanded(child: Text(group.name, style: echo.text.label.copyWith(color: saved ? p.reference : p.textPrimary))),
+          Text('${group.count}', style: echo.text.caption.copyWith(color: p.textTertiary)),
+          const SizedBox(width: Space.x3),
+          Icon(saved ? LucideIcons.check : LucideIcons.plus, size: 16, color: saved ? p.reference : p.textTertiary),
+        ]),
       ),
     );
   }
@@ -173,30 +174,20 @@ class SavedHeading extends StatelessWidget {
     final eyebrow = echo.text.caption.copyWith(color: p.textTertiary, letterSpacing: 0.9, fontWeight: FontWeight.w600, fontSize: 11);
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? Space.x2 : Space.x3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('FROM ${note.lessonTitle.toUpperCase()}', style: eyebrow, maxLines: 1, overflow: TextOverflow.ellipsis),
-          for (final (phrase, meaning) in note.idioms) ...[
-            SizedBox(height: compact ? 2 : Space.x1),
-            Text.rich(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('FROM ${note.lessonTitle.toUpperCase()}', style: eyebrow, maxLines: 1, overflow: TextOverflow.ellipsis),
+        for (final (phrase, meaning) in note.idioms) ...[
+          SizedBox(height: compact ? 2 : Space.x1),
+          Text.rich(TextSpan(children: [
+            TextSpan(text: phrase, style: (compact ? echo.text.label.copyWith(fontSize: 15) : echo.text.heading).copyWith(color: p.reference)),
+            if (meaning.isNotEmpty)
               TextSpan(
-                children: [
-                  TextSpan(
-                    text: phrase,
-                    style: (compact ? echo.text.label.copyWith(fontSize: 15) : echo.text.heading).copyWith(color: p.reference),
-                  ),
-                  if (meaning.isNotEmpty)
-                    TextSpan(
-                      text: '   $meaning',
-                      style: (compact ? echo.text.caption.copyWith(fontSize: 13) : echo.text.body).copyWith(color: p.textSecondary),
-                    ),
-                ],
+                text: '   $meaning',
+                style: (compact ? echo.text.caption.copyWith(fontSize: 13) : echo.text.body).copyWith(color: p.textSecondary),
               ),
-            ),
-          ],
+          ])),
         ],
-      ),
+      ]),
     );
   }
 }

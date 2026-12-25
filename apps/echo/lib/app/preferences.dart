@@ -3,13 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Overridden in main() with the loaded instance.
-final sharedPreferencesProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError('sharedPreferencesProvider must be overridden'));
+final sharedPreferencesProvider = Provider<SharedPreferences>(
+  (ref) =>
+      throw UnimplementedError('sharedPreferencesProvider must be overridden'),
+);
 
 enum ThemePreference { system, dark, light }
 
 @immutable
 class Appearance {
-  const Appearance({this.theme = ThemePreference.dark, this.reduceMotion = false});
+  const Appearance({
+    this.theme = ThemePreference.dark,
+    this.reduceMotion = false,
+  });
 
   final ThemePreference theme;
   final bool reduceMotion;
@@ -20,7 +26,11 @@ class Appearance {
     ThemePreference.light => ThemeMode.light,
   };
 
-  Appearance copyWith({ThemePreference? theme, bool? reduceMotion}) => Appearance(theme: theme ?? this.theme, reduceMotion: reduceMotion ?? this.reduceMotion);
+  Appearance copyWith({ThemePreference? theme, bool? reduceMotion}) =>
+      Appearance(
+        theme: theme ?? this.theme,
+        reduceMotion: reduceMotion ?? this.reduceMotion,
+      );
 }
 
 class AppearanceNotifier extends Notifier<Appearance> {
@@ -33,7 +43,10 @@ class AppearanceNotifier extends Notifier<Appearance> {
   Appearance build() {
     final name = _prefs.getString(_themeKey);
     return Appearance(
-      theme: ThemePreference.values.firstWhere((t) => t.name == name, orElse: () => ThemePreference.dark),
+      theme: ThemePreference.values.firstWhere(
+        (t) => t.name == name,
+        orElse: () => ThemePreference.dark,
+      ),
       reduceMotion: _prefs.getBool(_motionKey) ?? false,
     );
   }
@@ -49,4 +62,6 @@ class AppearanceNotifier extends Notifier<Appearance> {
   }
 }
 
-final appearanceProvider = NotifierProvider<AppearanceNotifier, Appearance>(AppearanceNotifier.new);
+final appearanceProvider = NotifierProvider<AppearanceNotifier, Appearance>(
+  AppearanceNotifier.new,
+);

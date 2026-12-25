@@ -40,15 +40,14 @@ String studioPath(String lessonId) => '${Destination.studio.path}/$lessonId';
 /// opened most recently, else the newest that can be practised.
 final resumeLessonProvider = FutureProvider.autoDispose<String?>((ref) async {
   final db = ref.watch(databaseProvider);
-  final row =
-      await (db.select(db.lessons)
-            ..where((l) => l.status.isIn(const ['ready', 'needs_review']))
-            ..orderBy([
-              (l) => OrderingTerm(expression: l.lastOpenedAt, mode: OrderingMode.desc), // NULLs last
-              (l) => OrderingTerm(expression: l.createdAt, mode: OrderingMode.desc),
-            ])
-            ..limit(1))
-          .getSingleOrNull();
+  final row = await (db.select(db.lessons)
+        ..where((l) => l.status.isIn(const ['ready', 'needs_review']))
+        ..orderBy([
+          (l) => OrderingTerm(expression: l.lastOpenedAt, mode: OrderingMode.desc), // NULLs last
+          (l) => OrderingTerm(expression: l.createdAt, mode: OrderingMode.desc),
+        ])
+        ..limit(1))
+      .getSingleOrNull();
   return row?.id;
 });
 
@@ -75,7 +74,14 @@ class StudioPage extends ConsumerWidget {
         message:
             'Import an audio or video file. The Studio then opens the lesson you practised last, '
             'with the melody of each sentence under its words.',
-        actions: [EchoButton(label: 'Import a file', icon: LucideIcons.fileAudio, variant: EchoButtonVariant.primary, onPressed: () => showNewLessonDialog(context))],
+        actions: [
+          EchoButton(
+            label: 'Import a file',
+            icon: LucideIcons.fileAudio,
+            variant: EchoButtonVariant.primary,
+            onPressed: () => showNewLessonDialog(context),
+          ),
+        ],
       ),
     );
   }
@@ -134,7 +140,9 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     _ticker = createTicker((_) => _tick());
     // Remembered, so the Studio item in the sidebar comes back to this lesson.
     final db = ref.read(databaseProvider);
-    (db.update(db.lessons)..where((l) => l.id.equals(widget.lesson.lessonId))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc()))).ignore();
+    (db.update(db.lessons)..where((l) => l.id.equals(widget.lesson.lessonId)))
+        .write(LessonsCompanion(lastOpenedAt: Value(DateTime.now().toUtc())))
+        .ignore();
   }
 
   @override
@@ -158,8 +166,8 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     _playhead.value = pos.positionUs == null
         ? null
         : st.playing && st.source == PlaySource.together
-        ? ctl.togetherRefUs(pos.positionUs!)
-        : playheadRefUs(
+            ? ctl.togetherRefUs(pos.positionUs!)
+            : playheadRefUs(
             position: Slotted(pos.positionUs, isTake: pos.slot == Slot.take),
             take: ctl.latestTake,
             unitWords: ctl.wordsOf(ctl.unit),
@@ -213,7 +221,13 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       const SingleActivator(LogicalKeyboardKey.arrowRight): () => ctl.stepSentence(1),
       const SingleActivator(LogicalKeyboardKey.arrowUp): () => ctl.stepGroup(-1),
       const SingleActivator(LogicalKeyboardKey.arrowDown): () => ctl.stepGroup(1),
-      for (final (k, n) in [(LogicalKeyboardKey.digit1, 1), (LogicalKeyboardKey.digit2, 2), (LogicalKeyboardKey.digit3, 3), (LogicalKeyboardKey.digit4, 5), (LogicalKeyboardKey.digit5, 0)])
+      for (final (k, n) in [
+        (LogicalKeyboardKey.digit1, 1),
+        (LogicalKeyboardKey.digit2, 2),
+        (LogicalKeyboardKey.digit3, 3),
+        (LogicalKeyboardKey.digit4, 5),
+        (LogicalKeyboardKey.digit5, 0),
+      ])
         SingleActivator(k): () => ctl.setRepeats(n),
       const SingleActivator(LogicalKeyboardKey.bracketLeft): () => ctl.stepSpeed(-1),
       const SingleActivator(LogicalKeyboardKey.bracketRight): () => ctl.stepSpeed(1),
@@ -260,7 +274,15 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
         child: Focus(
           focusNode: _focus,
           autofocus: true,
-          child: MobileStudio(lesson: lesson, playhead: _playhead, level: _level, status: status, favorite: favorite, onFavorite: () => _toggleFavorite(favorite), flagged: flagged),
+          child: MobileStudio(
+            lesson: lesson,
+            playhead: _playhead,
+            level: _level,
+            status: status,
+            favorite: favorite,
+            onFavorite: () => _toggleFavorite(favorite),
+            flagged: flagged,
+          ),
         ),
       );
     }
@@ -272,14 +294,11 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
       unit: unit,
       take: take,
       playhead: _playhead,
-      header: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MelodyLegend(showTake: take != null && !st.concealed),
-          const SizedBox(width: Space.x4),
-          GraphZoom(zoom: st.graphZoom, onZoom: ctl.zoomGraph, onReset: () => ctl.setGraphZoom(1.0)),
-        ],
-      ),
+      header: Row(mainAxisSize: MainAxisSize.min, children: [
+        MelodyLegend(showTake: take != null && !st.concealed),
+        const SizedBox(width: Space.x4),
+        GraphZoom(zoom: st.graphZoom, onZoom: ctl.zoomGraph, onReset: () => ctl.setGraphZoom(1.0)),
+      ]),
     );
 
     return CallbackShortcuts(
@@ -303,104 +322,119 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
                         duration: echo.motion(Motion.medium),
                         curve: Motion.standard,
                         alignment: Alignment.centerLeft,
-                        child: showGroups ? SentencesColumn(lesson: lesson, state: st, controller: ctl, status: status) : const SizedBox(width: 0),
+                        child: showGroups
+                            ? SentencesColumn(lesson: lesson, state: st, controller: ctl, status: status)
+                            : const SizedBox(width: 0),
                       ),
                     ),
                     Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, box) {
-                          // Wide: the assessment gets its own column beside the graph.
-                          final wide = box.maxWidth >= context.scaled(1080);
-                          final main = <Widget>[
-                            IdiomHeading(lesson: lesson, sentence: st.sentence),
-                            SavedHeading(lesson: lesson, sentence: st.sentence),
-                            TurnHeading(lesson: lesson, state: st, controller: ctl),
-                            // The sentence follows the graph's zoom: smaller to see more at once.
-                            MediaQuery(
-                              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * st.graphZoom)),
-                              child: StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
+                      child: LayoutBuilder(builder: (context, box) {
+                        // Wide: the assessment gets its own column beside the graph.
+                        final wide = box.maxWidth >= context.scaled(1080);
+                        final main = <Widget>[
+                          IdiomHeading(lesson: lesson, sentence: st.sentence),
+                          SavedHeading(lesson: lesson, sentence: st.sentence),
+                          TurnHeading(lesson: lesson, state: st, controller: ctl),
+                          // The sentence follows the graph's zoom: smaller to see more at once.
+                          MediaQuery(
+                            data: MediaQuery.of(context).copyWith(
+                              textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * st.graphZoom),
                             ),
-                            if (st.hints.isNotEmpty && !st.concealed) ...[const SizedBox(height: Space.x3), ScriptLegend(hints: st.hints)],
-                            if (st.mode == PracticeMode.buildUp) ...[
-                              const SizedBox(height: Space.x3),
-                              Text('Step ${st.buildStep + 1} of ${ctl.buildSteps().length}: ${ctl.wordsOf(unit).map((w) => w.text).join(' ')}', style: echo.text.bodySecondary),
-                            ],
-                            const SizedBox(height: Space.x5),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: p.surface1,
-                                borderRadius: Radii.card,
-                                border: Border.all(color: p.lineSubtle),
-                              ),
-                              padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x5, Space.x3),
-                              child: Stack(
-                                children: [
-                                  graph,
-                                  if (st.phase == Phase.countdown)
-                                    Positioned.fill(
-                                      child: ColoredBox(
-                                        color: p.surface1.withValues(alpha: 0.85),
-                                        child: Center(
-                                          child: Text('${st.countdown}', style: echo.text.display.copyWith(color: p.learner, fontSize: 64)),
-                                        ),
-                                      ),
+                            child: StudioScript(lesson: lesson, state: st, controller: ctl, unit: unit, playhead: _playhead, flagged: flagged),
+                          ),
+                          if (st.hints.isNotEmpty && !st.concealed) ...[
+                            const SizedBox(height: Space.x3),
+                            ScriptLegend(hints: st.hints),
+                          ],
+                          if (st.mode == PracticeMode.buildUp) ...[
+                            const SizedBox(height: Space.x3),
+                            Text(
+                              'Step ${st.buildStep + 1} of ${ctl.buildSteps().length}: ${ctl.wordsOf(unit).map((w) => w.text).join(' ')}',
+                              style: echo.text.bodySecondary,
+                            ),
+                          ],
+                          const SizedBox(height: Space.x5),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: p.surface1,
+                              borderRadius: Radii.card,
+                              border: Border.all(color: p.lineSubtle),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x5, Space.x3),
+                            child: Stack(children: [
+                              graph,
+                              if (st.phase == Phase.countdown)
+                                Positioned.fill(
+                                  child: ColoredBox(
+                                    color: p.surface1.withValues(alpha: 0.85),
+                                    child: Center(
+                                      child: Text('${st.countdown}', style: echo.text.display.copyWith(color: p.learner, fontSize: 64)),
                                     ),
-                                ],
-                              ),
-                            ),
-                            if (!wide) ...[const SizedBox(height: Space.x4), CoachPanel(state: st, controller: ctl, take: take)],
+                                  ),
+                                ),
+                            ]),
+                          ),
+                          if (!wide) ...[
                             const SizedBox(height: Space.x4),
-                            Text('Click a word to hear it · drag across the graph to loop words · double-click a word to repeat its group', style: echo.text.caption),
-                          ];
-                          if (!wide) {
-                            return ListView(
-                              padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
-                              children: [
-                                _header(context, st, ctl, showGroups, status),
-                                const SizedBox(height: Space.x6),
-                                ...main,
-                              ],
-                            );
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, 0), child: _header(context, st, ctl, showGroups, status)),
+                            CoachPanel(state: st, controller: ctl, take: take),
+                          ],
+                          const SizedBox(height: Space.x4),
+                          Text(
+                            'Click a word to hear it · drag across the graph to loop words · double-click a word to repeat its group',
+                            style: echo.text.caption,
+                          ),
+                        ];
+                        if (!wide) {
+                          return ListView(
+                            padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, Space.x5),
+                            children: [_header(context, st, ctl, showGroups, status), const SizedBox(height: Space.x6), ...main],
+                          );
+                        }
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Space.x6, Space.x5, Space.x6, 0),
+                            child: _header(context, st, ctl, showGroups, status),
+                          ),
+                          Expanded(
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                               Expanded(
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      child: ListView(padding: const EdgeInsets.fromLTRB(Space.x6, Space.x6, Space.x5, Space.x5), children: main),
-                                    ),
-                                    Container(
-                                      width: context.scaled(380).clamp(360, 520).toDouble(),
-                                      margin: const EdgeInsets.fromLTRB(0, Space.x6, Space.x6, Space.x5),
-                                      decoration: BoxDecoration(
-                                        color: p.surface1,
-                                        borderRadius: Radii.card,
-                                        border: Border.all(color: p.lineSubtle),
-                                      ),
-                                      child: ClipRRect(
-                                        borderRadius: Radii.card,
-                                        child: ListView(
-                                          padding: const EdgeInsets.all(Space.x5),
-                                          children: [AssessmentPanel(state: st, controller: ctl, take: take)],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                child: ListView(
+                                  padding: const EdgeInsets.fromLTRB(Space.x6, Space.x6, Space.x5, Space.x5),
+                                  children: main,
                                 ),
                               ),
-                            ],
-                          );
-                        },
-                      ),
+                              Container(
+                                width: context.scaled(380).clamp(360, 520).toDouble(),
+                                margin: const EdgeInsets.fromLTRB(0, Space.x6, Space.x6, Space.x5),
+                                decoration: BoxDecoration(
+                                  color: p.surface1,
+                                  borderRadius: Radii.card,
+                                  border: Border.all(color: p.lineSubtle),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: Radii.card,
+                                  child: ListView(
+                                    padding: const EdgeInsets.all(Space.x5),
+                                    children: [AssessmentPanel(state: st, controller: ctl, take: take)],
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ]);
+                      }),
                     ),
                   ],
                 ),
               ),
-              TransportBar(state: st, controller: ctl, hasTake: take != null, level: _level, favorite: favorite, onFavorite: () => _toggleFavorite(favorite)),
+              TransportBar(
+                state: st,
+                controller: ctl,
+                hasTake: take != null,
+                level: _level,
+                favorite: favorite,
+                onFavorite: () => _toggleFavorite(favorite),
+              ),
             ],
           ),
         ),
@@ -416,78 +450,59 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
     final speaker = s.speakerId == null ? null : lesson.speakerLabels[s.speakerId];
     final title = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 620),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          EchoIconButton(
-            icon: LucideIcons.arrowLeft,
-            tooltip: lesson.group ? 'Back to Review' : 'Back to Library',
-            onPressed: () => context.go(lesson.group ? Destination.review.path : Destination.library.path),
-          ),
-          const SizedBox(width: Space.x2),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  lesson.title.toUpperCase(),
-                  style: echo.text.overline.copyWith(color: p.textTertiary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        EchoIconButton(
+          icon: LucideIcons.arrowLeft,
+          tooltip: lesson.group ? 'Back to Review' : 'Back to Library',
+          onPressed: () => context.go(lesson.group ? Destination.review.path : Destination.library.path),
+        ),
+        const SizedBox(width: Space.x2),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(lesson.title.toUpperCase(),
+                style: echo.text.overline.copyWith(color: p.textTertiary), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: Space.x1),
+            Wrap(spacing: Space.x3, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text.rich(TextSpan(children: [
+                for (final (text, muted) in whereInLesson(lesson, st.sentence))
+                  TextSpan(text: text, style: muted ? echo.text.displaySmall.copyWith(color: p.textTertiary) : echo.text.displaySmall),
+              ])),
+              if (speaker != null) Pill(speaker, dot: true),
+              SaveSentenceButton(lesson: lesson, sentence: st.sentence),
+              // Sentence by sentence, next to where it says which one.
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                EchoButton(
+                  label: 'Previous',
+                  icon: LucideIcons.chevronLeft,
+                  size: EchoButtonSize.small,
+                  tooltip: lesson.isConversation ? 'Your previous line (←)' : 'Previous sentence (←)',
+                  onPressed: st.busy || !ctl.canStep(-1) ? null : () => ctl.stepSentence(-1),
                 ),
-                const SizedBox(height: Space.x1),
-                Wrap(
-                  spacing: Space.x3,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          for (final (text, muted) in whereInLesson(lesson, st.sentence))
-                            TextSpan(
-                              text: text,
-                              style: muted ? echo.text.displaySmall.copyWith(color: p.textTertiary) : echo.text.displaySmall,
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (speaker != null) Pill(speaker, dot: true),
-                    SaveSentenceButton(lesson: lesson, sentence: st.sentence),
-                    // Sentence by sentence, next to where it says which one.
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        EchoButton(
-                          label: 'Previous',
-                          icon: LucideIcons.chevronLeft,
-                          size: EchoButtonSize.small,
-                          tooltip: lesson.isConversation ? 'Your previous line (←)' : 'Previous sentence (←)',
-                          onPressed: st.busy || !ctl.canStep(-1) ? null : () => ctl.stepSentence(-1),
-                        ),
-                        const SizedBox(width: Space.x2),
-                        EchoButton(
-                          label: 'Next',
-                          trailingIcon: LucideIcons.chevronRight,
-                          size: EchoButtonSize.small,
-                          tooltip: lesson.isConversation ? 'Your next line (→)' : 'Next sentence (→)',
-                          onPressed: st.busy || !ctl.canStep(1) ? null : () => ctl.stepSentence(1),
-                        ),
-                      ],
-                    ),
-                  ],
+                const SizedBox(width: Space.x2),
+                EchoButton(
+                  label: 'Next',
+                  trailingIcon: LucideIcons.chevronRight,
+                  size: EchoButtonSize.small,
+                  tooltip: lesson.isConversation ? 'Your next line (→)' : 'Next sentence (→)',
+                  onPressed: st.busy || !ctl.canStep(1) ? null : () => ctl.stepSentence(1),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
+              ]),
+            ]),
+          ]),
+        ),
+      ]),
     );
     final controls = Wrap(
       spacing: Space.x2,
       runSpacing: Space.x2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedControl<PracticeMode>(segments: PracticeMode.values, value: st.mode, labelBuilder: (m) => m.label, onChanged: st.busy ? null : ctl.setMode),
+        SegmentedControl<PracticeMode>(
+          segments: PracticeMode.values,
+          value: st.mode,
+          labelBuilder: (m) => m.label,
+          onChanged: st.busy ? null : ctl.setMode,
+        ),
         HintsButton(state: st, controller: ctl),
         if (lesson.isConversation && lesson.myLines.isNotEmpty)
           EchoButton(
@@ -505,7 +520,15 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
           variant: showGroups ? EchoButtonVariant.secondary : EchoButtonVariant.ghost,
           onPressed: () => setState(() => _showGroups = !showGroups),
         ),
-        if (st.loop != null) EchoButton(label: 'Clear loop', icon: LucideIcons.x, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, shortcut: 'Esc', onPressed: () => ctl.setLoop(null)),
+        if (st.loop != null)
+          EchoButton(
+            label: 'Clear loop',
+            icon: LucideIcons.x,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.ghost,
+            shortcut: 'Esc',
+            onPressed: () => ctl.setLoop(null),
+          ),
         if (lesson.group)
           const SizedBox.shrink()
         else if (lesson.isConversation)
@@ -517,11 +540,26 @@ class _StudioState extends ConsumerState<_Studio> with SingleTickerProviderState
             onPressed: st.busy ? null : () => context.go(conversationEditPath(lesson.lessonId)),
           )
         else if (lesson.isIdioms)
-          EchoIconButton(icon: LucideIcons.quote, tooltip: 'Edit idioms', onPressed: () => context.go(idiomEditPath(lesson.lessonId))),
-        if (!lesson.group) EchoIconButton(icon: LucideIcons.pencil, tooltip: 'Edit lesson', onPressed: () => context.go(editorPath(lesson.lessonId))),
+          EchoIconButton(
+            icon: LucideIcons.quote,
+            tooltip: 'Edit idioms',
+            onPressed: () => context.go(idiomEditPath(lesson.lessonId)),
+          ),
+        if (!lesson.group)
+          EchoIconButton(
+            icon: LucideIcons.pencil,
+            tooltip: 'Edit lesson',
+            onPressed: () => context.go(editorPath(lesson.lessonId)),
+          ),
       ],
     );
-    return Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x4, runSpacing: Space.x3, children: [title, controls]);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.x4,
+      runSpacing: Space.x3,
+      children: [title, controls],
+    );
   }
 }
 
@@ -549,14 +587,10 @@ class HintsButton extends StatelessWidget {
             onChanged: (v) => controller.setHint(h, v ?? false),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.x1),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(h.label, style: echo.text.body),
-                  Text(h.description, style: echo.text.caption),
-                ],
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(h.label, style: echo.text.body),
+                Text(h.description, style: echo.text.caption),
+              ]),
             ),
           ),
         const Divider(height: 1),

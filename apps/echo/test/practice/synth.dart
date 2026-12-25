@@ -38,17 +38,29 @@ ProsodyTrack synth(List<W> words, double baselineHz, {int? totalMs}) {
   return ProsodyTrack(hopUs: 10000, hz: hz, confidence: conf, intensityDb: db, baselineHz: baselineHz);
 }
 
-Utterance utterance(List<W> words, {required double baseline}) => Utterance(words: [for (final w in words) w.spoken()], track: synth(words, baseline));
+Utterance utterance(List<W> words, {required double baseline}) =>
+    Utterance(words: [for (final w in words) w.spoken()], track: synth(words, baseline));
 
 /// Every heard word matches the expected word at the same position (or the
 /// given [expected] list, when shorter takes are tested).
 TakeAnalysis sameWords(List<W> take, {List<String>? expected}) {
   final exp = expected ?? [for (final w in take) w.text];
-  return analysis(take, heard: [for (var j = 0; j < take.length; j++) (WordOp.match, exp.indexOf(take[j].text))], expected: exp);
+  return analysis(
+    take,
+    heard: [for (var j = 0; j < take.length; j++) (WordOp.match, exp.indexOf(take[j].text))],
+    expected: exp,
+  );
 }
 
-TakeAnalysis analysis(List<W> take, {required List<(WordOp, int?)> heard, required List<String> expected, double probability = 0.9}) {
-  final hw = [for (var j = 0; j < take.length; j++) HeardWord(take[j].spoken(probability: probability), heard[j].$1, heard[j].$2)];
+TakeAnalysis analysis(
+  List<W> take, {
+  required List<(WordOp, int?)> heard,
+  required List<String> expected,
+  double probability = 0.9,
+}) {
+  final hw = [
+    for (var j = 0; j < take.length; j++) HeardWord(take[j].spoken(probability: probability), heard[j].$1, heard[j].$2),
+  ];
   return TakeAnalysis(
     durationUs: (take.isEmpty ? 0 : take.last.endMs) * 1000,
     text: take.map((w) => w.text).join(' '),

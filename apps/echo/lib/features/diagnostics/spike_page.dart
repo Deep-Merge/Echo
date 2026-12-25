@@ -27,7 +27,11 @@ import 'contour_painter.dart';
 const labExtensions = {'wav', 'mp3', 'flac'};
 
 class SpikePage extends StatefulWidget {
-  const SpikePage({super.key, required this.engineError, this.events = const Stream.empty()});
+  const SpikePage({
+    super.key,
+    required this.engineError,
+    this.events = const Stream.empty(),
+  });
 
   /// Non-null when the audio engine failed to start.
   final String? engineError;
@@ -64,7 +68,8 @@ class _Task {
   final watch = Stopwatch()..start();
 }
 
-class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMixin {
+class _SpikePageState extends State<SpikePage>
+    with SingleTickerProviderStateMixin {
   final _engine = EchoEngine.instance;
   final _slots = {Slot.reference: _SlotState(), Slot.take: _SlotState()};
   late final Ticker _ticker;
@@ -138,9 +143,11 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
         setState(() => _captureStatus = 'Hearing you');
       case EngineEventType.speechEnd when _recording != null:
         setState(() => _captureStatus = 'Finished speaking');
-      case EngineEventType.captureAutoStopped || EngineEventType.captureLimit when _recording != null:
+      case EngineEventType.captureAutoStopped || EngineEventType.captureLimit
+          when _recording != null:
         _toggleRecord(_recording!);
-      case EngineEventType.deviceLost when e.kind == DeviceKind.input && _recording != null:
+      case EngineEventType.deviceLost
+          when e.kind == DeviceKind.input && _recording != null:
         _toggleRecord(_recording!);
       default:
         break;
@@ -229,7 +236,8 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
     }
     try {
       ReferenceSlot.forget(); // the lab's file replaces any lesson's
-      await _withProgress(Slot.reference, 'Decoding ${file.name}', () => _engine.loadProgress(Slot.reference), () => _engine.loadFileAsync(Slot.reference, file.path));
+      await _withProgress(Slot.reference, 'Decoding ${file.name}', () => _engine.loadProgress(Slot.reference),
+          () => _engine.loadFileAsync(Slot.reference, file.path));
     } catch (_) {
       _endTask();
       rethrow;
@@ -271,9 +279,14 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
   // Attempts are kept locally: %APPDATA%\dev.echo\echo\takes\*.wav
   Future<String> _save(Slot slot) async {
     final sep = Platform.pathSeparator;
-    final dir = Directory('${(await getApplicationSupportDirectory()).path}${sep}takes');
+    final dir = Directory(
+      '${(await getApplicationSupportDirectory()).path}${sep}takes',
+    );
     await dir.create(recursive: true);
-    final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final stamp = DateTime.now().toIso8601String().replaceAll(
+      RegExp(r'[:.]'),
+      '-',
+    );
     final path = '${dir.path}$sep${slot.name}_$stamp.wav';
     _engine.saveWav(slot, path);
     return path;
@@ -298,11 +311,16 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
       _engine.stop();
       return;
     }
-    final slot = _slots[Slot.reference]!.durationUs > 0 ? Slot.reference : (_slots[Slot.take]!.durationUs > 0 ? Slot.take : null);
+    final slot = _slots[Slot.reference]!.durationUs > 0
+        ? Slot.reference
+        : (_slots[Slot.take]!.durationUs > 0 ? Slot.take : null);
     if (slot != null) _play(slot);
   }
 
-  int get _spanUs => math.max(_slots[Slot.reference]!.durationUs, math.max(_slots[Slot.take]!.durationUs, 1000000));
+  int get _spanUs => math.max(
+    _slots[Slot.reference]!.durationUs,
+    math.max(_slots[Slot.take]!.durationUs, 1000000),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -330,12 +348,26 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _slotPanel(Slot.reference, 'Reference', EchoColors.reference)),
+                  Expanded(
+                    child: _slotPanel(
+                      Slot.reference,
+                      'Reference',
+                      EchoColors.reference,
+                    ),
+                  ),
                   const SizedBox(width: 12),
-                  Expanded(child: _slotPanel(Slot.take, 'Mine', EchoColors.learner)),
+                  Expanded(
+                    child: _slotPanel(Slot.take, 'Mine', EchoColors.learner),
+                  ),
                 ],
               ),
-              if (_message != null) ...[const SizedBox(height: 12), Text(_message!, style: const TextStyle(color: EchoColors.learner))],
+              if (_message != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _message!,
+                  style: const TextStyle(color: EchoColors.learner),
+                ),
+              ],
               const SizedBox(height: 12),
               _diagnostics(),
             ],
@@ -365,9 +397,15 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
           children: [
             Row(
               children: [
-                const Text('Timing view', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Timing view',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(width: 8),
-                const Text("actual seconds · semitones relative to each voice's own median", style: TextStyle(color: EchoColors.muted, fontSize: 12)),
+                const Text(
+                  "actual seconds · semitones relative to each voice's own median",
+                  style: TextStyle(color: EchoColors.muted, fontSize: 12),
+                ),
                 const Spacer(),
                 _legend('Reference', EchoColors.reference, dashed: false),
                 const SizedBox(width: 16),
@@ -380,9 +418,13 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
               child: LayoutBuilder(
                 builder: (context, c) => GestureDetector(
                   onTapUp: (d) {
-                    final slot = ref != null ? Slot.reference : (take != null ? Slot.take : null);
+                    final slot = ref != null
+                        ? Slot.reference
+                        : (take != null ? Slot.take : null);
                     if (slot == null || _recording != null) return;
-                    final t = painter.axisFor(c.biggest).timeAt(d.localPosition.dx);
+                    final t = painter
+                        .axisFor(c.biggest)
+                        .timeAt(d.localPosition.dx);
                     _play(slot, startUs: t.clamp(0, _slots[slot]!.durationUs));
                   },
                   child: CustomPaint(size: c.biggest, painter: painter),
@@ -439,10 +481,19 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
                 Container(
                   width: 10,
                   height: 10,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
                 if (s.source != null) ...[
                   const SizedBox(width: 8),
                   Flexible(
@@ -460,52 +511,100 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (slot == Slot.reference) OutlinedButton.icon(onPressed: canAct && !isRec ? _loadReference : null, icon: const Icon(Icons.folder_open, size: 18), label: const Text('Load file')),
+                if (slot == Slot.reference)
+                  OutlinedButton.icon(
+                    onPressed: canAct && !isRec ? _loadReference : null,
+                    icon: const Icon(Icons.folder_open, size: 18),
+                    label: const Text('Load file'),
+                  ),
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: isRec ? EchoColors.recording : color, foregroundColor: EchoColors.background),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isRec ? EchoColors.recording : color,
+                    foregroundColor: EchoColors.background,
+                  ),
                   onPressed: canAct ? () => _toggleRecord(slot) : null,
                   icon: Icon(isRec ? Icons.stop : Icons.mic, size: 18),
                   label: Text(isRec ? 'Stop  ${fmtUs(_recordedUs)}' : 'Record'),
                 ),
-                if (isRec && _captureStatus != null) Pill(_captureStatus!, tone: Tone.learner, dot: true),
-                OutlinedButton.icon(onPressed: _ready && _recording == null && s.durationUs > 0 ? () => _play(slot) : null, icon: const Icon(Icons.play_arrow, size: 18), label: const Text('Play')),
+                if (isRec && _captureStatus != null)
+                  Pill(_captureStatus!, tone: Tone.learner, dot: true),
+                OutlinedButton.icon(
+                  onPressed: _ready && _recording == null && s.durationUs > 0
+                      ? () => _play(slot)
+                      : null,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: const Text('Play'),
+                ),
                 if (s.filePath != null && !_busy)
-                  OutlinedButton.icon(onPressed: () => _makeLesson(s.filePath!), icon: const Icon(Icons.format_list_bulleted, size: 18), label: const Text('Make a lesson from this file')),
+                  OutlinedButton.icon(
+                    onPressed: () => _makeLesson(s.filePath!),
+                    icon: const Icon(Icons.format_list_bulleted, size: 18),
+                    label: const Text('Make a lesson from this file'),
+                  ),
               ],
             ),
-            if (_task case final task? when task.slot == slot) ...[const SizedBox(height: 12), _taskProgress(task, color)],
+            if (_task case final task? when task.slot == slot) ...[
+              const SizedBox(height: 12),
+              _taskProgress(task, color),
+            ],
             if (isRec) ...[
               const SizedBox(height: 10),
               Semantics(
                 label: 'Input level',
                 value: '${(_level * 100).round()} percent',
-                child: LinearProgressIndicator(value: _level.clamp(0, 1), color: _level > 0.98 ? EchoColors.recording : color, backgroundColor: EchoColors.grid),
+                child: LinearProgressIndicator(
+                  value: _level.clamp(0, 1),
+                  color: _level > 0.98 ? EchoColors.recording : color,
+                  backgroundColor: EchoColors.grid,
+                ),
               ),
-              if (_level > 0.98) const Text('Clipping: move back from the microphone.', style: TextStyle(color: EchoColors.recording, fontSize: 12)),
+              if (_level > 0.98)
+                const Text(
+                  'Clipping: move back from the microphone.',
+                  style: TextStyle(color: EchoColors.recording, fontSize: 12),
+                ),
             ],
             const SizedBox(height: 12),
             if (t != null)
               DefaultTextStyle(
-                style: const TextStyle(color: EchoColors.muted, fontSize: 13, height: 1.5),
+                style: const TextStyle(
+                  color: EchoColors.muted,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Duration ${fmtUs(s.durationUs)}'),
-                    Text(t.medianHz > 0 ? 'Median pitch ${t.medianHz.toStringAsFixed(1)} Hz (0 st on the graph)' : 'Median pitch: not enough voiced speech'),
+                    Text(
+                      t.medianHz > 0
+                          ? 'Median pitch ${t.medianHz.toStringAsFixed(1)} Hz (0 st on the graph)'
+                          : 'Median pitch: not enough voiced speech',
+                    ),
                     Text(
                       'Voiced ${(t.voicedFraction * 100).toStringAsFixed(0)}% of frames · '
                       '${t.length} frames @ ${t.hopUs ~/ 1000} ms',
                     ),
                     Text('Analysis ${s.analysisMs} ms'),
                     if (s.analysis != null) Text(_prosodyLine(s.analysis!)),
-                    if (s.prerollUs > 0) Text('Includes ${s.prerollUs ~/ 1000} ms pre-roll before you pressed Record'),
-                    if (s.quality != null) ...[const SizedBox(height: 6), _qualityLine(s.quality!)],
-                    if (s.savedPath != null) SelectableText('Saved ${s.savedPath}'),
+                    if (s.prerollUs > 0)
+                      Text(
+                        'Includes ${s.prerollUs ~/ 1000} ms pre-roll before you pressed Record',
+                      ),
+                    if (s.quality != null) ...[
+                      const SizedBox(height: 6),
+                      _qualityLine(s.quality!),
+                    ],
+                    if (s.savedPath != null)
+                      SelectableText('Saved ${s.savedPath}'),
                   ],
                 ),
               )
             else
-              const Text('No audio yet', style: TextStyle(color: EchoColors.muted)),
+              const Text(
+                'No audio yet',
+                style: TextStyle(color: EchoColors.muted),
+              ),
           ],
         ),
       ),
@@ -540,7 +639,11 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
             ],
           ),
           const SizedBox(height: 6),
-          LinearProgressIndicator(value: known ? f : null, color: color, backgroundColor: EchoColors.grid),
+          LinearProgressIndicator(
+            value: known ? f : null,
+            color: color,
+            backgroundColor: EchoColors.grid,
+          ),
         ],
       ),
     );
@@ -565,7 +668,10 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (q.passes) const Pill('Quality OK', tone: Tone.success, dot: true) else for (final f in q.flags) Pill(f.label, tone: Tone.caution, dot: true),
+        if (q.passes)
+          const Pill('Quality OK', tone: Tone.success, dot: true)
+        else
+          for (final f in q.flags) Pill(f.label, tone: Tone.caution, dot: true),
         Text(detail),
       ],
     );
@@ -603,8 +709,22 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
                   : null,
             ),
           ),
-          labelled('Loop', EchoSwitch(label: 'Loop playback', value: _loop, onChanged: (v) => setState(() => _loop = v))),
-          labelled('Auto-stop after speech', EchoSwitch(label: 'Auto-stop recording', value: _autoStop, onChanged: (v) => setState(() => _autoStop = v))),
+          labelled(
+            'Loop',
+            EchoSwitch(
+              label: 'Loop playback',
+              value: _loop,
+              onChanged: (v) => setState(() => _loop = v),
+            ),
+          ),
+          labelled(
+            'Auto-stop after speech',
+            EchoSwitch(
+              label: 'Auto-stop recording',
+              value: _autoStop,
+              onChanged: (v) => setState(() => _autoStop = v),
+            ),
+          ),
           EchoButton(
             label: 'Alternate original and mine',
             icon: Icons.compare_arrows,
@@ -612,7 +732,14 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
             onPressed: _ready && hasRef && hasTake && _recording == null
                 ? () {
                     try {
-                      _engine.playPlan([const PlayItem(Slot.reference), const PlayItem(Slot.take)], repeats: _loop ? 0 : 2, gapUs: 400000);
+                      _engine.playPlan(
+                        [
+                          const PlayItem(Slot.reference),
+                          const PlayItem(Slot.take),
+                        ],
+                        repeats: _loop ? 0 : 2,
+                        gapUs: 400000,
+                      );
                       _startTicker();
                     } on EchoException catch (e) {
                       setState(() => _message = e.message);
@@ -626,7 +753,9 @@ class _SpikePageState extends State<SpikePage> with SingleTickerProviderStateMix
   }
 
   Widget _diagnostics() {
-    final latency = _ready ? '${(_engine.outputLatencyUs / 1000).toStringAsFixed(1)} ms' : '—';
+    final latency = _ready
+        ? '${(_engine.outputLatencyUs / 1000).toStringAsFixed(1)} ms'
+        : '—';
     return Text(
       'Engine: 48 kHz mono playback/capture · 16 kHz analysis · 300 ms pre-roll · '
       'output latency $latency in the cursor (measure it in Settings → Audio).',

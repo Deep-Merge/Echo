@@ -18,12 +18,19 @@ class DiagnosticsPage extends ConsumerWidget {
     return PageScaffold(
       overline: 'Lab',
       title: 'Audio lab',
-      subtitle: 'Engine diagnostics: record, play, loop, slow down and compare pitch, syllables and quality.',
+      subtitle:
+          'Engine diagnostics: record, play, loop, slow down and compare pitch, syllables and quality.',
       maxContentWidth: 1400,
       child: Theme(
         // The lab is dark-only by design; keep the Echo theme extension.
-        data: buildEchoThemeData(EchoPalette.dark, reduceMotion: context.echo.reduceMotion),
-        child: SpikePage(engineError: ref.watch(engineErrorProvider), events: ref.watch(engineEventsProvider)),
+        data: buildEchoThemeData(
+          EchoPalette.dark,
+          reduceMotion: context.echo.reduceMotion,
+        ),
+        child: SpikePage(
+          engineError: ref.watch(engineErrorProvider),
+          events: ref.watch(engineEventsProvider),
+        ),
       ),
     );
   }

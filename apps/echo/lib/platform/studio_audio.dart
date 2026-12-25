@@ -29,7 +29,6 @@ abstract class StudioAudio {
   /// [trailingSilenceUs] of silence, or [stopCapture]. Until
   /// [expectedSpeechUs] of speech is heard, only a 2.5 s pause ends it.
   void startCapture({int trailingSilenceUs = 700000, int expectedSpeechUs = 0});
-
   /// Ends the take and puts it in the take slot, also after the engine
   /// stopped it by itself (end of speech, length limit): until then the take
   /// can't be read. Does nothing when no take is open; throws when nothing
@@ -59,7 +58,8 @@ class EngineStudioAudio implements StudioAudio {
   Future<void>? _takeLoad;
 
   @override
-  Future<void> loadReference(String path) => ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
+  Future<void> loadReference(String path) =>
+      ReferenceSlot.load(path, loadFile: () => _e.loadFileAsync(Slot.reference, path), stop: _e.stop);
 
   @override
   void playPlan(List<PlayItem> items, {int repeats = 1, int gapUs = 0}) => _e.playPlan(items, repeats: repeats, gapUs: gapUs);
@@ -92,7 +92,6 @@ class EngineStudioAudio implements StudioAudio {
     _takeOpen = false;
     _e.stopCapture();
   }
-
   @override
   bool get isCapturing => _e.isCapturing;
   @override

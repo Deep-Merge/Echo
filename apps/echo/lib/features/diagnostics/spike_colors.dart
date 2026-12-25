@@ -20,8 +20,20 @@ ThemeData buildEchoTheme() {
   final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: EchoColors.background,
-    colorScheme: base.colorScheme.copyWith(surface: EchoColors.surface, primary: EchoColors.reference, secondary: EchoColors.learner, onSurface: EchoColors.text),
-    cardTheme: const CardThemeData(color: EchoColors.surface, elevation: 0, margin: EdgeInsets.zero),
-    textTheme: base.textTheme.apply(bodyColor: EchoColors.text, displayColor: EchoColors.text),
+    colorScheme: base.colorScheme.copyWith(
+      surface: EchoColors.surface,
+      primary: EchoColors.reference,
+      secondary: EchoColors.learner,
+      onSurface: EchoColors.text,
+    ),
+    cardTheme: const CardThemeData(
+      color: EchoColors.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+    ),
+    textTheme: base.textTheme.apply(
+      bodyColor: EchoColors.text,
+      displayColor: EchoColors.text,
+    ),
   );
 }

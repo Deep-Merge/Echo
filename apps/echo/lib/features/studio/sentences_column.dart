@@ -14,7 +14,15 @@ const sentencesColumnWidth = 280.0;
 /// The lesson's sentences, each in full, with practice status. Opens
 /// scrolled to the sentence being practised.
 class SentencesColumn extends StatefulWidget {
-  const SentencesColumn({super.key, required this.lesson, required this.state, required this.controller, required this.status, this.width = sentencesColumnWidth, this.onSelected});
+  const SentencesColumn({
+    super.key,
+    required this.lesson,
+    required this.state,
+    required this.controller,
+    required this.status,
+    this.width = sentencesColumnWidth,
+    this.onSelected,
+  });
 
   final StudioLesson lesson;
   final StudioState state;
@@ -67,12 +75,7 @@ class _SentencesColumnState extends State<SentencesColumn> {
     final lesson = widget.lesson;
     return Container(
       width: widget.width,
-      decoration: widget.width == null
-          ? null
-          : BoxDecoration(
-              color: p.bgRaised,
-              border: Border(right: BorderSide(color: p.lineSubtle)),
-            ),
+      decoration: widget.width == null ? null : BoxDecoration(color: p.bgRaised, border: Border(right: BorderSide(color: p.lineSubtle))),
       child: ListView.builder(
         controller: _scroll,
         padding: const EdgeInsets.symmetric(vertical: Space.x4, horizontal: Space.x3),
@@ -109,32 +112,21 @@ class _SentencesColumnState extends State<SentencesColumn> {
             ),
           );
           if (!startsIdiom) return item;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(Space.x2, si == 0 ? 0 : Space.x3, Space.x2, Space.x1),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'IDIOM ${note.idiom + 1}',
-                        style: echo.text.overline.copyWith(color: p.reference),
-                      ),
-                      if (note.meaning != null && note.meaning!.isNotEmpty)
-                        TextSpan(
-                          text: '   ${note.meaning}',
-                          style: echo.text.caption.copyWith(color: p.textTertiary),
-                        ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(Space.x2, si == 0 ? 0 : Space.x3, Space.x2, Space.x1),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'IDIOM ${note.idiom + 1}', style: echo.text.overline.copyWith(color: p.reference)),
+                  if (note.meaning != null && note.meaning!.isNotEmpty)
+                    TextSpan(text: '   ${note.meaning}', style: echo.text.caption.copyWith(color: p.textTertiary)),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              item,
-            ],
-          );
+            ),
+            item,
+          ]);
         },
       ),
     );
@@ -142,7 +134,15 @@ class _SentencesColumnState extends State<SentencesColumn> {
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.index, required this.text, required this.status, required this.selected, required this.onTap, this.detail, this.muted = false});
+  const _Item({
+    required this.index,
+    required this.text,
+    required this.status,
+    required this.selected,
+    required this.onTap,
+    this.detail,
+    this.muted = false,
+  });
 
   final String index;
   final String text;
@@ -168,40 +168,28 @@ class _Item extends StatelessWidget {
       semanticLabel: '$index $text, $label',
       builder: (context, s) => Container(
         padding: const EdgeInsets.symmetric(horizontal: Space.x2, vertical: Space.x2),
-        decoration: BoxDecoration(color: selected ? p.surface2 : (s.hovered ? p.surface1 : null), borderRadius: Radii.input),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Tooltip(
-                message: label,
-                child: Icon(icon, size: 14, color: color),
-              ),
-            ),
-            const SizedBox(width: Space.x2),
-            SizedBox(
-              width: context.scaled(28),
-              child: Text(index, style: echo.text.caption),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    text,
-                    style: echo.text.bodySecondary.copyWith(
+        decoration: BoxDecoration(
+          color: selected ? p.surface2 : (s.hovered ? p.surface1 : null),
+          borderRadius: Radii.input,
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Tooltip(message: label, child: Icon(icon, size: 14, color: color)),
+          ),
+          const SizedBox(width: Space.x2),
+          SizedBox(width: context.scaled(28), child: Text(index, style: echo.text.caption)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text,
+                  style: echo.text.bodySecondary.copyWith(
                       color: selected ? p.textPrimary : (muted ? p.textTertiary : p.textSecondary),
                       fontWeight: selected ? FontWeight.w600 : null,
-                      fontStyle: muted ? FontStyle.italic : null,
-                    ),
-                  ),
-                  if (detail != null) Text(detail!, style: echo.text.caption),
-                ],
-              ),
-            ),
-          ],
-        ),
+                      fontStyle: muted ? FontStyle.italic : null)),
+              if (detail != null) Text(detail!, style: echo.text.caption),
+            ]),
+          ),
+        ]),
       ),
     );
   }

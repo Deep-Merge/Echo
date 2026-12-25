@@ -12,7 +12,12 @@ Future<(ProviderContainer, FakeAudioBackend, SharedPreferences)> setup([Map<Stri
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
   final fake = FakeAudioBackend();
-  final c = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(p), audioBackendProvider.overrideWithValue(fake)]);
+  final c = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(p),
+      audioBackendProvider.overrideWithValue(fake),
+    ],
+  );
   addTearDown(c.dispose);
   return (c, fake, p);
 }
@@ -79,7 +84,8 @@ void main() {
   group('latency calibration', () {
     test('a steady measurement is stored per device pair and drives the clock', () async {
       final (c, fake, _) = await setup();
-      fake.nextLoopback = const LoopbackResult(roundTripMs: 41.5, outputLatencyMs: 31.5, spreadMs: 0.2, detected: 6, confidence: 1);
+      fake.nextLoopback = const LoopbackResult(
+          roundTripMs: 41.5, outputLatencyMs: 31.5, spreadMs: 0.2, detected: 6, confidence: 1);
       await c.read(audioDevicesProvider.notifier).calibrate();
       final s = c.read(audioDevicesProvider);
       expect(s.calibration?.roundTripMs, 41.5);
@@ -97,7 +103,8 @@ void main() {
 
     test('an unsteady measurement is shown but not used', () async {
       final (c, fake, _) = await setup();
-      fake.nextLoopback = const LoopbackResult(roundTripMs: 80, outputLatencyMs: 70, spreadMs: 2.5, detected: 4, confidence: 0.4);
+      fake.nextLoopback = const LoopbackResult(
+          roundTripMs: 80, outputLatencyMs: 70, spreadMs: 2.5, detected: 4, confidence: 0.4);
       await c.read(audioDevicesProvider.notifier).calibrate();
       final s = c.read(audioDevicesProvider);
       expect(s.calibration?.usable, isFalse);
@@ -119,7 +126,10 @@ void main() {
   test('without the engine the state is unavailable', () async {
     SharedPreferences.setMockInitialValues({});
     final p = await SharedPreferences.getInstance();
-    final c = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(p), audioBackendProvider.overrideWithValue(null)]);
+    final c = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(p),
+      audioBackendProvider.overrideWithValue(null),
+    ]);
     addTearDown(c.dispose);
     expect(c.read(audioDevicesProvider).available, isFalse);
   });

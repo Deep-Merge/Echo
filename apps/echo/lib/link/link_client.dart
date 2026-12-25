@@ -42,7 +42,8 @@ class LinkedPc {
   LinkedPc at(String host, int port) => LinkedPc(name: name, host: host, port: port, token: token);
 
   Map<String, dynamic> toJson() => {'name': name, 'host': host, 'port': port, 'token': token};
-  factory LinkedPc.fromJson(Map<String, dynamic> j) => LinkedPc(name: j['name'] as String, host: j['host'] as String, port: j['port'] as int, token: j['token'] as String);
+  factory LinkedPc.fromJson(Map<String, dynamic> j) =>
+      LinkedPc(name: j['name'] as String, host: j['host'] as String, port: j['port'] as int, token: j['token'] as String);
 }
 
 /// A lesson on the PC.
@@ -63,19 +64,20 @@ class RemoteLesson {
   bool get preparing => !ready && !failed;
 
   factory RemoteLesson.fromJson(Map<String, dynamic> j) => RemoteLesson(
-    id: j['id'] as String,
-    title: j['title'] as String,
-    status: j['status'] as String,
-    revision: j['revision'] as String?,
-    stage: j['stage'] as String?,
-    progress: (j['progress'] as num?)?.toDouble(),
-    error: j['error'] as String?,
-  );
+        id: j['id'] as String,
+        title: j['title'] as String,
+        status: j['status'] as String,
+        revision: j['revision'] as String?,
+        stage: j['stage'] as String?,
+        progress: (j['progress'] as num?)?.toDouble(),
+        error: j['error'] as String?,
+      );
 }
 
 const _quick = Duration(seconds: 4);
 
-Uri _uri(String host, int port, String path, [Map<String, String>? query]) => Uri(scheme: 'http', host: host, port: port, path: path, queryParameters: query);
+Uri _uri(String host, int port, String path, [Map<String, String>? query]) =>
+    Uri(scheme: 'http', host: host, port: port, path: path, queryParameters: query);
 
 Future<T> _guard<T>(Future<T> Function() f) async {
   try {
@@ -140,22 +142,22 @@ Future<List<FoundPc>> discoverPcs({Duration wait = const Duration(milliseconds: 
 
 /// Whether Echo answers at [host]; its name.
 Future<FoundPc> helloPc(String host, {int port = linkPort, HttpClient? http}) => _guard(() async {
-  final client = http ?? HttpClient();
-  final r = await (await client.getUrl(_uri(host, port, '/hello')).timeout(_quick)).close().timeout(_quick);
-  final j = await _readJson(r);
-  if (j['app'] != 'echo') throw const LinkException('not_echo', "That address isn't Echo.");
-  return FoundPc(j['name'] as String, host, port);
-});
+      final client = http ?? HttpClient();
+      final r = await (await client.getUrl(_uri(host, port, '/hello')).timeout(_quick)).close().timeout(_quick);
+      final j = await _readJson(r);
+      if (j['app'] != 'echo') throw const LinkException('not_echo', "That address isn't Echo.");
+      return FoundPc(j['name'] as String, host, port);
+    });
 
 /// Pairs with [pc] using the code it shows.
 Future<LinkedPc> pairPc(FoundPc pc, String code, String phoneName, {HttpClient? http}) => _guard(() async {
-  final client = http ?? HttpClient();
-  final req = await client.postUrl(_uri(pc.host, pc.port, '/pair')).timeout(_quick);
-  req.headers.contentType = ContentType.json;
-  req.write(jsonEncode({'code': code, 'name': phoneName}));
-  final j = await _readJson(await req.close().timeout(_quick));
-  return LinkedPc(name: j['name'] as String? ?? pc.name, host: pc.host, port: pc.port, token: j['token'] as String);
-});
+      final client = http ?? HttpClient();
+      final req = await client.postUrl(_uri(pc.host, pc.port, '/pair')).timeout(_quick);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({'code': code, 'name': phoneName}));
+      final j = await _readJson(await req.close().timeout(_quick));
+      return LinkedPc(name: j['name'] as String? ?? pc.name, host: pc.host, port: pc.port, token: j['token'] as String);
+    });
 
 class LinkClient {
   LinkClient(this.pc, {HttpClient? http}) : _http = http ?? (HttpClient()..connectionTimeout = _quick);
@@ -169,81 +171,79 @@ class LinkClient {
   }
 
   Future<List<RemoteLesson>> lessons() => _guard(() async {
-    final j = await _readJson(await (await _open('GET', '/lessons')).close().timeout(_quick));
-    return [for (final l in j['lessons'] as List) RemoteLesson.fromJson((l as Map).cast())];
-  });
+        final j = await _readJson(await (await _open('GET', '/lessons')).close().timeout(_quick));
+        return [for (final l in j['lessons'] as List) RemoteLesson.fromJson((l as Map).cast())];
+      });
 
   /// Copies lesson [id] to this phone. [onProgress] gets 0–1.
   Future<String> download(String id, EchoDatabase db, AppPaths paths, {void Function(double)? onProgress}) => _guard(() async {
-    final pack = LessonPack(await _readJson(await (await _open('GET', '/lessons/$id')).close().timeout(_quick)));
-    final total = PackFile.values.fold<int>(0, (s, f) => s + pack.bytesOf(f));
-    var done = 0;
-    for (final f in PackFile.values) {
-      final target = File(paths.absolute(pack.relativePathOf(f)));
-      final part = File('${target.path}.part');
-      await part.parent.create(recursive: true);
-      final r = await (await _open('GET', '/lessons/$id/${f.name}')).close();
-      if (r.statusCode >= 400) await _readJson(r);
-      final sink = part.openWrite();
-      var got = 0;
-      try {
-        await for (final chunk in r.timeout(const Duration(seconds: 30))) {
-          sink.add(chunk);
-          got += chunk.length;
-          done += chunk.length;
-          if (total > 0) onProgress?.call(done / total);
+        final pack = LessonPack(await _readJson(await (await _open('GET', '/lessons/$id')).close().timeout(_quick)));
+        final total = PackFile.values.fold<int>(0, (s, f) => s + pack.bytesOf(f));
+        var done = 0;
+        for (final f in PackFile.values) {
+          final target = File(paths.absolute(pack.relativePathOf(f)));
+          final part = File('${target.path}.part');
+          await part.parent.create(recursive: true);
+          final r = await (await _open('GET', '/lessons/$id/${f.name}')).close();
+          if (r.statusCode >= 400) await _readJson(r);
+          final sink = part.openWrite();
+          var got = 0;
+          try {
+            await for (final chunk in r.timeout(const Duration(seconds: 30))) {
+              sink.add(chunk);
+              got += chunk.length;
+              done += chunk.length;
+              if (total > 0) onProgress?.call(done / total);
+            }
+          } finally {
+            await sink.close();
+          }
+          if (got != pack.bytesOf(f)) {
+            await part.delete();
+            throw const LinkException('offline', 'The download from your PC stopped part-way. Try again.');
+          }
+          if (await target.exists()) await target.delete();
+          await part.rename(target.path);
         }
-      } finally {
-        await sink.close();
-      }
-      if (got != pack.bytesOf(f)) {
-        await part.delete();
-        throw const LinkException('offline', 'The download from your PC stopped part-way. Try again.');
-      }
-      if (await target.exists()) await target.delete();
-      await part.rename(target.path);
-    }
-    await applyPack(db, pack);
-    return pack.title;
-  });
+        await applyPack(db, pack);
+        return pack.title;
+      });
 
   /// The word check of a take, as take.analyze returns it.
   Future<Map<String, dynamic>> analyze(String path, String text) => _guard(() async {
-    final req = await _open('POST', '/analyze', {'text': text});
-    final file = File(path);
-    req.headers.contentType = ContentType('audio', 'wav');
-    req.contentLength = await file.length();
-    await req.addStream(file.openRead());
-    return _readJson(await req.close().timeout(const Duration(seconds: 60)));
-  });
+        final req = await _open('POST', '/analyze', {'text': text});
+        final file = File(path);
+        req.headers.contentType = ContentType('audio', 'wav');
+        req.contentLength = await file.length();
+        await req.addStream(file.openRead());
+        return _readJson(await req.close().timeout(const Duration(seconds: 60)));
+      });
 
   /// Sends a file for the PC to import; the new lesson's id.
   Future<String> upload(Stream<List<int>> data, int length, String name, {void Function(double)? onProgress}) => _guard(() async {
-    final req = await _open('POST', '/imports', {'name': name});
-    req.contentLength = length;
-    var sent = 0;
-    await req.addStream(
-      data.map((chunk) {
-        sent += chunk.length;
-        if (length > 0) onProgress?.call(sent / length);
-        return chunk;
-      }),
-    );
-    final j = await _readJson(await req.close().timeout(const Duration(minutes: 2)));
-    return j['lessonId'] as String;
-  });
+        final req = await _open('POST', '/imports', {'name': name});
+        req.contentLength = length;
+        var sent = 0;
+        await req.addStream(data.map((chunk) {
+          sent += chunk.length;
+          if (length > 0) onProgress?.call(sent / length);
+          return chunk;
+        }));
+        final j = await _readJson(await req.close().timeout(const Duration(minutes: 2)));
+        return j['lessonId'] as String;
+      });
 
   /// Sends an idiom set for the PC to voice; the lesson's id. With
   /// [lessonId], the PC edits that lesson and voices it again.
   Future<String> sendScript(Map<String, dynamic> set, {String? lessonId}) => _guard(() async {
-    final req = await _open('POST', '/scripts', {'lesson': ?lessonId});
-    final body = utf8.encode(jsonEncode(set));
-    req.headers.contentType = ContentType.json;
-    req.contentLength = body.length;
-    req.add(body);
-    final j = await _readJson(await req.close().timeout(const Duration(seconds: 30)));
-    return j['lessonId'] as String;
-  });
+        final req = await _open('POST', '/scripts', {'lesson': ?lessonId});
+        final body = utf8.encode(jsonEncode(set));
+        req.headers.contentType = ContentType.json;
+        req.contentLength = body.length;
+        req.add(body);
+        final j = await _readJson(await req.close().timeout(const Duration(seconds: 30)));
+        return j['lessonId'] as String;
+      });
 
   void close() => _http.close(force: true);
 }

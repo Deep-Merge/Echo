@@ -7,19 +7,31 @@ import 'tables.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(
-  tables: [Profiles, Lessons, Speakers, MediaItems, Revisions, Segments, FeatureTracks, Attempts, Comparisons, FeedbackItems, ReviewItems, PracticeSessions, Jobs, SentenceGroups, SavedSentences],
-)
+@DriftDatabase(tables: [
+  Profiles,
+  Lessons,
+  Speakers,
+  MediaItems,
+  Revisions,
+  Segments,
+  FeatureTracks,
+  Attempts,
+  Comparisons,
+  FeedbackItems,
+  ReviewItems,
+  PracticeSessions,
+  Jobs,
+  SentenceGroups,
+  SavedSentences,
+])
 class EchoDatabase extends _$EchoDatabase {
   EchoDatabase(super.e);
 
   /// The app database in %APPDATA%\dev.echo\echo\echo.sqlite.
-  factory EchoDatabase.open() => EchoDatabase(
-    driftDatabase(
-      name: 'echo',
-      native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
-    ),
-  );
+  factory EchoDatabase.open() => EchoDatabase(driftDatabase(
+        name: 'echo',
+        native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+      ));
 
   /// v2 (D3): segments.uncertain, segments.detail_json.
   /// v3: one feature track per media and kind (re-importing a file used to
@@ -32,39 +44,41 @@ class EchoDatabase extends _$EchoDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async {
-      await m.createAll();
-      await _createIndexes();
-    },
-    onUpgrade: (m, from, to) async {
-      if (from < 2) {
-        await m.addColumn(segments, segments.uncertain);
-        await m.addColumn(segments, segments.detailJson);
-        await customStatement('CREATE INDEX IF NOT EXISTS idx_segments_parent ON segments (parent_id)');
-      }
-      if (from < 3) {
-        await customStatement('DELETE FROM feature_tracks WHERE rowid NOT IN (SELECT MAX(rowid) FROM feature_tracks GROUP BY media_id, kind)');
-        await customStatement(_trackIndex);
-      }
-      if (from < 4) {
-        await m.createTable(sentenceGroups);
-        await m.createTable(savedSentences);
-        await customStatement(_savedIndex);
-      }
-      if (from < 5) {
-        await m.addColumn(attempts, attempts.sentenceKey);
-        await m.addColumn(attempts, attempts.wordFirst);
-        await m.addColumn(attempts, attempts.wordEnd);
-        await m.addColumn(attempts, attempts.analysisJson);
-        await customStatement(_takeIndex);
-        await _keyOldTakes();
-      }
-    },
-    beforeOpen: (details) async {
-      await customStatement('PRAGMA foreign_keys = ON');
-      await customStatement('PRAGMA journal_mode = WAL');
-    },
-  );
+        onCreate: (m) async {
+          await m.createAll();
+          await _createIndexes();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(segments, segments.uncertain);
+            await m.addColumn(segments, segments.detailJson);
+            await customStatement('CREATE INDEX IF NOT EXISTS idx_segments_parent ON segments (parent_id)');
+          }
+          if (from < 3) {
+            await customStatement(
+              'DELETE FROM feature_tracks WHERE rowid NOT IN (SELECT MAX(rowid) FROM feature_tracks GROUP BY media_id, kind)',
+            );
+            await customStatement(_trackIndex);
+          }
+          if (from < 4) {
+            await m.createTable(sentenceGroups);
+            await m.createTable(savedSentences);
+            await customStatement(_savedIndex);
+          }
+          if (from < 5) {
+            await m.addColumn(attempts, attempts.sentenceKey);
+            await m.addColumn(attempts, attempts.wordFirst);
+            await m.addColumn(attempts, attempts.wordEnd);
+            await m.addColumn(attempts, attempts.analysisJson);
+            await customStatement(_takeIndex);
+            await _keyOldTakes();
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          await customStatement('PRAGMA journal_mode = WAL');
+        },
+      );
 
   static const _takeIndex = 'CREATE INDEX IF NOT EXISTS idx_attempts_sentence ON attempts (sentence_key, created_at)';
   static const _savedIndex = 'CREATE INDEX IF NOT EXISTS idx_saved_sentences ON saved_sentences (group_id, created_at)';
@@ -107,7 +121,10 @@ class EchoDatabase extends _$EchoDatabase {
         first = g.indexOf(r.read<String>('seg'));
         end = g.lastIndexOf(r.read<String>('seg')) + 1;
       }
-      await customStatement('UPDATE attempts SET sentence_key = ?, word_first = ?, word_end = ? WHERE id = ?', [takeKey(lesson, ws.join(' ')), first, end, r.read<String>('id')]);
+      await customStatement(
+        'UPDATE attempts SET sentence_key = ?, word_first = ?, word_end = ? WHERE id = ?',
+        [takeKey(lesson, ws.join(' ')), first, end, r.read<String>('id')],
+      );
     }
   }
 

@@ -104,13 +104,21 @@ class Coaching {
   final List<Cue> matched;
 }
 
-double priority(Observation o, Goal goal, {Set<String> recurring = const {}}) => (_weights[goal]![o.dimension] ?? 0.5) * o.magnitude * o.confidence * (recurring.contains(o.kind) ? 1.25 : 1.0);
+double priority(Observation o, Goal goal, {Set<String> recurring = const {}}) =>
+    (_weights[goal]![o.dimension] ?? 0.5) * o.magnitude * o.confidence * (recurring.contains(o.kind) ? 1.25 : 1.0);
 
 /// Picks the cue for a take. [words] are the reference words' texts;
 /// [variant] rotates wording between attempts; [recurring] holds kinds seen
 /// in at least two sessions; [approximate] means the take's words were not
 /// recognised, so word-level advice is withheld.
-Coaching coach(Comparison c, {required List<String> words, Goal goal = Goal.meetings, Set<String> recurring = const {}, int variant = 0, bool approximate = false}) {
+Coaching coach(
+  Comparison c, {
+  required List<String> words,
+  Goal goal = Goal.meetings,
+  Set<String> recurring = const {},
+  int variant = 0,
+  bool approximate = false,
+}) {
   Cue whole(String kind, {Map<String, Object?> values = const {}, ReplayAction replay = ReplayAction.retry}) =>
       _cue(kind, Dimension.evidence, const [], words: words, values: values, variant: variant, replay: replay, confidence: 1)!;
 
@@ -122,10 +130,14 @@ Coaching coach(Comparison c, {required List<String> words, Goal goal = Goal.meet
     case Verdict.compared:
   }
 
-  bool covered(Observation o) => o.dimension == Dimension.content || o.dimension == Dimension.evidence || (c.dimensions[o.dimension]?.coverage ?? 0) >= minDimensionCoverage;
+  bool covered(Observation o) =>
+      o.dimension == Dimension.content ||
+      o.dimension == Dimension.evidence ||
+      (c.dimensions[o.dimension]?.coverage ?? 0) >= minDimensionCoverage;
 
   // Without verified words, only whole-phrase observations are supported.
-  bool supported(Observation o) => !approximate || (o.dimension != Dimension.content && (o.words.length > 1 || o.dimension == Dimension.range || o.dimension == Dimension.pace));
+  bool supported(Observation o) =>
+      !approximate || (o.dimension != Dimension.content && (o.words.length > 1 || o.dimension == Dimension.range || o.dimension == Dimension.pace));
 
   final candidates = [
     for (final o in c.observations)
@@ -148,7 +160,8 @@ Cue? fromObservation(Observation o, {required List<String> words, int variant = 
     _ => ReplayAction.original,
   };
   final kind = o.kind == 'slower' && o.values['pausesDiffer'] == true ? 'slower_pauses' : o.kind;
-  return _cue(kind, o.dimension, o.words, words: words, values: o.values, variant: variant, replay: replay, confidence: o.confidence, source: o);
+  return _cue(kind, o.dimension, o.words,
+      words: words, values: o.values, variant: variant, replay: replay, confidence: o.confidence, source: o);
 }
 
 List<Cue> _matches(Comparison c, List<String> words, int variant) {
@@ -156,25 +169,24 @@ List<Cue> _matches(Comparison c, List<String> words, int variant) {
   final positives = c.observations.where((o) => o.positive && o.confidence >= minCueConfidence).toList();
   // "Your voice lifted on X and settled on Y": a matched rise, then a matched fall at the end.
   final end = positives.where((o) => o.kind == 'ending_match' && o.values['ref'] == 'fall').firstOrNull;
-  final lift = end == null ? null : positives.where((o) => o.kind == 'match' && o.values['ref'] == 'rise' && o.words.single < end.words.single).lastOrNull;
+  final lift = end == null
+      ? null
+      : positives.where((o) => o.kind == 'match' && o.values['ref'] == 'rise' && o.words.single < end.words.single).lastOrNull;
   if (end != null && lift != null) {
-    final cue = _cue(
-      'lift_settle',
-      Dimension.melody,
-      [lift.words.single, end.words.single],
-      words: words,
-      values: {'lift': words[lift.words.single], 'settle': words[end.words.single]},
-      variant: variant,
-      replay: ReplayAction.retry,
-      confidence: end.confidence,
-      positive: true,
-      refSpan: (lift.refStartUs, end.refEndUs),
-    );
+    final cue = _cue('lift_settle', Dimension.melody, [lift.words.single, end.words.single],
+        words: words,
+        values: {'lift': words[lift.words.single], 'settle': words[end.words.single]},
+        variant: variant,
+        replay: ReplayAction.retry,
+        confidence: end.confidence,
+        positive: true,
+        refSpan: (lift.refStartUs, end.refEndUs));
     if (cue != null) out.add(cue);
   }
   for (final kind in ['ending_match', 'emphasis_match', 'shape_match']) {
     for (final o in positives.where((o) => o.kind == kind)) {
-      final cue = _cue(kind, o.dimension, o.words, words: words, values: o.values, variant: variant, replay: ReplayAction.retry, confidence: o.confidence, positive: true, source: o);
+      final cue = _cue(kind, o.dimension, o.words,
+          words: words, values: o.values, variant: variant, replay: ReplayAction.retry, confidence: o.confidence, positive: true, source: o);
       if (cue != null) out.add(cue);
     }
   }
@@ -227,10 +239,7 @@ Cue? _cue(
     return Cue(
       templateId: t.id,
       category: dimension,
-      words: [
-        for (final i in indices)
-          if (i >= 0 && i < words.length) bareWord(words[i]),
-      ],
+      words: [for (final i in indices) if (i >= 0 && i < words.length) bareWord(words[i])],
       refStartUs: refSpan?.$1 ?? source?.refStartUs ?? 0,
       refEndUs: refSpan?.$2 ?? source?.refEndUs ?? 0,
       takeStartUs: source?.takeStartUs,

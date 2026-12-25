@@ -55,16 +55,16 @@ class ProbedFile {
   const ProbedFile({required this.path, required this.bytes, this.duration, this.format, this.codec, this.hasVideo = false, this.sampleRate, this.channels, this.audioBitRate});
 
   factory ProbedFile.fromJson(String path, int bytes, Map<String, dynamic> j) => ProbedFile(
-    path: path,
-    bytes: bytes,
-    duration: (j['duration'] as num?)?.toDouble(),
-    format: j['format'] as String?,
-    codec: j['codec'] as String?,
-    hasVideo: j['has_video'] == true,
-    sampleRate: (j['sample_rate'] as num?)?.toInt(),
-    channels: (j['channels'] as num?)?.toInt(),
-    audioBitRate: (j['audio_bit_rate'] as num?)?.toInt(),
-  );
+        path: path,
+        bytes: bytes,
+        duration: (j['duration'] as num?)?.toDouble(),
+        format: j['format'] as String?,
+        codec: j['codec'] as String?,
+        hasVideo: j['has_video'] == true,
+        sampleRate: (j['sample_rate'] as num?)?.toInt(),
+        channels: (j['channels'] as num?)?.toInt(),
+        audioBitRate: (j['audio_bit_rate'] as num?)?.toInt(),
+      );
 
   final String path;
   final int bytes;
@@ -124,9 +124,9 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
   }
 
   Future<void> _pick() async {
-    final file = await openFile(
-      acceptedTypeGroups: const [XTypeGroup(label: 'Audio and video', extensions: importExtensions)],
-    );
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'Audio and video', extensions: importExtensions),
+    ]);
     if (file != null) await _choose(file.path);
   }
 
@@ -143,11 +143,8 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
     });
     try {
       if (!isImportable(path)) {
-        throw WorkerException(
-          'decode_failed',
-          'Echo can\'t open ${paths.extension(path).isEmpty ? 'this file' : '${paths.extension(path)} files'}.',
-          'Choose an audio or video file: ${importExtensions.take(8).join(', ')}…',
-        );
+        throw WorkerException('decode_failed', 'Echo can\'t open ${paths.extension(path).isEmpty ? 'this file' : '${paths.extension(path)} files'}.',
+            'Choose an audio or video file: ${importExtensions.take(8).join(', ')}…');
       }
       final bytes = await File(path).length();
       final worker = ref.read(workerClientProvider);
@@ -206,7 +203,10 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
     final echo = context.echo;
     final p = echo.palette;
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop(), const SingleActivator(LogicalKeyboardKey.enter, control: true): _start},
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop(),
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _start,
+      },
       child: Center(
         child: Material(
           type: MaterialType.transparency,
@@ -251,12 +251,14 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
                       child: switch (_tab) {
                         NewLessonTab.file => _fileTab(context),
                         NewLessonTab.script => _scriptTab(context),
-                        NewLessonTab.record => const _Later(icon: LucideIcons.mic, title: 'Recording a reference arrives in D4', message: 'For now, record with any app and import the file here.'),
+                        NewLessonTab.record => const _Later(
+                            icon: LucideIcons.mic,
+                            title: 'Recording a reference arrives in D4',
+                            message: 'For now, record with any app and import the file here.'),
                         NewLessonTab.pack => const _Later(
-                          icon: LucideIcons.package,
-                          title: '.echo packs arrive in D8',
-                          message: 'Exported lessons will open here with their audio, transcript and your takes.',
-                        ),
+                            icon: LucideIcons.package,
+                            title: '.echo packs arrive in D8',
+                            message: 'Exported lessons will open here with their audio, transcript and your takes.'),
                       },
                     ),
                   ),
@@ -281,8 +283,7 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
       child: EmptyState(
         icon: LucideIcons.quote,
         title: 'Idioms or a conversation',
-        message:
-            'An idiom set: phrases with their meaning and example sentences. A conversation: lines to role-play, '
+        message: 'An idiom set: phrases with their meaning and example sentences. A conversation: lines to role-play, '
             'each person in their own voice. Echo voices them offline in American English and makes them a lesson.',
         actions: [
           EchoButton(label: 'Make an idiom set', icon: LucideIcons.quote, variant: EchoButtonVariant.primary, onPressed: () => go(idiomSetPath)),
@@ -315,26 +316,18 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
             ),
             child: Row(
               children: [
-                Icon(
-                  _path == null
-                      ? LucideIcons.fileAudio
-                      : (_probe?.hasVideo ?? false)
-                      ? LucideIcons.fileVideo
-                      : LucideIcons.fileAudio,
-                  size: 28,
-                  color: p.reference,
-                ),
+                Icon(_path == null ? LucideIcons.fileAudio : (_probe?.hasVideo ?? false) ? LucideIcons.fileVideo : LucideIcons.fileAudio,
+                    size: 28, color: p.reference),
                 const SizedBox(width: Space.x4),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_path == null ? 'Choose an audio or video file' : paths.basename(_path!), style: echo.text.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(_path == null ? 'Choose an audio or video file' : paths.basename(_path!),
+                          style: echo.text.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 2),
-                      Text(
-                        _path == null ? 'Or drop it anywhere on the window. Up to 30 minutes works best.' : 'Click to choose a different file.',
-                        style: echo.text.caption.copyWith(color: p.textSecondary),
-                      ),
+                      Text(_path == null ? 'Or drop it anywhere on the window. Up to 30 minutes works best.' : 'Click to choose a different file.',
+                          style: echo.text.caption.copyWith(color: p.textSecondary)),
                     ],
                   ),
                 ),
@@ -345,17 +338,18 @@ class _NewLessonDialogState extends ConsumerState<NewLessonDialog> {
         if (_path != null) ...[
           const SizedBox(height: Space.x4),
           if (_probing)
-            Row(
-              children: [
-                SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.reference)),
-                const SizedBox(width: Space.x2),
-                Text('Reading the file…', style: echo.text.caption.copyWith(color: p.textSecondary)),
-              ],
-            )
+            Row(children: [
+              SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.reference)),
+              const SizedBox(width: Space.x2),
+              Text('Reading the file…', style: echo.text.caption.copyWith(color: p.textSecondary)),
+            ])
           else if (_error != null)
             _ErrorNote(error: _error!)
           else if (_probe != null) ...[
-            if (_existing != null) ...[_AlreadyImported(title: _existing!.title, onOpen: _openExisting), const SizedBox(height: Space.x3)],
+            if (_existing != null) ...[
+              _AlreadyImported(title: _existing!.title, onOpen: _openExisting),
+              const SizedBox(height: Space.x3),
+            ],
             _Facts(probe: _probe!, speed: speed),
             const SizedBox(height: Space.x4),
             EchoTextField(controller: _title, hint: 'Lesson title', icon: LucideIcons.type),
@@ -393,14 +387,11 @@ class _Facts extends StatelessWidget {
     final d = probe.duration;
     final facts = <(String, String)>[
       ('Length', d == null ? 'Unknown' : formatDuration(d)),
-      (
-        'Format',
-        [
-          paths.extension(probe.path).replaceFirst('.', '').toUpperCase(),
-          if (probe.codec != null) probe.codec!.toUpperCase(),
-          if (probe.hasVideo) 'video: only the sound is kept',
-        ].where((s) => s.isNotEmpty).join(' · '),
-      ),
+      ('Format', [
+        paths.extension(probe.path).replaceFirst('.', '').toUpperCase(),
+        if (probe.codec != null) probe.codec!.toUpperCase(),
+        if (probe.hasVideo) 'video: only the sound is kept',
+      ].where((s) => s.isNotEmpty).join(' · ')),
       ('Preparing takes', d == null ? 'Unknown' : 'about ${formatDuration(estimateSeconds(d, speed), rough: true)} on this PC'),
       ('Storage needed', formatBytes(probe.storageBytes)),
     ];
@@ -414,10 +405,7 @@ class _Facts extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 140,
-                    child: Text(k, style: echo.text.caption.copyWith(color: pal.textSecondary)),
-                  ),
+                  SizedBox(width: 140, child: Text(k, style: echo.text.caption.copyWith(color: pal.textSecondary))),
                   Expanded(child: Text(v, style: echo.text.body)),
                 ],
               ),
@@ -425,15 +413,11 @@ class _Facts extends StatelessWidget {
           if (d != null && d > 30 * 60)
             Padding(
               padding: const EdgeInsets.only(top: Space.x2),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.triangleAlert, size: 14, color: pal.caution),
-                  const SizedBox(width: Space.x2),
-                  Expanded(
-                    child: Text('Long recordings work, but practice is easier with clips under 30 minutes.', style: echo.text.caption.copyWith(color: pal.caution)),
-                  ),
-                ],
-              ),
+              child: Row(children: [
+                Icon(LucideIcons.triangleAlert, size: 14, color: pal.caution),
+                const SizedBox(width: Space.x2),
+                Expanded(child: Text('Long recordings work, but practice is easier with clips under 30 minutes.', style: echo.text.caption.copyWith(color: pal.caution))),
+              ]),
             ),
         ],
       ),
@@ -503,9 +487,9 @@ class _Later extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 220,
-    child: EmptyState(icon: icon, title: title, message: message),
-  );
+        height: 220,
+        child: EmptyState(icon: icon, title: title, message: message),
+      );
 }
 
 /// The chosen file already made a lesson: open that one instead.
@@ -525,17 +509,16 @@ class _AlreadyImported extends StatelessWidget {
         borderRadius: Radii.input,
         border: Border.all(color: p.caution.withValues(alpha: 0.4)),
       ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.copy, size: 16, color: p.caution),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Text('This file is already in your Library as \u201c$title\u201d.', style: echo.text.body.copyWith(color: p.textPrimary)),
-          ),
-          const SizedBox(width: Space.x2),
-          EchoButton(label: 'Open it', onPressed: onOpen),
-        ],
-      ),
+      child: Row(children: [
+        Icon(LucideIcons.copy, size: 16, color: p.caution),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Text('This file is already in your Library as \u201c$title\u201d.',
+              style: echo.text.body.copyWith(color: p.textPrimary)),
+        ),
+        const SizedBox(width: Space.x2),
+        EchoButton(label: 'Open it', onPressed: onOpen),
+      ]),
     );
   }
 }

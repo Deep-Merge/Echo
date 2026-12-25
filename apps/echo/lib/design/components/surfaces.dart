@@ -5,7 +5,13 @@ import '../tokens.dart';
 
 /// Card surface. Depth comes from tone, not shadows.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(Space.x5), this.tone, this.border = true});
+  const Panel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.x5),
+    this.tone,
+    this.border = true,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -41,7 +47,10 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Space.x3),
       child: Row(
         children: [
-          Semantics(header: true, child: Text(label.toUpperCase(), style: echo.text.overline)),
+          Semantics(
+            header: true,
+            child: Text(label.toUpperCase(), style: echo.text.overline),
+          ),
           const Spacer(),
           ?trailing,
         ],
@@ -53,7 +62,14 @@ class SectionHeader extends StatelessWidget {
 /// Designed empty state: soft dot-grid halo, icon, title, explanation and
 /// up to two actions.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.actions = const [], this.tone});
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.actions = const [],
+    this.tone,
+  });
 
   final IconData icon;
   final String title;
@@ -79,7 +95,12 @@ class EmptyState extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   Positioned.fill(
-                    child: DotGrid(color: accent.withValues(alpha: 0.35), spacing: 12, radius: 1.2, fade: DotGridFade.radial),
+                    child: DotGrid(
+                      color: accent.withValues(alpha: 0.35),
+                      spacing: 12,
+                      radius: 1.2,
+                      fade: DotGridFade.radial,
+                    ),
                   ),
                   Container(
                     width: 56,
@@ -97,8 +118,20 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: Space.x4),
             Text(title, style: echo.text.title, textAlign: TextAlign.center),
             const SizedBox(height: Space.x2),
-            Text(message, style: echo.text.bodySecondary, textAlign: TextAlign.center),
-            if (actions.isNotEmpty) ...[const SizedBox(height: Space.x5), Wrap(spacing: Space.x2, runSpacing: Space.x2, alignment: WrapAlignment.center, children: actions)],
+            Text(
+              message,
+              style: echo.text.bodySecondary,
+              textAlign: TextAlign.center,
+            ),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: Space.x5),
+              Wrap(
+                spacing: Space.x2,
+                runSpacing: Space.x2,
+                alignment: WrapAlignment.center,
+                children: actions,
+              ),
+            ],
           ],
         ),
       ),
@@ -111,7 +144,13 @@ enum DotGridFade { none, radial, top }
 /// Echo's signature texture: a quiet grid of dots. Used sparingly behind
 /// empty states, the welcome screen and the title bar wordmark.
 class DotGrid extends StatelessWidget {
-  const DotGrid({super.key, required this.color, this.spacing = 16, this.radius = 1, this.fade = DotGridFade.none});
+  const DotGrid({
+    super.key,
+    required this.color,
+    this.spacing = 16,
+    this.radius = 1,
+    this.fade = DotGridFade.none,
+  });
 
   final Color color;
   final double spacing;
@@ -119,7 +158,9 @@ class DotGrid extends StatelessWidget {
   final DotGridFade fade;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: CustomPaint(painter: _DotGridPainter(color, spacing, radius, fade)));
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(painter: _DotGridPainter(color, spacing, radius, fade)),
+  );
 }
 
 class _DotGridPainter extends CustomPainter {
@@ -153,5 +194,9 @@ class _DotGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DotGridPainter old) => old.color != color || old.spacing != spacing || old.radius != radius || old.fade != fade;
+  bool shouldRepaint(_DotGridPainter old) =>
+      old.color != color ||
+      old.spacing != spacing ||
+      old.radius != radius ||
+      old.fade != fade;
 }

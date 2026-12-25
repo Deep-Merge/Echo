@@ -40,7 +40,8 @@ class SettingsPage extends ConsumerWidget {
               _Row(
                 icon: LucideIcons.palette,
                 label: 'Theme',
-                description: 'Dark is tuned for long sessions; light for bright rooms.',
+                description:
+                    'Dark is tuned for long sessions; light for bright rooms.',
                 trailing: SegmentedControl<ThemePreference>(
                   segments: ThemePreference.values,
                   value: appearance.theme,
@@ -55,8 +56,13 @@ class SettingsPage extends ConsumerWidget {
               _Row(
                 icon: LucideIcons.footprints,
                 label: 'Reduce motion',
-                description: 'Replaces transitions with instant changes. Also follows the Windows setting.',
-                trailing: EchoSwitch(label: 'Reduce motion', value: appearance.reduceMotion, onChanged: notifier.setReduceMotion),
+                description:
+                    'Replaces transitions with instant changes. Also follows the Windows setting.',
+                trailing: EchoSwitch(
+                  label: 'Reduce motion',
+                  value: appearance.reduceMotion,
+                  onChanged: notifier.setReduceMotion,
+                ),
               ),
             ],
           ),
@@ -65,7 +71,11 @@ class SettingsPage extends ConsumerWidget {
           _Section(
             title: 'About',
             rows: [
-              const _Row(icon: LucideIcons.info, label: 'Echo', description: 'Version 0.1.0 · milestone D3'),
+              const _Row(
+                icon: LucideIcons.info,
+                label: 'Echo',
+                description: 'Version 0.1.0 · milestone D3',
+              ),
               _Row(
                 icon: LucideIcons.scroll,
                 label: 'Open-source licenses',
@@ -73,7 +83,11 @@ class SettingsPage extends ConsumerWidget {
                 trailing: EchoButton(
                   label: 'View',
                   size: EchoButtonSize.small,
-                  onPressed: () => showLicensePage(context: context, applicationName: 'Echo', applicationVersion: '0.1.0'),
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Echo',
+                    applicationVersion: '0.1.0',
+                  ),
                 ),
               ),
             ],
@@ -102,7 +116,15 @@ class _Section extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (final (i, r) in rows.indexed) ...[if (i > 0) Divider(height: 1, color: p.lineSubtle, indent: Space.x4 + 36), r],
+                for (final (i, r) in rows.indexed) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      color: p.lineSubtle,
+                      indent: Space.x4 + 36,
+                    ),
+                  r,
+                ],
               ],
             ),
           ),
@@ -113,7 +135,15 @@ class _Section extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.description, this.trailing, this.note, this.noteTone = Tone.caution, this.below});
+  const _Row({
+    required this.icon,
+    required this.label,
+    required this.description,
+    this.trailing,
+    this.note,
+    this.noteTone = Tone.caution,
+    this.below,
+  });
 
   final IconData icon;
   final String label;
@@ -150,7 +180,10 @@ class _Row extends StatelessWidget {
                     Text(label, style: echo.text.label),
                     const SizedBox(height: 2),
                     Text(description, style: echo.text.caption),
-                    if (note != null) ...[const SizedBox(height: 4), Text(note!, style: echo.text.caption.copyWith(color: noteColor))],
+                    if (note != null) ...[
+                      const SizedBox(height: 4),
+                      Text(note!, style: echo.text.caption.copyWith(color: noteColor)),
+                    ],
                   ],
                 ),
               ),
@@ -197,7 +230,10 @@ class _AudioSection extends ConsumerWidget {
 
     List<SelectOption<String?>> options(List<AudioDevice> devices, IconData icon) {
       final def = devices.where((d) => d.isDefault).firstOrNull;
-      return [SelectOption<String?>(null, 'Windows default', detail: def?.name, icon: icon), for (final d in devices) SelectOption<String?>(d.id, d.name, icon: icon)];
+      return [
+        SelectOption<String?>(null, 'Windows default', detail: def?.name, icon: icon),
+        for (final d in devices) SelectOption<String?>(d.id, d.name, icon: icon),
+      ];
     }
 
     return _Section(
@@ -321,7 +357,9 @@ class _MicCheckRowState extends ConsumerState<_MicCheckRow> with SingleTickerPro
     return _Row(
       icon: LucideIcons.audioLines,
       label: 'Microphone check',
-      description: _testing ? 'Speak normally. The bar should reach the middle without turning red.' : 'Shows your input level and how quiet the room is.',
+      description: _testing
+          ? 'Speak normally. The bar should reach the middle without turning red.'
+          : 'Shows your input level and how quiet the room is.',
       note: _error,
       noteTone: Tone.record,
       trailing: EchoButton(
@@ -339,7 +377,8 @@ class _MicCheckRowState extends ConsumerState<_MicCheckRow> with SingleTickerPro
                 const SizedBox(width: Space.x4),
                 SizedBox(
                   width: 72,
-                  child: Text('${_levelDb.clamp(-99, 0).toStringAsFixed(0)} dB', style: echo.text.mono, textAlign: TextAlign.right),
+                  child: Text('${_levelDb.clamp(-99, 0).toStringAsFixed(0)} dB',
+                      style: echo.text.mono, textAlign: TextAlign.right),
                 ),
                 const SizedBox(width: Space.x4),
                 Pill('$verdict · ${_floorDb.toStringAsFixed(0)} dB', tone: tone, dot: true),
@@ -370,12 +409,16 @@ class _LatencyRow extends ConsumerWidget {
       icon: LucideIcons.timer,
       label: 'Latency',
       description: description,
-      note: audio.calibrationMessage ?? (cal == null && !running ? 'Needs speakers: the microphone has to hear the clicks.' : null),
+      note: audio.calibrationMessage ??
+          (cal == null && !running ? 'Needs speakers: the microphone has to hear the clicks.' : null),
       noteTone: audio.calibrationStatus == CalibrationStatus.failed ? Tone.record : Tone.neutral,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (cal != null && !running) ...[Text('${cal.outputMs.toStringAsFixed(0)} ms', style: echo.text.mono), const SizedBox(width: Space.x3)],
+          if (cal != null && !running) ...[
+            Text('${cal.outputMs.toStringAsFixed(0)} ms', style: echo.text.mono),
+            const SizedBox(width: Space.x3),
+          ],
           EchoButton(
             label: running ? 'Measuring' : (cal == null ? 'Measure' : 'Measure again'),
             icon: LucideIcons.activity,

@@ -6,7 +6,6 @@ import 'package:echo/practice/overlay_mix.dart';
 import 'package:echo_native/echo_native.dart' show Slot;
 import 'package:path/path.dart' as p;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,10 +19,10 @@ final shallWeStart = FakeTake(
   (t) => t >= 0.6 && t < 0.9
       ? 130
       : t >= 0.9 && t < 1.05
-      ? 125
-      : t >= 1.05 && t < 1.5
-      ? 120 + 30 * (t - 1.05) / 0.45
-      : 0,
+          ? 125
+          : t >= 1.05 && t < 1.5
+              ? 120 + 30 * (t - 1.05) / 0.45
+              : 0,
 );
 
 StudioState studio(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));

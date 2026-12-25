@@ -6,19 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'coach_test.dart' show obs, words;
 
 Comparison measured(List<Observation> o, {bool emphasis = true, double speaking = 1.0, int takeMs = 300}) => Comparison(
-  verdict: Verdict.compared,
-  coverage: 0.9,
-  observations: o,
-  dimensions: {
-    Dimension.content: const DimensionResult(coverage: 1, confidence: 0.9, metrics: {'matched': 3, 'expected': 3}),
-    Dimension.melody: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'correlation': 0.9, 'wordsCompared': 3, 'wordsAgree': 3}),
-    Dimension.range: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'refSt': 8.0, 'takeSt': 7.0}),
-    if (emphasis) Dimension.emphasis: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'groups': 1, 'agree': 1}),
-    Dimension.rhythm: const DimensionResult(coverage: 0.9, confidence: 0.8),
-    Dimension.pauses: DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'boundaries': 1, 'refMs': 300, 'takeMs': takeMs}),
-    Dimension.pace: DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'speaking': speaking, 'articulation': speaking}),
-  },
-);
+      verdict: Verdict.compared,
+      coverage: 0.9,
+      observations: o,
+      dimensions: {
+        Dimension.content: const DimensionResult(coverage: 1, confidence: 0.9, metrics: {'matched': 3, 'expected': 3}),
+        Dimension.melody: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'correlation': 0.9, 'wordsCompared': 3, 'wordsAgree': 3}),
+        Dimension.range: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'refSt': 8.0, 'takeSt': 7.0}),
+        if (emphasis) Dimension.emphasis: const DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'groups': 1, 'agree': 1}),
+        Dimension.rhythm: const DimensionResult(coverage: 0.9, confidence: 0.8),
+        Dimension.pauses: DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'boundaries': 1, 'refMs': 300, 'takeMs': takeMs}),
+        Dimension.pace: DimensionResult(coverage: 0.9, confidence: 0.8, metrics: {'speaking': speaking, 'articulation': speaking}),
+      },
+    );
 
 void main() {
   test('a close take scores high on every aspect', () {
@@ -33,9 +33,7 @@ void main() {
   });
 
   test('an aspect the coach flags is never a full match, and is named weakest', () {
-    final c = measured([
-      obs(Dimension.melody, 'opposite', magnitude: 0.8, values: {'word': 'here', 'ref': 'fall', 'take': 'rise'}),
-    ]);
+    final c = measured([obs(Dimension.melody, 'opposite', magnitude: 0.8, values: {'word': 'here', 'ref': 'fall', 'take': 'rise'})]);
     final s = scoreTake(c, coach(c, words: words));
     expect(s[Aspect.intonation].issues, isNotEmpty);
     expect(s[Aspect.intonation].score!, lessThanOrEqualTo(0.85 - 0.25 * 0.8 + 1e-9));

@@ -40,11 +40,42 @@ class AppShell extends ConsumerWidget {
     }
 
     Future<void> openPalette() => showCommandPalette(context, [
-      for (final (i, d) in Destination.primary.indexed) PaletteCommand(title: d.label, subtitle: d.description, icon: d.icon, shortcut: 'Ctrl ${i + 1}', run: () => go(d)),
-      PaletteCommand(title: 'New lesson', subtitle: 'Import an audio or video file', icon: LucideIcons.plus, shortcut: 'Ctrl N', run: newLesson),
-      PaletteCommand(title: Destination.link.label, subtitle: Destination.link.description, icon: Destination.link.icon, run: () => go(Destination.link)),
-      PaletteCommand(title: 'Settings', subtitle: Destination.settings.description, icon: Destination.settings.icon, shortcut: 'Ctrl ,', run: () => go(Destination.settings)),
-      for (final d in Destination.lab) PaletteCommand(title: d.label, subtitle: d.description, icon: d.icon, group: 'Lab', run: () => go(d)),
+      for (final (i, d) in Destination.primary.indexed)
+        PaletteCommand(
+          title: d.label,
+          subtitle: d.description,
+          icon: d.icon,
+          shortcut: 'Ctrl ${i + 1}',
+          run: () => go(d),
+        ),
+      PaletteCommand(
+        title: 'New lesson',
+        subtitle: 'Import an audio or video file',
+        icon: LucideIcons.plus,
+        shortcut: 'Ctrl N',
+        run: newLesson,
+      ),
+      PaletteCommand(
+        title: Destination.link.label,
+        subtitle: Destination.link.description,
+        icon: Destination.link.icon,
+        run: () => go(Destination.link),
+      ),
+      PaletteCommand(
+        title: 'Settings',
+        subtitle: Destination.settings.description,
+        icon: Destination.settings.icon,
+        shortcut: 'Ctrl ,',
+        run: () => go(Destination.settings),
+      ),
+      for (final d in Destination.lab)
+        PaletteCommand(
+          title: d.label,
+          subtitle: d.description,
+          icon: d.icon,
+          group: 'Lab',
+          run: () => go(d),
+        ),
       for (final t in ThemePreference.values)
         PaletteCommand(
           title: 'Theme: ${t.name[0].toUpperCase()}${t.name.substring(1)}',
@@ -59,65 +90,82 @@ class AppShell extends ConsumerWidget {
     ]);
 
     if (context.compact) {
-      return DeviceWatcher(
-        child: MobileShell(location: location, current: current, onSelect: go, child: child),
-      );
+      return DeviceWatcher(child: MobileShell(location: location, current: current, onSelect: go, child: child));
     }
 
     return DeviceWatcher(
       child: FileDropZone(
-        onFile: newLesson,
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): openPalette,
-            const SingleActivator(LogicalKeyboardKey.keyN, control: true): newLesson,
-            const SingleActivator(LogicalKeyboardKey.comma, control: true): () => go(Destination.settings),
-            for (final (i, d) in Destination.primary.indexed) SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), control: true): () => go(d),
-          },
-          child: Focus(
-            autofocus: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: ColoredBox(
-                // Over Mica the base is slightly translucent so the wallpaper tint
-                // shows through; otherwise fully opaque.
-                color: EchoWindow.micaEnabled ? p.bgBase.withValues(alpha: p.isDark ? 0.78 : 0.70) : p.bgBase,
-                child: Column(
-                  children: [
-                    // Window chrome keeps its geometry: the 40 px title bar scales text
-                    // up to 125 %, the nav rail up to 150 %. Page content scales fully.
-                    MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.25,
-                      child: EchoTitleBar(current: current, onOpenPalette: openPalette),
+      onFile: newLesson,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              openPalette,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): newLesson,
+          const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+              go(Destination.settings),
+          for (final (i, d) in Destination.primary.indexed)
+            SingleActivator(
+              LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i),
+              control: true,
+            ): () =>
+                go(d),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: ColoredBox(
+              // Over Mica the base is slightly translucent so the wallpaper tint
+              // shows through; otherwise fully opaque.
+              color: EchoWindow.micaEnabled
+                  ? p.bgBase.withValues(alpha: p.isDark ? 0.78 : 0.70)
+                  : p.bgBase,
+              child: Column(
+                children: [
+                  // Window chrome keeps its geometry: the 40 px title bar scales text
+                  // up to 125 %, the nav rail up to 150 %. Page content scales fully.
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.25,
+                    child: EchoTitleBar(
+                      current: current,
+                      onOpenPalette: openPalette,
                     ),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          MediaQuery.withClampedTextScaling(
-                            maxScaleFactor: 1.5,
-                            child: NavRail(current: current, onSelect: go, expanded: expanded),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.5,
+                          child: NavRail(
+                            current: current,
+                            onSelect: go,
+                            expanded: expanded,
                           ),
-                          Expanded(
-                            child: Container(
-                              margin: const EdgeInsets.only(right: Space.x2, bottom: Space.x2),
-                              clipBehavior: Clip.antiAlias,
-                              decoration: BoxDecoration(
-                                color: p.bgRaised,
-                                borderRadius: Radii.dialog,
-                                border: Border.all(color: p.lineSubtle),
-                              ),
-                              child: child,
+                        ),
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.only(
+                              right: Space.x2,
+                              bottom: Space.x2,
                             ),
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: p.bgRaised,
+                              borderRadius: Radii.dialog,
+                              border: Border.all(color: p.lineSubtle),
+                            ),
+                            child: child,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }

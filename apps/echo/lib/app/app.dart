@@ -19,7 +19,9 @@ class EchoApp extends ConsumerStatefulWidget {
 }
 
 class _EchoAppState extends ConsumerState<EchoApp> with WidgetsBindingObserver {
-  late final GoRouter _router = buildRouter(initialLocation: widget.initialLocation);
+  late final GoRouter _router = buildRouter(
+    initialLocation: widget.initialLocation,
+  );
   bool? _appliedDark;
 
   @override
@@ -50,14 +52,22 @@ class _EchoAppState extends ConsumerState<EchoApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final appearance = ref.watch(appearanceProvider);
-    final platformDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    final platformDark =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+        Brightness.dark;
     final dark = switch (appearance.themeMode) {
       ThemeMode.dark => true,
       ThemeMode.light => false,
       ThemeMode.system => platformDark,
     };
     _syncWindowEffect(dark);
-    final reduceMotion = appearance.reduceMotion || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    final reduceMotion =
+        appearance.reduceMotion ||
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
 
     return MaterialApp.router(
       title: 'Echo',
@@ -65,7 +75,10 @@ class _EchoAppState extends ConsumerState<EchoApp> with WidgetsBindingObserver {
       routerConfig: _router,
       themeMode: appearance.themeMode,
       theme: buildEchoThemeData(EchoPalette.light, reduceMotion: reduceMotion),
-      darkTheme: buildEchoThemeData(EchoPalette.dark, reduceMotion: reduceMotion),
+      darkTheme: buildEchoThemeData(
+        EchoPalette.dark,
+        reduceMotion: reduceMotion,
+      ),
       themeAnimationDuration: reduceMotion ? Duration.zero : Motion.slow,
       themeAnimationCurve: Motion.standard,
     );

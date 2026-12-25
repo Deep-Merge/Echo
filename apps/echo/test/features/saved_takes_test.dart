@@ -15,22 +15,21 @@ import '../support/studio_support.dart';
 import 'sentence_groups_test.dart' show analyzer, settleIo;
 import 'studio_test.dart' show fallingMorning, key, pumpStudio, settleRound;
 
-StudioState studio(WidgetTester tester, String lessonId) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider(lessonId));
+StudioState studio(WidgetTester tester, String lessonId) =>
+    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider(lessonId));
 
 /// Opens [location] again on the same data, as after closing Echo.
 Future<void> reopen(WidgetTester tester, TestData data, String location) async {
   await unmountApp(tester);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        ...await appOverrides(data),
-        studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning)),
-        takeAnalyzerProvider.overrideWithValue((path, text) async => fallingMorning.content(text.split(' '))),
-        analyzer,
-      ],
-      child: EchoApp(initialLocation: location),
-    ),
-  );
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      ...await appOverrides(data),
+      studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning)),
+      takeAnalyzerProvider.overrideWithValue((path, text) async => fallingMorning.content(text.split(' '))),
+      analyzer,
+    ],
+    child: EchoApp(initialLocation: location),
+  ));
   await tester.pumpAndSettle();
 }
 
@@ -38,7 +37,13 @@ void main() {
   setUpAll(loadGoldenFonts);
 
   test('a take analysis is kept and read back', () {
-    const content = TakeAnalysis(durationUs: 2500000, text: 'good morning', approximate: true, heard: [], expected: [ExpectedWord('Good', WordOp.omit, null)]);
+    const content = TakeAnalysis(
+      durationUs: 2500000,
+      text: 'good morning',
+      approximate: true,
+      heard: [],
+      expected: [ExpectedWord('Good', WordOp.omit, null)],
+    );
     final back = TakeAnalysis.fromJson(content.toJson().cast<String, dynamic>());
     expect((back.durationUs, back.text, back.approximate, back.expected.single.op), (2500000, 'good morning', true, WordOp.omit));
   });

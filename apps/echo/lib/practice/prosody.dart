@@ -32,8 +32,14 @@ class SpokenWord {
 
 /// Frame tracks of one recording. Frame i is centred at [originUs] + i * [hopUs].
 class ProsodyTrack {
-  ProsodyTrack({required this.hopUs, required this.hz, required this.confidence, required this.intensityDb, required this.baselineHz, this.originUs = 0})
-    : assert(hz.length == confidence.length && hz.length == intensityDb.length);
+  ProsodyTrack({
+    required this.hopUs,
+    required this.hz,
+    required this.confidence,
+    required this.intensityDb,
+    required this.baselineHz,
+    this.originUs = 0,
+  }) : assert(hz.length == confidence.length && hz.length == intensityDb.length);
 
   final int hopUs;
   final Float32List hz;
@@ -68,9 +74,9 @@ class ProsodyTrack {
 
   /// Reliable (time, semitones) pairs in [startUs, endUs).
   List<(int, double)> reliablePoints(int startUs, int endUs) => [
-    for (final i in frames(startUs, endUs))
-      if (reliable(i)) (timeOf(i), semitones(i)),
-  ];
+        for (final i in frames(startUs, endUs))
+          if (reliable(i)) (timeOf(i), semitones(i)),
+      ];
 
   /// Voiced stretches as polylines of (time, semitones). Unvoiced frames end a
   /// run, so a drawn line never bridges a pause or a voiceless consonant.
@@ -90,10 +96,7 @@ class ProsodyTrack {
 
   /// Robust median pitch of a stretch, for a speaker without a stored baseline.
   static double medianHz(Float32List hz, Float32List confidence) {
-    final v = [
-      for (var i = 0; i < hz.length; i++)
-        if (hz[i] > 0 && confidence[i] >= minPitchConfidence) hz[i].toDouble(),
-    ];
+    final v = [for (var i = 0; i < hz.length; i++) if (hz[i] > 0 && confidence[i] >= minPitchConfidence) hz[i].toDouble()];
     return v.isEmpty ? double.nan : percentile(v, 50);
   }
 }

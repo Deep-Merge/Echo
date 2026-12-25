@@ -20,7 +20,11 @@ class MediaStore {
   MediaStore(this.paths);
   final AppPaths paths;
 
-  Future<StoredMedia> import(File source, {void Function(double fraction)? onProgress, bool Function()? isCancelled}) async {
+  Future<StoredMedia> import(
+    File source, {
+    void Function(double fraction)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
     final total = await source.length();
     await paths.media.create(recursive: true);
     final tmp = File(p.join(paths.media.path, '.import-${DateTime.now().microsecondsSinceEpoch}.part'));

@@ -8,9 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/golden_support.dart';
 import 'studio_test.dart' show key, pumpStudio;
 
-StudioController controller(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1').notifier);
+StudioController controller(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1').notifier);
 
-StudioState studio(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
+StudioState studio(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
 
 void main() {
   setUpAll(loadGoldenFonts);

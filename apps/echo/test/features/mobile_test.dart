@@ -23,12 +23,10 @@ void main() {
     tester.view.physicalSize = _phone;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [...await appOverrides(TestData()), isPhoneProvider.overrideWithValue(true)],
-        child: const EchoApp(initialLocation: '/today'),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(TestData()), isPhoneProvider.overrideWithValue(true)],
+      child: const EchoApp(initialLocation: '/today'),
+    ));
     await tester.pumpAndSettle();
     expect(find.byType(MobileNavBar), findsOneWidget);
     expect(find.byType(NavRail), findsNothing);
@@ -79,12 +77,10 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [...await appOverrides(TestData()), isPhoneProvider.overrideWithValue(true)],
-        child: const EchoApp(initialLocation: '/review'),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [...await appOverrides(TestData()), isPhoneProvider.overrideWithValue(true)],
+      child: const EchoApp(initialLocation: '/review'),
+    ));
     await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();

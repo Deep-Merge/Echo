@@ -40,12 +40,10 @@ class AssessmentPanel extends StatelessWidget {
     final t = take;
     final coach = CoachPanel(state: state, controller: controller, take: take);
     final children = <Widget>[
-      Row(
-        children: [
-          Expanded(child: Text('ASSESSMENT', style: echo.text.overline)),
-          ?coach._status(),
-        ],
-      ),
+      Row(children: [
+        Expanded(child: Text('ASSESSMENT', style: echo.text.overline)),
+        ?coach._status(),
+      ]),
       const SizedBox(height: Space.x4),
     ];
     if (state.busy || t == null) {
@@ -54,7 +52,10 @@ class AssessmentPanel extends StatelessWidget {
         Text(title, style: echo.text.displaySmall.copyWith(fontSize: 24, height: 1.25)),
         const SizedBox(height: Space.x2),
         Text(message, style: echo.text.bodySecondary),
-        if (state.notice != null && !state.busy) ...[const SizedBox(height: Space.x3), Text(state.notice!, style: echo.text.caption.copyWith(color: p.textSecondary))],
+        if (state.notice != null && !state.busy) ...[
+          const SizedBox(height: Space.x3),
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.textSecondary)),
+        ],
         const SizedBox(height: Space.x6),
         SectionHeader('After your take'),
         const SizedBox(height: Space.x3),
@@ -64,25 +65,42 @@ class AssessmentPanel extends StatelessWidget {
       final score = scoreTake(t.comparison, t.coaching, content: t.content);
       final cue = t.coaching.primary;
       final fixes = [if (!cue.positive) cue, ...t.coaching.more.where((q) => !q.positive)];
-      final good = [if (cue.positive) cue, ...t.coaching.matched.where((q) => q.observation != cue.observation)];
+      final good = [
+        if (cue.positive) cue,
+        ...t.coaching.matched.where((q) => q.observation != cue.observation),
+      ];
       children.addAll([
-        if (state.notice != null) ...[Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)), const SizedBox(height: Space.x3)],
+        if (state.notice != null) ...[
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
+          const SizedBox(height: Space.x3),
+        ],
         ScoreHero(score: score),
         const SizedBox(height: Space.x5),
         ScoreBreakdown(score: score),
-        if (t.content?.approximate ?? false) ...[const SizedBox(height: Space.x3), _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate.")],
-        for (final w in t.warnings) ...[const SizedBox(height: Space.x2), _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.')],
+        if (t.content?.approximate ?? false) ...[
+          const SizedBox(height: Space.x3),
+          _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
+        ],
+        for (final w in t.warnings) ...[
+          const SizedBox(height: Space.x2),
+          _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
+        ],
         const SizedBox(height: Space.x6),
         SectionHeader(cue.positive ? 'Next step' : 'Fix first'),
         const SizedBox(height: Space.x3),
         _CueCard(cue: cue, controller: controller, primary: true),
-        if (fixes.length > 1) ...[const SizedBox(height: Space.x6), SectionHeader('Also to fix'), for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false)],
-        if (good.isNotEmpty) ...[const SizedBox(height: Space.x6), SectionHeader('What you did well'), for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true)],
+        if (fixes.length > 1) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('Also to fix'),
+          for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false),
+        ],
+        if (good.isNotEmpty) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('What you did well'),
+          for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true),
+        ],
         const SizedBox(height: Space.x4),
-        _Expandable(
-          title: 'Evidence',
-          child: _Evidence(take: t, cue: cue),
-        ),
+        _Expandable(title: 'Evidence', child: _Evidence(take: t, cue: cue)),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
@@ -99,11 +117,11 @@ String cueLabel(Dimension d) {
 }
 
 Color _scoreColor(EchoPalette p, int? percent) => switch (percent) {
-  null => p.textTertiary,
-  >= 80 => p.success,
-  >= 60 => p.caution,
-  _ => p.learner,
-};
+      null => p.textTertiary,
+      >= 80 => p.success,
+      >= 60 => p.caution,
+      _ => p.learner,
+    };
 
 /// The overall match: a ring with the percentage, a word for it, and the
 /// strongest and weakest aspects.
@@ -118,26 +136,22 @@ class ScoreHero extends StatelessWidget {
     final pct = score.percent;
     final color = _scoreColor(p, pct);
     final extremes = score.extremes;
-    return Row(
-      children: [
-        ScoreRing(score: score),
-        const SizedBox(width: Space.x4),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('MATCH WITH THE ORIGINAL', style: echo.text.overline.copyWith(color: p.textTertiary)),
-              const SizedBox(height: Space.x1),
-              Text(score.band, style: echo.text.displaySmall.copyWith(fontSize: 21, height: 1.25, color: color)),
-              if (extremes != null) ...[
-                const SizedBox(height: Space.x1),
-                Text('Strongest: ${extremes.$1.label} · Weakest: ${extremes.$2.label}', style: echo.text.caption.copyWith(color: p.textSecondary)),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
+    return Row(children: [
+      ScoreRing(score: score),
+      const SizedBox(width: Space.x4),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('MATCH WITH THE ORIGINAL', style: echo.text.overline.copyWith(color: p.textTertiary)),
+          const SizedBox(height: Space.x1),
+          Text(score.band, style: echo.text.displaySmall.copyWith(fontSize: 21, height: 1.25, color: color)),
+          if (extremes != null) ...[
+            const SizedBox(height: Space.x1),
+            Text('Strongest: ${extremes.$1.label} · Weakest: ${extremes.$2.label}',
+                style: echo.text.caption.copyWith(color: p.textSecondary)),
+          ],
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -162,21 +176,10 @@ class ScoreRing extends StatelessWidget {
           child: Semantics(
             label: pct == null ? 'Not compared' : 'Match $pct percent',
             child: ExcludeSemantics(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: pct == null ? '–' : '$pct',
-                      style: echo.text.displaySmall.copyWith(fontSize: 28 * k, height: 1),
-                    ),
-                    if (pct != null)
-                      TextSpan(
-                        text: '%',
-                        style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 12 * k.clamp(0.85, 1.0)),
-                      ),
-                  ],
-                ),
-              ),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: pct == null ? '–' : '$pct', style: echo.text.displaySmall.copyWith(fontSize: 28 * k, height: 1)),
+                if (pct != null) TextSpan(text: '%', style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 12 * k.clamp(0.85, 1.0))),
+              ])),
             ),
           ),
         ),
@@ -194,28 +197,16 @@ class _RingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(stroke / 2);
-    canvas.drawArc(
-      rect,
-      0,
-      6.2832,
-      false,
-      Paint()
-        ..color = track
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke,
-    );
+    canvas.drawArc(rect, 0, 6.2832, false, Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke);
     if (value <= 0) return;
-    canvas.drawArc(
-      rect,
-      -1.5708,
-      6.2832 * value,
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = stroke,
-    );
+    canvas.drawArc(rect, -1.5708, 6.2832 * value, false, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke);
   }
 
   @override
@@ -236,68 +227,46 @@ class ScoreBreakdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    return Column(
-      children: [
-        for (final a in Aspect.values)
-          Builder(
-            builder: (context) {
-              final s = score?[a];
-              final pct = s?.percent;
-              final color = _scoreColor(p, pct);
-              final (verdict, verdictColor) = switch (s) {
-                null => (a.about, p.textTertiary),
-                AspectScore(issues: [final q, ...]) => (['Work on', ?_quote(q.words)].join(' '), p.learner),
-                AspectScore(score: null) => ('Not enough to judge in this take', p.textTertiary),
-                _ => ('Matched', p.success),
-              };
-              return Padding(
-                padding: const EdgeInsets.only(bottom: Space.x3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(a.label, style: echo.text.label.copyWith(color: score == null ? p.textSecondary : p.textPrimary)),
-                        const Spacer(),
-                        Text(pct == null ? '–' : '$pct%', style: echo.text.mono.copyWith(fontSize: 13, color: pct == null ? p.textTertiary : color)),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: Radii.pill,
-                      child: SizedBox(
-                        height: 6,
-                        child: LayoutBuilder(
-                          builder: (context, c) => Stack(
-                            children: [
-                              Positioned.fill(child: ColoredBox(color: p.surface3)),
-                              if (pct != null)
-                                Positioned(
-                                  left: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  width: c.maxWidth * pct / 100,
-                                  child: ColoredBox(color: color),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      verdict,
-                      style: echo.text.caption.copyWith(color: verdictColor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+    return Column(children: [
+      for (final a in Aspect.values)
+        Builder(builder: (context) {
+          final s = score?[a];
+          final pct = s?.percent;
+          final color = _scoreColor(p, pct);
+          final (verdict, verdictColor) = switch (s) {
+            null => (a.about, p.textTertiary),
+            AspectScore(issues: [final q, ...]) => (['Work on', ?_quote(q.words)].join(' '), p.learner),
+            AspectScore(score: null) => ('Not enough to judge in this take', p.textTertiary),
+            _ => ('Matched', p.success),
+          };
+          return Padding(
+            padding: const EdgeInsets.only(bottom: Space.x3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text(a.label, style: echo.text.label.copyWith(color: score == null ? p.textSecondary : p.textPrimary)),
+                const Spacer(),
+                Text(pct == null ? '–' : '$pct%', style: echo.text.mono.copyWith(fontSize: 13, color: pct == null ? p.textTertiary : color)),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: Radii.pill,
+                child: SizedBox(
+                  height: 6,
+                  child: LayoutBuilder(
+                    builder: (context, c) => Stack(children: [
+                      Positioned.fill(child: ColoredBox(color: p.surface3)),
+                      if (pct != null)
+                        Positioned(left: 0, top: 0, bottom: 0, width: c.maxWidth * pct / 100, child: ColoredBox(color: color)),
+                    ]),
+                  ),
                 ),
-              );
-            },
-          ),
-      ],
-    );
+              ),
+              const SizedBox(height: 4),
+              Text(verdict, style: echo.text.caption.copyWith(color: verdictColor), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          );
+        }),
+    ]);
   }
 }
 
@@ -315,34 +284,28 @@ class _Line extends StatelessWidget {
     final aspect = Aspect.of(cue.category);
     return Padding(
       padding: const EdgeInsets.only(top: Space.x3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(good ? LucideIcons.circleCheck : LucideIcons.circleAlert, size: 16, color: good ? p.success : p.learner),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(good ? LucideIcons.circleCheck : LucideIcons.circleAlert, size: 16, color: good ? p.success : p.learner),
+        ),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (aspect != null) Text(aspect.label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary, fontSize: 10)),
+            Text(cue.observation, style: echo.text.bodySecondary.copyWith(color: p.textPrimary)),
+            if (!good) Text(cue.exercise, style: echo.text.caption.copyWith(color: p.textSecondary)),
+          ]),
+        ),
+        if (cue.refEndUs > cue.refStartUs)
+          EchoIconButton(
+            icon: LucideIcons.volume2,
+            tooltip: cue.words.isEmpty ? 'Hear it in the original' : 'Hear ‘${cue.words.take(3).join(' ')}’ in the original',
+            size: 28,
+            iconSize: 15,
+            onPressed: () => controller.hearOriginal(cue),
           ),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (aspect != null) Text(aspect.label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary, fontSize: 10)),
-                Text(cue.observation, style: echo.text.bodySecondary.copyWith(color: p.textPrimary)),
-                if (!good) Text(cue.exercise, style: echo.text.caption.copyWith(color: p.textSecondary)),
-              ],
-            ),
-          ),
-          if (cue.refEndUs > cue.refStartUs)
-            EchoIconButton(
-              icon: LucideIcons.volume2,
-              tooltip: cue.words.isEmpty ? 'Hear it in the original' : 'Hear ‘${cue.words.take(3).join(' ')}’ in the original',
-              size: 28,
-              iconSize: 15,
-              onPressed: () => controller.hearOriginal(cue),
-            ),
-        ],
-      ),
+      ]),
     );
   }
 }
@@ -369,51 +332,59 @@ class CoachPanel extends StatelessWidget {
     return Panel(
       padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x4, Space.x4),
       tone: p.surface1,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (state.notice != null) ...[Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)), const SizedBox(height: Space.x3)],
-          ScoreHero(score: score),
-          const SizedBox(height: Space.x4),
-          _CueCard(cue: cue, controller: controller, primary: true),
-          if (t.content?.approximate ?? false) ...[
-            const SizedBox(height: Space.x3),
-            _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
-          ],
-          for (final w in t.warnings) ...[const SizedBox(height: Space.x2), _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.')],
-          const SizedBox(height: Space.x2),
-          _Expandable(
-            title: 'Details',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: Space.x2),
-                ScoreBreakdown(score: score),
-                if (fixes.length > 1) ...[const SizedBox(height: Space.x3), SectionHeader('Also to fix'), for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false)],
-                if (good.isNotEmpty) ...[const SizedBox(height: Space.x4), SectionHeader('What you did well'), for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true)],
-                const SizedBox(height: Space.x4),
-                SectionHeader('Evidence'),
-                _Evidence(take: t, cue: cue),
-              ],
-            ),
-          ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (state.notice != null) ...[
+          Text(state.notice!, style: echo.text.caption.copyWith(color: p.success)),
+          const SizedBox(height: Space.x3),
         ],
-      ),
+        ScoreHero(score: score),
+        const SizedBox(height: Space.x4),
+        _CueCard(cue: cue, controller: controller, primary: true),
+        if (t.content?.approximate ?? false) ...[
+          const SizedBox(height: Space.x3),
+          _Note(icon: LucideIcons.info, text: "I couldn't check the words in this take, so this comparison is approximate."),
+        ],
+        for (final w in t.warnings) ...[
+          const SizedBox(height: Space.x2),
+          _Note(icon: LucideIcons.triangleAlert, text: '$w during this take.'),
+        ],
+        const SizedBox(height: Space.x2),
+        _Expandable(
+          title: 'Details',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: Space.x2),
+            ScoreBreakdown(score: score),
+            if (fixes.length > 1) ...[
+              const SizedBox(height: Space.x3),
+              SectionHeader('Also to fix'),
+              for (final q in fixes.skip(1).take(4)) _Line(cue: q, controller: controller, good: false),
+            ],
+            if (good.isNotEmpty) ...[
+              const SizedBox(height: Space.x4),
+              SectionHeader('What you did well'),
+              for (final q in good.take(4)) _Line(cue: q, controller: controller, good: true),
+            ],
+            const SizedBox(height: Space.x4),
+            SectionHeader('Evidence'),
+            _Evidence(take: t, cue: cue),
+          ]),
+        ),
+      ]),
     );
   }
 
   (String, String) _guideText() => switch (state.phase) {
-    Phase.preview => ('Listen', 'Follow the melody. Your turn comes after the gap.'),
-    Phase.countdown => ('Get ready', 'Speak when the countdown ends.'),
-    Phase.capture => ('Speak now', 'Recording stops by itself when you finish. Press R to stop sooner.'),
-    Phase.checking => ('Comparing', 'Listening to your take and lining it up with the original.'),
-    _ => switch (state.mode) {
-      PracticeMode.listen => ('Listen first', 'Play the sentence, click any word to hear it, or drag across words to loop them.'),
-      PracticeMode.echo => ('Echo', 'Listen, then imitate. Press Enter to start.'),
-      PracticeMode.buildUp => ('Build up', 'Start with the last group and add one group at a time. Press Enter to start.'),
-      PracticeMode.blindRecall => ('Blind recall', 'Say the line from memory; words and melody appear after your take. Press Enter to start.'),
-    },
-  };
+      Phase.preview => ('Listen', 'Follow the melody. Your turn comes after the gap.'),
+      Phase.countdown => ('Get ready', 'Speak when the countdown ends.'),
+      Phase.capture => ('Speak now', 'Recording stops by itself when you finish. Press R to stop sooner.'),
+      Phase.checking => ('Comparing', 'Listening to your take and lining it up with the original.'),
+      _ => switch (state.mode) {
+          PracticeMode.listen => ('Listen first', 'Play the sentence, click any word to hear it, or drag across words to loop them.'),
+          PracticeMode.echo => ('Echo', 'Listen, then imitate. Press Enter to start.'),
+          PracticeMode.buildUp => ('Build up', 'Start with the last group and add one group at a time. Press Enter to start.'),
+          PracticeMode.blindRecall => ('Blind recall', 'Say the line from memory; words and melody appear after your take. Press Enter to start.'),
+        },
+      };
 
   /// No take yet, or a round in progress: one calm line.
   Widget _guide(BuildContext context) {
@@ -438,14 +409,14 @@ class CoachPanel extends StatelessWidget {
   }
 
   Widget? _status() => switch (state.phase) {
-    Phase.preview => const Pill('Listening', tone: Tone.reference, dot: true),
-    Phase.countdown => Pill('Get ready · ${state.countdown}', tone: Tone.learner, dot: true),
-    Phase.capture => const Pill('Recording', tone: Tone.record, dot: true),
-    Phase.checking => const Pill('Comparing', tone: Tone.learner, dot: true),
-    _ when state.loadingAudio => const Pill('Loading audio', tone: Tone.reference, dot: true),
-    _ when take?.comparison.verdict == Verdict.insufficientEvidence => const Pill('Not enough to compare', tone: Tone.caution),
-    _ => null,
-  };
+        Phase.preview => const Pill('Listening', tone: Tone.reference, dot: true),
+        Phase.countdown => Pill('Get ready · ${state.countdown}', tone: Tone.learner, dot: true),
+        Phase.capture => const Pill('Recording', tone: Tone.record, dot: true),
+        Phase.checking => const Pill('Comparing', tone: Tone.learner, dot: true),
+        _ when state.loadingAudio => const Pill('Loading audio', tone: Tone.reference, dot: true),
+        _ when take?.comparison.verdict == Verdict.insufficientEvidence => const Pill('Not enough to compare', tone: Tone.caution),
+        _ => null,
+      };
 }
 
 class _CueCard extends StatelessWidget {
@@ -469,16 +440,13 @@ class _CueCard extends StatelessWidget {
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Pill(cueLabel(cue.category), tone: tone, dot: true),
-                const SizedBox(height: Space.x2),
-                Text(cue.observation, style: echo.text.displaySmall.copyWith(fontSize: 22, height: 1.3)),
-                const SizedBox(height: Space.x1),
-                Text(cue.exercise, style: echo.text.bodySecondary),
-              ],
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Pill(cueLabel(cue.category), tone: tone, dot: true),
+              const SizedBox(height: Space.x2),
+              Text(cue.observation, style: echo.text.displaySmall.copyWith(fontSize: 22, height: 1.3)),
+              const SizedBox(height: Space.x1),
+              Text(cue.exercise, style: echo.text.bodySecondary),
+            ]),
           ),
           _Listen(cue: cue, controller: controller, canHearMine: canHearMine),
         ],
@@ -487,20 +455,23 @@ class _CueCard extends StatelessWidget {
     return Panel(
       padding: const EdgeInsets.all(Space.x4),
       tone: p.bgRaised,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Pill(cueLabel(cue.category), tone: tone, dot: true),
-          const SizedBox(height: Space.x3),
-          Text(cue.observation, style: echo.text.body),
-          const SizedBox(height: Space.x2),
-          Text(cue.exercise, style: echo.text.bodySecondary),
-          Padding(
-            padding: const EdgeInsets.only(top: Space.x2),
-            child: EchoButton(label: 'Hear it', icon: LucideIcons.volume2, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: () => controller.hearOriginal(cue)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Pill(cueLabel(cue.category), tone: tone, dot: true),
+        const SizedBox(height: Space.x3),
+        Text(cue.observation, style: echo.text.body),
+        const SizedBox(height: Space.x2),
+        Text(cue.exercise, style: echo.text.bodySecondary),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.x2),
+          child: EchoButton(
+            label: 'Hear it',
+            icon: LucideIcons.volume2,
+            size: EchoButtonSize.small,
+            variant: EchoButtonVariant.ghost,
+            onPressed: () => controller.hearOriginal(cue),
           ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 }
@@ -519,47 +490,71 @@ class _Listen extends StatelessWidget {
     final spot = cue.words.isEmpty || cue.refEndUs <= cue.refStartUs
         ? null
         : cue.words.length <= 3
-        ? cue.words.join(' ')
-        : '${cue.words.first} … ${cue.words.last}';
+            ? cue.words.join(' ')
+            : '${cue.words.first} … ${cue.words.last}';
     Widget row(String label, List<Widget> buttons) => Wrap(
-      spacing: Space.x2,
-      runSpacing: Space.x2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: context.scaled(92),
-          child: Text(label, style: echo.text.caption, overflow: TextOverflow.ellipsis),
-        ),
-        ...buttons,
-      ],
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (spot != null) ...[
-          row('Just ‘$spot’', [
-            EchoButton(label: 'Original', icon: LucideIcons.volume2, size: EchoButtonSize.small, tooltip: 'Hear ‘$spot’ from the original', onPressed: () => controller.hearOriginal(cue)),
-            if (canHearMine) EchoButton(label: 'Mine', icon: LucideIcons.mic, size: EchoButtonSize.small, tooltip: 'Hear ‘$spot’ from your take', onPressed: () => controller.hearMine(cue)),
-            if (cue.replay == ReplayAction.compare && canHearMine)
-              EchoButton(label: 'Both', icon: LucideIcons.arrowLeftRight, size: EchoButtonSize.small, tooltip: 'Original, then yours', onPressed: () => controller.hearBoth(cue)),
-          ]),
-          const SizedBox(height: Space.x2),
-        ],
-        row('Whole line', [
-          EchoButton(label: 'Original', icon: LucideIcons.volume2, size: EchoButtonSize.small, tooltip: 'Hear the whole line from the original', onPressed: () => controller.hearWhole(mine: false)),
-          EchoButton(label: 'Mine', icon: LucideIcons.mic, size: EchoButtonSize.small, tooltip: 'Hear your whole take', onPressed: () => controller.hearWhole(mine: true)),
+          spacing: Space.x2,
+          runSpacing: Space.x2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(width: context.scaled(92), child: Text(label, style: echo.text.caption, overflow: TextOverflow.ellipsis)),
+            ...buttons,
+          ],
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (spot != null) ...[
+        row('Just ‘$spot’', [
+          EchoButton(
+            label: 'Original',
+            icon: LucideIcons.volume2,
+            size: EchoButtonSize.small,
+            tooltip: 'Hear ‘$spot’ from the original',
+            onPressed: () => controller.hearOriginal(cue),
+          ),
+          if (canHearMine)
+            EchoButton(
+              label: 'Mine',
+              icon: LucideIcons.mic,
+              size: EchoButtonSize.small,
+              tooltip: 'Hear ‘$spot’ from your take',
+              onPressed: () => controller.hearMine(cue),
+            ),
+          if (cue.replay == ReplayAction.compare && canHearMine)
+            EchoButton(
+              label: 'Both',
+              icon: LucideIcons.arrowLeftRight,
+              size: EchoButtonSize.small,
+              tooltip: 'Original, then yours',
+              onPressed: () => controller.hearBoth(cue),
+            ),
         ]),
-        const SizedBox(height: Space.x3),
-        EchoButton(
-          label: cue.replay == ReplayAction.recordPart ? 'Record again' : 'Try again',
-          icon: LucideIcons.rotateCcw,
-          variant: EchoButtonVariant.learner,
-          shortcut: 'Enter',
-          onPressed: controller.start,
-        ),
+        const SizedBox(height: Space.x2),
       ],
-    );
+      row('Whole line', [
+        EchoButton(
+          label: 'Original',
+          icon: LucideIcons.volume2,
+          size: EchoButtonSize.small,
+          tooltip: 'Hear the whole line from the original',
+          onPressed: () => controller.hearWhole(mine: false),
+        ),
+        EchoButton(
+          label: 'Mine',
+          icon: LucideIcons.mic,
+          size: EchoButtonSize.small,
+          tooltip: 'Hear your whole take',
+          onPressed: () => controller.hearWhole(mine: true),
+        ),
+      ]),
+      const SizedBox(height: Space.x3),
+      EchoButton(
+        label: cue.replay == ReplayAction.recordPart ? 'Record again' : 'Try again',
+        icon: LucideIcons.rotateCcw,
+        variant: EchoButtonVariant.learner,
+        shortcut: 'Enter',
+        onPressed: controller.start,
+      ),
+    ]);
   }
 }
 
@@ -590,15 +585,10 @@ class _Evidence extends StatelessWidget {
         for (final (k, v) in lines)
           Padding(
             padding: const EdgeInsets.only(top: Space.x2),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 96, child: Text(k, style: echo.text.caption)),
-                Expanded(
-                  child: Text(v, style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
-                ),
-              ],
-            ),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 96, child: Text(k, style: echo.text.caption)),
+              Expanded(child: Text(v, style: echo.text.caption.copyWith(color: echo.palette.textSecondary))),
+            ]),
           ),
       ],
     );
@@ -626,16 +616,11 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final echo = context.echo;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: echo.palette.caution),
-        const SizedBox(width: Space.x2),
-        Expanded(
-          child: Text(text, style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
-        ),
-      ],
-    );
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 16, color: echo.palette.caution),
+      const SizedBox(width: Space.x2),
+      Expanded(child: Text(text, style: echo.text.caption.copyWith(color: echo.palette.textSecondary))),
+    ]);
   }
 }
 
@@ -654,25 +639,20 @@ class _ExpandableState extends State<_Expandable> {
   @override
   Widget build(BuildContext context) {
     final echo = context.echo;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Pressable(
-          onPressed: () => setState(() => _open = !_open),
-          semanticLabel: '${widget.title}, ${_open ? 'expanded' : 'collapsed'}',
-          builder: (context, s) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.x2),
-            child: Row(
-              children: [
-                Icon(_open ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 16, color: echo.palette.textSecondary),
-                const SizedBox(width: Space.x1),
-                Text(widget.title, style: echo.text.label.copyWith(color: s.hovered ? echo.palette.textPrimary : echo.palette.textSecondary)),
-              ],
-            ),
-          ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Pressable(
+        onPressed: () => setState(() => _open = !_open),
+        semanticLabel: '${widget.title}, ${_open ? 'expanded' : 'collapsed'}',
+        builder: (context, s) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.x2),
+          child: Row(children: [
+            Icon(_open ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 16, color: echo.palette.textSecondary),
+            const SizedBox(width: Space.x1),
+            Text(widget.title, style: echo.text.label.copyWith(color: s.hovered ? echo.palette.textPrimary : echo.palette.textSecondary)),
+          ]),
         ),
-        if (_open) widget.child,
-      ],
-    );
+      ),
+      if (_open) widget.child,
+    ]);
   }
 }

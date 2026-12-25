@@ -9,22 +9,22 @@ import 'package:path/path.dart' as p;
 /// A two-speaker, two-sentence lesson as the worker's `segment` stage writes it.
 Map<String, dynamic> sampleLesson() {
   Map<String, dynamic> word(String text, double s, double e, {bool uncertain = false, double asr = 0.98}) => {
-    'text': text,
-    'start': s,
-    'end': e,
-    'asr_probability': asr,
-    'align_score': -0.3,
-    'aligned': true,
-    'known': true,
-    'uncertain': uncertain,
-    'phones': [
-      {'phone': 'HH', 'start': s, 'end': (s + e) / 2},
-      {'phone': 'AY1', 'start': (s + e) / 2, 'end': e},
-    ],
-    'syllables': [
-      {'phones': 'HH AY1', 'start': s, 'end': e, 'stress': 1},
-    ],
-  };
+        'text': text,
+        'start': s,
+        'end': e,
+        'asr_probability': asr,
+        'align_score': -0.3,
+        'aligned': true,
+        'known': true,
+        'uncertain': uncertain,
+        'phones': [
+          {'phone': 'HH', 'start': s, 'end': (s + e) / 2},
+          {'phone': 'AY1', 'start': (s + e) / 2, 'end': e},
+        ],
+        'syllables': [
+          {'phones': 'HH AY1', 'start': s, 'end': e, 'stress': 1},
+        ],
+      };
   final words = [
     word('Good', 0.5, 0.8),
     word('morning,', 0.8, 1.3),
@@ -47,40 +47,18 @@ Map<String, dynamic> sampleLesson() {
     'speaker_method': 'wespeaker-resnet34',
     'sentences': [
       {
-        'start': 0.5,
-        'end': 2.0,
-        'speaker': 0,
-        'speaker_confidence': 0.8,
-        'text': 'Good morning, everyone.',
-        'words': [0, 3],
-        'needs_review': false,
+        'start': 0.5, 'end': 2.0, 'speaker': 0, 'speaker_confidence': 0.8, 'text': 'Good morning, everyone.',
+        'words': [0, 3], 'needs_review': false,
         'groups': [
-          {
-            'start': 0.5,
-            'end': 1.3,
-            'words': [0, 2],
-          },
-          {
-            'start': 1.4,
-            'end': 2.0,
-            'words': [2, 3],
-          },
+          {'start': 0.5, 'end': 1.3, 'words': [0, 2]},
+          {'start': 1.4, 'end': 2.0, 'words': [2, 3]},
         ],
       },
       {
-        'start': 3.0,
-        'end': 3.9,
-        'speaker': 1,
-        'speaker_confidence': 0.7,
-        'text': 'Shall we start?',
-        'words': [3, 6],
-        'needs_review': true,
+        'start': 3.0, 'end': 3.9, 'speaker': 1, 'speaker_confidence': 0.7, 'text': 'Shall we start?',
+        'words': [3, 6], 'needs_review': true,
         'groups': [
-          {
-            'start': 3.0,
-            'end': 3.9,
-            'words': [3, 6],
-          },
+          {'start': 3.0, 'end': 3.9, 'words': [3, 6]},
         ],
       },
     ],
@@ -108,9 +86,7 @@ Map<String, dynamic> sampleScriptLesson() {
   return {
     ...l,
     'asr_model': 'script',
-    'speakers': [
-      {'index': 0, 'label': 'Heart (synthetic)', 'synthetic': true, 'voice': 'af_heart'},
-    ],
+    'speakers': [{'index': 0, 'label': 'Heart (synthetic)', 'synthetic': true, 'voice': 'af_heart'}],
     'speaker_method': 'script',
     'needs_review': false,
     'uncertain_words': 0,
@@ -231,7 +207,14 @@ class ScriptedWorker implements WorkerTransport {
   static bool extractFails = false;
 
   /// What `media.probe` answers.
-  static Map<String, dynamic> probeResult = {'duration': 754.2, 'sample_rate': 44100, 'channels': 2, 'codec': 'aac', 'has_video': false, 'format': 'mov,mp4,m4a,3gp,3g2,mj2'};
+  static Map<String, dynamic> probeResult = {
+    'duration': 754.2,
+    'sample_rate': 44100,
+    'channels': 2,
+    'codec': 'aac',
+    'has_video': false,
+    'format': 'mov,mp4,m4a,3gp,3g2,mj2',
+  };
 
   void _emit(Map<String, dynamic> m) {
     if (!_out.isClosed) _out.add(jsonEncode(m));
@@ -256,10 +239,7 @@ class ScriptedWorker implements WorkerTransport {
     final params = (msg['params'] as Map?)?.cast<String, dynamic>() ?? {};
     if (msg['method'] == 'shutdown') return _die(0);
     if (msg['method'] == 'cancel') {
-      return _emit({
-        'id': params['id'],
-        'error': {'code': 'cancelled', 'message': 'Cancelled.'},
-      });
+      return _emit({'id': params['id'], 'error': {'code': 'cancelled', 'message': 'Cancelled.'}});
     }
     if (msg['method'] == 'models.list') {
       return _emit({
@@ -276,10 +256,7 @@ class ScriptedWorker implements WorkerTransport {
       calls.add('download $model');
       _emit({'id': id, 'event': 'progress', 'stage': 'download', 'fraction': 0.5});
       installedModels.add(model);
-      return _emit({
-        'id': id,
-        'result': {'id': model, 'state': 'installed'},
-      });
+      return _emit({'id': id, 'result': {'id': model, 'state': 'installed'}});
     }
     if (msg['method'] == 'models.remove') {
       installedModels.remove(params['model']);
@@ -287,18 +264,11 @@ class ScriptedWorker implements WorkerTransport {
     }
     if (msg['method'] == 'media.extract_audio') {
       calls.add('extract_audio');
-      if (extractFails)
-        return _emit({
-          'id': id,
-          'error': {'code': 'decode_failed', 'message': "Echo can't read this file."},
-        });
+      if (extractFails) return _emit({'id': id, 'error': {'code': 'decode_failed', 'message': "Echo can't read this file."}});
       // The "audio track": the first quarter of the file.
       final bytes = File(params['path'] as String).readAsBytesSync();
       File(params['dest'] as String).writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 4));
-      return _emit({
-        'id': id,
-        'result': {'path': params['dest'], 'bytes': bytes.length ~/ 4},
-      });
+      return _emit({'id': id, 'result': {'path': params['dest'], 'bytes': bytes.length ~/ 4}});
     }
     if (msg['method'] == 'media.probe') {
       calls.add('probe');
@@ -318,40 +288,22 @@ class ScriptedWorker implements WorkerTransport {
         lastScript = (params['script'] as Map).cast<String, dynamic>();
         File(p.join(dir.path, 'synth.wav')).writeAsBytesSync(List.generate(2048, (i) => (i * 7) % 256));
         write('script.json', {'voice': lastScript!['voice'], 'lines': []});
-        _emit({
-          'id': id,
-          'result': {'lines': 2, 'voice': lastScript!['voice']},
-        });
+        _emit({'id': id, 'result': {'lines': 2, 'voice': lastScript!['voice']}});
       case 'prepare':
         File(p.join(dir.path, 'audio.wav')).writeAsBytesSync([0, 1, 2]);
-        _emit({
-          'id': id,
-          'result': {'decoded_seconds': 4.5, 'channels': 2, 'sample_rate': 44100},
-        });
+        _emit({'id': id, 'result': {'decoded_seconds': 4.5, 'channels': 2, 'sample_rate': 44100}});
       case 'transcribe':
         write('transcript.json', {'model': 'whisper-small.en', 'segments': []});
-        _emit({
-          'id': id,
-          'result': {'segments': 2, 'words': 6},
-        });
+        _emit({'id': id, 'result': {'segments': 2, 'words': 6}});
       case 'align':
         write('aligned.json', {'sentences': [], 'words': []});
-        _emit({
-          'id': id,
-          'result': {'sentences': 2, 'words': 6},
-        });
+        _emit({'id': id, 'result': {'sentences': 2, 'words': 6}});
       case 'speakers':
         write('speakers.json', {'count': 2});
-        _emit({
-          'id': id,
-          'result': {'speakers': 2},
-        });
+        _emit({'id': id, 'result': {'speakers': 2}});
       case 'segment':
         write('lesson.json', !script ? sampleLesson() : (lastScript?['kind'] == 'conversation' ? sampleConversationLesson() : sampleScriptLesson()));
-        _emit({
-          'id': id,
-          'result': {'needs_review': true, 'sentences': 2},
-        });
+        _emit({'id': id, 'result': {'needs_review': true, 'sentences': 2}});
     }
   }
 }

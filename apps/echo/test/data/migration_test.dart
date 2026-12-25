@@ -31,9 +31,10 @@ void main() {
     final now = DateTime.utc(2026, 12, 17);
     await db.into(db.lessons).insert(LessonsCompanion.insert(id: 'l', title: 't', sourceType: 'audio', createdAt: now));
     await db.into(db.revisions).insert(RevisionsCompanion.insert(id: 'r', lessonId: 'l', pipelineVersion: 'p', createdAt: now));
-    await db
-        .into(db.segments)
-        .insert(SegmentsCompanion.insert(id: 's', revisionId: 'r', type: 'word', ordinal: 0, startUs: 0, endUs: 10, uncertain: const Value(true), detailJson: const Value('{"asr":0.4}')));
+    await db.into(db.segments).insert(SegmentsCompanion.insert(
+          id: 's', revisionId: 'r', type: 'word', ordinal: 0, startUs: 0, endUs: 10,
+          uncertain: const Value(true), detailJson: const Value('{"asr":0.4}'),
+        ));
     final s = await db.select(db.segments).getSingle();
     expect(s.uncertain, isTrue);
     expect(s.detailJson, '{"asr":0.4}');
@@ -49,9 +50,9 @@ void main() {
     final file = File(p.join(dir.path, 'echo.sqlite'));
     final fresh = EchoDatabase(NativeDatabase(file));
     final now = DateTime.utc(2026, 12, 17);
-    await fresh
-        .into(fresh.mediaItems)
-        .insert(MediaItemsCompanion.insert(id: 'm', relativePath: 'media/m.mka', checksum: 'm', durationUs: 1, channels: 1, sampleRate: 16000, origin: 'import', createdAt: now));
+    await fresh.into(fresh.mediaItems).insert(MediaItemsCompanion.insert(
+          id: 'm', relativePath: 'media/m.mka', checksum: 'm', durationUs: 1, channels: 1, sampleRate: 16000, origin: 'import', createdAt: now,
+        ));
     await fresh.close();
 
     // v2 had no unique index, and re-imports added a track each.
@@ -69,7 +70,9 @@ void main() {
     addTearDown(db.close);
     expect((await db.select(db.featureTracks).get()).map((t) => t.id), ['d'], reason: 'the newest kept');
     expect(
-      () => db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(id: 'e', mediaId: 'm', kind: 'pitch', extractorVersion: 'x', hopUs: 10000, cachePath: 'features/m.ecft')),
+      () => db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(
+            id: 'e', mediaId: 'm', kind: 'pitch', extractorVersion: 'x', hopUs: 10000, cachePath: 'features/m.ecft',
+          )),
       throwsA(isA<SqliteException>()),
       reason: 'a second track for the same file is refused',
     );
@@ -93,7 +96,9 @@ void main() {
     final now = DateTime.utc(2026, 12, 21);
     await db.into(db.lessons).insert(LessonsCompanion.insert(id: 'l', title: 't', sourceType: 'audio', createdAt: now));
     await db.into(db.sentenceGroups).insert(SentenceGroupsCompanion.insert(id: 'g', name: 'Idioms', createdAt: now));
-    await db.into(db.savedSentences).insert(SavedSentencesCompanion.insert(id: 's', groupId: 'g', lessonId: 'l', segmentId: 'x', sentenceText: 'Hello.', createdAt: now));
+    await db.into(db.savedSentences).insert(SavedSentencesCompanion.insert(
+          id: 's', groupId: 'g', lessonId: 'l', segmentId: 'x', sentenceText: 'Hello.', createdAt: now,
+        ));
     // Deleting the lesson takes its saved sentences with it.
     await db.delete(db.lessons).go();
     expect(await db.select(db.savedSentences).get(), isEmpty);
@@ -108,9 +113,9 @@ void main() {
     final now = DateTime.utc(2026, 12, 21);
     await fresh.into(fresh.lessons).insert(LessonsCompanion.insert(id: 'l', title: 't', sourceType: 'audio', createdAt: now));
     await fresh.into(fresh.revisions).insert(RevisionsCompanion.insert(id: 'r', lessonId: 'l', pipelineVersion: 'p', createdAt: now));
-    Future<void> seg(String id, String? parent, String type, int ordinal, [String text = '']) => fresh
-        .into(fresh.segments)
-        .insert(SegmentsCompanion.insert(id: id, revisionId: 'r', parentId: Value(parent), type: type, ordinal: ordinal, startUs: ordinal, endUs: ordinal + 10, segmentText: Value(text)));
+    Future<void> seg(String id, String? parent, String type, int ordinal, [String text = '']) => fresh.into(fresh.segments).insert(
+          SegmentsCompanion.insert(id: id, revisionId: 'r', parentId: Value(parent), type: type, ordinal: ordinal, startUs: ordinal, endUs: ordinal + 10, segmentText: Value(text)),
+        );
     await seg('s', null, 'sentence', 0);
     await seg('g0', 's', 'group', 0);
     await seg('w0', 'g0', 'word', 0, 'Good');

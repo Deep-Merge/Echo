@@ -46,28 +46,29 @@ double ttsSpeedOf(double? speed) {
 class Idiom {
   const Idiom({required this.phrase, this.meaning = '', this.examples = const []});
 
-  factory Idiom.fromJson(Map<String, dynamic> j) =>
-      Idiom(phrase: j['phrase'] as String? ?? '', meaning: j['meaning'] as String? ?? '', examples: [...(j['examples'] as List? ?? const []).cast<String>()]);
+  factory Idiom.fromJson(Map<String, dynamic> j) => Idiom(
+        phrase: j['phrase'] as String? ?? '',
+        meaning: j['meaning'] as String? ?? '',
+        examples: [...(j['examples'] as List? ?? const []).cast<String>()],
+      );
 
   final String phrase;
   final String meaning;
   final List<String> examples;
 
   Idiom trimmed() => Idiom(
-    phrase: _clean(phrase),
-    meaning: _clean(meaning),
-    examples: [
-      for (final e in examples)
-        if (_clean(e).isNotEmpty) _clean(e),
-    ],
-  );
+        phrase: _clean(phrase),
+        meaning: _clean(meaning),
+        examples: [for (final e in examples) if (_clean(e).isNotEmpty) _clean(e)],
+      );
 
   bool get isEmpty => phrase.trim().isEmpty && meaning.trim().isEmpty && examples.every((e) => e.trim().isEmpty);
 
   Map<String, dynamic> toJson() => {'phrase': phrase, 'meaning': meaning, 'examples': examples};
 
   @override
-  bool operator ==(Object other) => other is Idiom && other.phrase == phrase && other.meaning == meaning && listEquals(other.examples, examples);
+  bool operator ==(Object other) =>
+      other is Idiom && other.phrase == phrase && other.meaning == meaning && listEquals(other.examples, examples);
 
   @override
   int get hashCode => Object.hash(phrase, meaning, Object.hashAll(examples));
@@ -82,11 +83,11 @@ class IdiomSet implements LessonScript {
   const IdiomSet({required this.title, required this.idioms, this.voice = 'af_heart', this.speed = 1.0});
 
   factory IdiomSet.fromJson(Map<String, dynamic> j) => IdiomSet(
-    title: j['title'] as String? ?? '',
-    voice: j['voice'] as String? ?? ttsVoices.first.id,
-    speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
-    idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
-  );
+        title: j['title'] as String? ?? '',
+        voice: j['voice'] as String? ?? ttsVoices.first.id,
+        speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
+        idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
+      );
 
   @override
   final String title;
@@ -100,24 +101,21 @@ class IdiomSet implements LessonScript {
 
   @override
   Map<String, dynamic> toJson() => {
-    'kind': 'idioms',
-    'title': title,
-    'voice': voice,
-    'speed': speed,
-    'idioms': [for (final i in idioms) i.toJson()],
-  };
+        'kind': 'idioms',
+        'title': title,
+        'voice': voice,
+        'speed': speed,
+        'idioms': [for (final i in idioms) i.toJson()],
+      };
 
   /// The idioms with something to say, tidied; what is sent to the worker.
   @override
   IdiomSet tidy() => IdiomSet(
-    title: _clean(title),
-    voice: voice,
-    speed: speed,
-    idioms: [
-      for (final i in idioms)
-        if (!i.isEmpty) i.trimmed(),
-    ],
-  );
+        title: _clean(title),
+        voice: voice,
+        speed: speed,
+        idioms: [for (final i in idioms) if (!i.isEmpty) i.trimmed()],
+      );
 
   /// Lines the voice will say: each phrase, then its examples.
   @override
@@ -143,8 +141,9 @@ class IdiomSet implements LessonScript {
   /// The set in the paste format ([parseIdioms] reads it back).
   @override
   String toText() => [
-    for (final i in idioms) [i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}', ...i.examples].join('\n'),
-  ].join('\n\n');
+        for (final i in idioms)
+          [i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}', ...i.examples].join('\n'),
+      ].join('\n\n');
 }
 
 /// The worker's limits (tts.py), checked here first so the form can say so.
@@ -172,10 +171,7 @@ String _clean(String s) => s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).jo
 List<Idiom> parseIdioms(String text) {
   final lines = [for (final l in text.replaceAll('\r\n', '\n').split('\n')) _tidyLine(l)];
   final out = lines.any((l) => l != null && _isHeader(l)) ? _byHeaders(lines) : _byBlocks(lines);
-  return [
-    for (final i in out)
-      if (i.phrase.isNotEmpty) i.trimmed(),
-  ];
+  return [for (final i in out) if (i.phrase.isNotEmpty) i.trimmed()];
 }
 
 /// One pasted line without what chat apps put around it (bullets, bold,
@@ -312,10 +308,7 @@ String _key(String s) => s.toLowerCase().replaceAll(RegExp('[‘’`´]'), "'").
 /// it doesn't have (and a meaning, if it had none); the others are added.
 /// Empty cards make room. Returns the set and what changed.
 ({List<Idiom> idioms, int added, int examples}) mergeIdioms(List<Idiom> current, List<Idiom> pasted) {
-  final out = [
-    for (final i in current)
-      if (!i.isEmpty) i,
-  ];
+  final out = [for (final i in current) if (!i.isEmpty) i];
   var added = 0, examples = 0;
   for (final p in pasted) {
     final at = out.indexWhere((i) => _key(i.phrase) == _key(p.phrase));
@@ -327,12 +320,13 @@ String _key(String s) => s.toLowerCase().replaceAll(RegExp('[‘’`´]'), "'").
     }
     final have = out[at];
     final known = {for (final e in have.examples) _key(e)};
-    final fresh = [
-      for (final e in p.examples)
-        if (e.trim().isNotEmpty && known.add(_key(e))) e,
-    ];
+    final fresh = [for (final e in p.examples) if (e.trim().isNotEmpty && known.add(_key(e))) e];
     examples += fresh.length;
-    out[at] = Idiom(phrase: have.phrase, meaning: have.meaning.trim().isEmpty ? p.meaning : have.meaning, examples: [...have.examples.where((e) => e.trim().isNotEmpty), ...fresh]);
+    out[at] = Idiom(
+      phrase: have.phrase,
+      meaning: have.meaning.trim().isEmpty ? p.meaning : have.meaning,
+      examples: [...have.examples.where((e) => e.trim().isNotEmpty), ...fresh],
+    );
   }
   return (idioms: out, added: added, examples: examples);
 }
@@ -372,11 +366,16 @@ SentenceNote? noteOf(List<Idiom> idioms, String text) {
     final role = _key(idiom.phrase) == k
         ? NoteRole.idiom
         : idiom.examples.any((e) => _key(e) == k)
-        ? NoteRole.example
-        : null;
+            ? NoteRole.example
+            : null;
     if (role == null) continue;
     final meaning = idiom.meaning.trim().replaceAll(RegExp(r'\s+'), ' ');
-    return SentenceNote(idiom: i, role: role, phrase: idiom.phrase.trim().replaceAll(RegExp(r'\s+'), ' '), meaning: meaning.isEmpty ? null : meaning);
+    return SentenceNote(
+      idiom: i,
+      role: role,
+      phrase: idiom.phrase.trim().replaceAll(RegExp(r'\s+'), ' '),
+      meaning: meaning.isEmpty ? null : meaning,
+    );
   }
   return null;
 }
@@ -386,10 +385,7 @@ SentenceNote? noteOf(List<Idiom> idioms, String text) {
 /// when the phrase isn't there.
 Set<int> phraseSpan(List<String> words, String phrase) {
   String bare(String w) => w.toLowerCase().replaceAll(RegExp(r"[^a-z0-9']"), '');
-  final target = [
-    for (final t in phrase.split(RegExp(r'\s+')))
-      if (bare(t).isNotEmpty) bare(t),
-  ];
+  final target = [for (final t in phrase.split(RegExp(r'\s+'))) if (bare(t).isNotEmpty) bare(t)];
   final said = [for (final w in words) bare(w)];
   if (target.isEmpty) return const {};
   bool same(String w, String t) {

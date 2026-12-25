@@ -61,12 +61,12 @@ class Conversation implements LessonScript {
   const Conversation({required this.title, required this.speakers, required this.turns, this.idioms = const [], this.speed = 1.0});
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
-    title: j['title'] as String? ?? '',
-    speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
-    speakers: [for (final s in (j['speakers'] as List? ?? const [])) ConversationSpeaker.fromJson((s as Map).cast<String, dynamic>())],
-    turns: [for (final t in (j['turns'] as List? ?? const [])) ConversationTurn(speaker: ((t as Map)['speaker'] as num?)?.toInt() ?? 0, text: t['text'] as String? ?? '')],
-    idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
-  );
+        title: j['title'] as String? ?? '',
+        speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
+        speakers: [for (final s in (j['speakers'] as List? ?? const [])) ConversationSpeaker.fromJson((s as Map).cast<String, dynamic>())],
+        turns: [for (final t in (j['turns'] as List? ?? const [])) ConversationTurn(speaker: ((t as Map)['speaker'] as num?)?.toInt() ?? 0, text: t['text'] as String? ?? '')],
+        idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
+      );
 
   @override
   final String title;
@@ -89,17 +89,17 @@ class Conversation implements LessonScript {
 
   @override
   Map<String, dynamic> toJson() => {
-    'kind': 'conversation',
-    'title': title,
-    'speed': speed,
-    // The voice the learner imitates: the lesson's own.
-    'voice': speakers.isEmpty ? ttsVoices.first.id : speakers[me ?? 0].voice,
-    'speakers': [for (final s in speakers) s.toJson()],
-    'turns': [for (final t in turns) t.toJson()],
-    'idioms': [
-      for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
-    ],
-  };
+        'kind': 'conversation',
+        'title': title,
+        'speed': speed,
+        // The voice the learner imitates: the lesson's own.
+        'voice': speakers.isEmpty ? ttsVoices.first.id : speakers[me ?? 0].voice,
+        'speakers': [for (final s in speakers) s.toJson()],
+        'turns': [for (final t in turns) t.toJson()],
+        'idioms': [
+          for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
+        ],
+      };
 
   /// Tidied: blank lines and people with no lines dropped, idioms each once.
   @override
@@ -127,9 +127,9 @@ class Conversation implements LessonScript {
 
   /// Lines the learner says.
   List<ConversationTurn> get myTurns => [
-    for (final t in turns)
-      if (speakers[t.speaker].me) t,
-  ];
+        for (final t in turns)
+          if (speakers[t.speaker].me) t,
+      ];
 
   @override
   int get lineCount => turns.length;
@@ -159,16 +159,16 @@ class Conversation implements LessonScript {
 
   /// Idioms none of the learner's lines use.
   List<Idiom> get unused => [
-    for (final i in idioms)
-      if (!myTurns.any((t) => idiomsIn(t.text).contains(i))) i,
-  ];
+        for (final i in idioms)
+          if (!myTurns.any((t) => idiomsIn(t.text).contains(i))) i,
+      ];
 
   /// The conversation in the paste format ([parseConversation] reads it back).
   @override
   String toText() => [
-    for (final t in turns) '${speakers[t.speaker].name}: ${t.text}',
-    if (idioms.isNotEmpty) ...['', 'Idioms:', for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'],
-  ].join('\n');
+        for (final t in turns) '${speakers[t.speaker].name}: ${t.text}',
+        if (idioms.isNotEmpty) ...['', 'Idioms:', for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'],
+      ].join('\n');
 
   @override
   bool operator ==(Object other) =>
@@ -341,14 +341,14 @@ class TurnNote {
   final int parts;
 
   Map<String, dynamic> toJson() => {
-    'kind': 'turn',
-    'turn': turn,
-    'speaker': speaker,
-    'name': name,
-    'me': me,
-    if (parts > 1) ...{'part': part, 'parts': parts},
-    'idioms': [
-      for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
-    ],
-  };
+        'kind': 'turn',
+        'turn': turn,
+        'speaker': speaker,
+        'name': name,
+        'me': me,
+        if (parts > 1) ...{'part': part, 'parts': parts},
+        'idioms': [
+          for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
+        ],
+      };
 }

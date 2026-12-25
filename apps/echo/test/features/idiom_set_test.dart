@@ -41,42 +41,31 @@ class _Runner extends JobRunner {
   }
 }
 
-const _saved = IdiomSet(
-  title: 'Week 1',
-  voice: 'am_michael',
-  speed: 0.9,
-  idioms: [
-    Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
-  ],
-);
+const _saved = IdiomSet(title: 'Week 1', voice: 'am_michael', speed: 0.9, idioms: [
+  Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
+]);
 
 /// An idiom lesson as the PC keeps it: the lesson and the job with its set.
 Future<void> seedIdiomLesson(TestData d, {String id = 'L9'}) async {
   final now = DateTime.utc(2026, 12, 18);
   await d.db.into(d.db.lessons).insert(LessonsCompanion.insert(id: id, title: _saved.title, sourceType: 'script', status: const Value('ready'), createdAt: now));
-  await d.db
-      .into(d.db.jobs)
-      .insert(
-        JobsCompanion.insert(
-          id: 'J$id',
-          operation: importOperation,
-          inputHash: '',
-          pipelineVersion: pipelineVersion,
-          stage: 'done',
-          checkpointJson: Value(jsonEncode({'script': _saved.toJson(), 'done': <String>[]})),
-          lessonId: Value(id),
-          updatedAt: now,
-        ),
-      );
+  await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
+        id: 'J$id',
+        operation: importOperation,
+        inputHash: '',
+        pipelineVersion: pipelineVersion,
+        stage: 'done',
+        checkpointJson: Value(jsonEncode({'script': _saved.toJson(), 'done': <String>[]})),
+        lessonId: Value(id),
+        updatedAt: now,
+      ));
 }
 
 /// A phone paired with a PC; sets sent to it are recorded.
 class _PairedPhone extends PhoneLink {
   static final sent = <IdiomSet>[];
   @override
-  PhoneLinkState build() => const PhoneLinkState(
-    pc: LinkedPc(name: 'DESK-PC', host: '192.168.1.45', port: 47821, token: 't'),
-  );
+  PhoneLinkState build() => const PhoneLinkState(pc: LinkedPc(name: 'DESK-PC', host: '192.168.1.45', port: 47821, token: 't'));
   @override
   Future<void> sendScript(LessonScript set, {String? lessonId}) async => sent.add(set as IdiomSet);
 }
@@ -95,16 +84,14 @@ Future<void> pumpIdioms(
   addTearDown(tester.view.reset);
   final data = TestData();
   if (seed != null) await tester.runAsync(() => seed(data));
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        ...await appOverrides(data, theme: theme, prefs: prefs),
-        jobRunnerProvider.overrideWith(_Runner.new),
-        ...extra,
-      ],
-      child: EchoApp(initialLocation: location),
-    ),
-  );
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      ...await appOverrides(data, theme: theme, prefs: prefs),
+      jobRunnerProvider.overrideWith(_Runner.new),
+      ...extra,
+    ],
+    child: EchoApp(initialLocation: location),
+  ));
   await tester.pumpAndSettle();
 }
 
@@ -138,11 +125,7 @@ void main() {
       'voice': 'am_michael',
       'speed': 0.9,
       'idioms': [
-        {
-          'phrase': 'touch base',
-          'meaning': 'make brief contact',
-          'examples': ['Let’s touch base next week.', 'I’ll touch base on Friday.'],
-        },
+        {'phrase': 'touch base', 'meaning': 'make brief contact', 'examples': ['Let’s touch base next week.', 'I’ll touch base on Friday.']},
       ],
     });
     expect(find.text('Library'), findsWidgets, reason: 'back to the Library, where it is voiced');
@@ -173,11 +156,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final draft = prefs.getString('idioms.draft')!;
     expect((jsonDecode(draft) as Map)['idioms'], [
-      {
-        'phrase': 'touch base',
-        'meaning': '',
-        'examples': [''],
-      },
+      {'phrase': 'touch base', 'meaning': '', 'examples': ['']},
     ]);
     await unmountApp(tester);
 
@@ -200,7 +179,10 @@ void main() {
   });
 
   testWidgets('on the phone: the set goes to the PC to be voiced', (tester) async {
-    await pumpIdioms(tester, size: const Size(412, 915), extra: [isPhoneProvider.overrideWithValue(true), phoneLinkProvider.overrideWith(_PairedPhone.new)]);
+    await pumpIdioms(tester, size: const Size(412, 915), extra: [
+      isPhoneProvider.overrideWithValue(true),
+      phoneLinkProvider.overrideWith(_PairedPhone.new),
+    ]);
     await tester.enterText(field('Phrase of idiom 1'), 'touch base');
     // Done typing: the keyboard goes, so the field stops pulling itself into view.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -313,10 +295,8 @@ Let me know if you want more!''');
     await tester.pumpAndSettle();
 
     expect(tester.widget<EditableText>(field('Meaning of idiom 1')).controller.text, 'check in briefly');
-    expect(
-      tester.widget<EditableText>(field('Examples for idiom 1')).controller.text,
-      'My own one about touch base.\nI wanted to touch base about the next steps.\nI touched base with the team every Friday.',
-    );
+    expect(tester.widget<EditableText>(field('Examples for idiom 1')).controller.text,
+        'My own one about touch base.\nI wanted to touch base about the next steps.\nI touched base with the team every Friday.');
     expect(tester.widget<EditableText>(field('Phrase of idiom 2')).controller.text, 'loop in');
     expect(find.text('1 idiom and 3 examples added'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));

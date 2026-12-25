@@ -9,17 +9,25 @@ import 'worker_provider.dart';
 /// One downloadable model, as the worker's `models.list` reports it.
 @immutable
 class ModelInfo {
-  const ModelInfo({required this.id, required this.state, required this.bytes, required this.size, required this.license, required this.purpose, required this.role});
+  const ModelInfo({
+    required this.id,
+    required this.state,
+    required this.bytes,
+    required this.size,
+    required this.license,
+    required this.purpose,
+    required this.role,
+  });
 
   factory ModelInfo.fromJson(Map<String, dynamic> j) => ModelInfo(
-    id: j['id'] as String,
-    state: j['state'] as String,
-    bytes: (j['bytes'] as num?)?.toInt() ?? 0,
-    size: (j['size'] as num?)?.toInt() ?? 0,
-    license: j['license'] as String? ?? '',
-    purpose: j['purpose'] as String? ?? '',
-    role: j['role'] as String? ?? 'optional',
-  );
+        id: j['id'] as String,
+        state: j['state'] as String,
+        bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+        size: (j['size'] as num?)?.toInt() ?? 0,
+        license: j['license'] as String? ?? '',
+        purpose: j['purpose'] as String? ?? '',
+        role: j['role'] as String? ?? 'optional',
+      );
 
   final String id;
 
@@ -48,10 +56,7 @@ final modelsProvider = FutureProvider<List<ModelInfo>?>((ref) async {
       if (m['role'] != 'evaluation') ModelInfo.fromJson(m),
   ];
   // What import needs comes first; the registry order holds otherwise.
-  final required = [
-    for (final m in list)
-      if (m.required) m,
-  ];
+  final required = [for (final m in list) if (m.required) m];
   return [...required, ...list.where((m) => !m.required)];
 });
 

@@ -43,13 +43,9 @@ void main() {
   test('a failed load is tried again next time', () async {
     final a = File(p.join(dir.path, 'a.wav'))..writeAsBytesSync([1]);
     var tries = 0;
-    Future<void> load() => ReferenceSlot.load(
-      a.path,
-      loadFile: () async {
-        if (++tries == 1) throw StateError('decode failed');
-      },
-      stop: () {},
-    );
+    Future<void> load() => ReferenceSlot.load(a.path, loadFile: () async {
+          if (++tries == 1) throw StateError('decode failed');
+        }, stop: () {});
     await expectLater(load(), throwsStateError);
     await load();
     expect(tries, 2);

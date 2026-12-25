@@ -22,7 +22,13 @@ extension ToneColors on Tone {
 
 /// Small rounded label for status and tags. Always text, never color alone.
 class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, this.tone = Tone.neutral, this.icon, this.dot = false});
+  const Pill(
+    this.label, {
+    super.key,
+    this.tone = Tone.neutral,
+    this.icon,
+    this.dot = false,
+  });
 
   final String label;
   final Tone tone;
@@ -43,14 +49,20 @@ class Pill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (dot) ...[StatusDot(color: fg, size: 6), const SizedBox(width: 6)],
-          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 5),
+          ],
           // A long label ends in "…" when the pill has to fit a column.
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: echo.text.caption.copyWith(color: fg, fontWeight: FontWeight.w600),
+              style: echo.text.caption.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -62,7 +74,12 @@ class Pill extends StatelessWidget {
 /// A status dot. With [pulse] it breathes softly (used for live recording);
 /// reduce-motion turns the pulse into a steady dot.
 class StatusDot extends StatefulWidget {
-  const StatusDot({super.key, required this.color, this.size = 8, this.pulse = false});
+  const StatusDot({
+    super.key,
+    required this.color,
+    this.size = 8,
+    this.pulse = false,
+  });
 
   final Color color;
   final double size;
@@ -72,8 +89,12 @@ class StatusDot extends StatefulWidget {
   State<StatusDot> createState() => _StatusDotState();
 }
 
-class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+class _StatusDotState extends State<StatusDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
 
   @override
   void didChangeDependencies() {
@@ -124,7 +145,10 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
               Container(
                 width: s,
                 height: s,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color,
+                ),
               ),
             ],
           );
@@ -153,16 +177,26 @@ class Keycap extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(4)),
-        border: Border.all(color: onAccent ? p.onAccent.withValues(alpha: 0.3) : p.lineStrong),
+        border: Border.all(
+          color: onAccent ? p.onAccent.withValues(alpha: 0.3) : p.lineStrong,
+        ),
       ),
-      child: Text(keyLabel, style: echo.text.mono.copyWith(fontSize: 10.5, color: fg, height: 1)),
+      child: Text(
+        keyLabel,
+        style: echo.text.mono.copyWith(fontSize: 10.5, color: fg, height: 1),
+      ),
     );
   }
 }
 
 /// Horizontal input-level meter with a clipping zone.
 class LevelMeter extends StatelessWidget {
-  const LevelMeter({super.key, required this.level, this.tone = Tone.learner, this.height = 6});
+  const LevelMeter({
+    super.key,
+    required this.level,
+    this.tone = Tone.learner,
+    this.height = 6,
+  });
 
   /// 0..1 linear peak.
   final double level;
@@ -187,7 +221,10 @@ class LevelMeter extends StatelessWidget {
               Positioned.fill(child: ColoredBox(color: p.surface3)),
               FractionallySizedBox(
                 widthFactor: level.clamp(0.0, 1.0),
-                child: AnimatedContainer(duration: echo.motion(Motion.fast), color: fg),
+                child: AnimatedContainer(
+                  duration: echo.motion(Motion.fast),
+                  color: fg,
+                ),
               ),
             ],
           ),

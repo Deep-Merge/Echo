@@ -33,12 +33,10 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: await appOverrides(TestData()),
-        child: EchoApp(initialLocation: Destination.today.path),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: await appOverrides(TestData()),
+      child: EchoApp(initialLocation: Destination.today.path),
+    ));
     await tester.pumpAndSettle();
     final today = find.byType(TodayPage), settings = find.byType(SettingsPage);
     expect(opacityOf(tester, today), 1);
@@ -63,12 +61,10 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: await appOverrides(TestData()),
-        child: EchoApp(initialLocation: '${Destination.library.path}/none/edit'),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: await appOverrides(TestData()),
+      child: EchoApp(initialLocation: '${Destination.library.path}/none/edit'),
+    ));
     await tester.pumpAndSettle();
     final library = find.byType(LibraryPage), editor = find.byType(EditorPage);
     expect(opacityOf(tester, editor), 1);

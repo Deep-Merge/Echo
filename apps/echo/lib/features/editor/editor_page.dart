@@ -154,15 +154,10 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
     if (w == null) return;
     if (w.$1 == 0 && w.$2 == 0) return;
     final cut = doc.sentences[_s].groups[w.$1][w.$2].startUs;
-    _edit(
-      (d) {
-        final split = w.$2 > 0 ? d.splitGroup(_s, w.$1, w.$2) : d;
-        return split.splitSentence(_s, w.$2 > 0 ? w.$1 + 1 : w.$1);
-      },
-      cutUs: cut,
-      select: _s + 1,
-      word: (0, 0),
-    );
+    _edit((d) {
+      final split = w.$2 > 0 ? d.splitGroup(_s, w.$1, w.$2) : d;
+      return split.splitSentence(_s, w.$2 > 0 ? w.$1 + 1 : w.$1);
+    }, cutUs: cut, select: _s + 1, word: (0, 0));
   }
 
   void _removeWord() {
@@ -207,14 +202,20 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
     _player?.stop();
     final ok = await _ctl.save();
     if (!mounted || !ok) return;
-    EchoToast.show(context, retimed == 0 ? 'Saved as a new version' : 'Saved; re-timed $retimed ${retimed == 1 ? 'sentence' : 'sentences'}', icon: LucideIcons.check, tone: Tone.success);
+    EchoToast.show(
+      context,
+      retimed == 0 ? 'Saved as a new version' : 'Saved; re-timed $retimed ${retimed == 1 ? 'sentence' : 'sentences'}',
+      icon: LucideIcons.check,
+      tone: Tone.success,
+    );
   }
 
   Future<void> _history(EditorState st) async {
     final picked = await showRevisionHistory(context, ref, widget.lessonId);
     if (picked == null || picked == st.revisionId || !mounted) return;
     if (st.dirty) {
-      final ok = await showConfirm(context, title: 'Discard unsaved edits?', message: 'Restoring an older version replaces what you changed since the last save.', action: 'Discard and restore');
+      final ok = await showConfirm(context,
+          title: 'Discard unsaved edits?', message: 'Restoring an older version replaces what you changed since the last save.', action: 'Discard and restore');
       if (ok != true) return;
     }
     _player?.stop();
@@ -273,7 +274,12 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
           shortcut: 'Ctrl S',
           onPressed: st != null && st.dirty && !st.saving ? _save : null,
         ),
-        EchoButton(label: 'Practice', icon: LucideIcons.mic, variant: EchoButtonVariant.primary, onPressed: st != null && !st.saving && st.doc.sentences.isNotEmpty ? _practice : null),
+        EchoButton(
+          label: 'Practice',
+          icon: LucideIcons.mic,
+          variant: EchoButtonVariant.primary,
+          onPressed: st != null && !st.saving && st.doc.sentences.isNotEmpty ? _practice : null,
+        ),
       ],
       child: async.when(
         loading: () => const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
@@ -328,11 +334,7 @@ class _EditorPageState extends ConsumerState<EditorPage> with SingleTickerProvid
             const SizedBox(height: Space.x2),
             Container(
               height: 186,
-              decoration: BoxDecoration(
-                color: p.surface1,
-                borderRadius: Radii.card,
-                border: Border.all(color: p.lineSubtle),
-              ),
+              decoration: BoxDecoration(color: p.surface1, borderRadius: Radii.card, border: Border.all(color: p.lineSubtle)),
               clipBehavior: Clip.antiAlias,
               child: WaveformEditor(
                 doc: doc,
@@ -433,53 +435,40 @@ class _Overview extends StatelessWidget {
     final speakers = doc.speakerLabels.keys.toList();
     return SizedBox(
       height: 22,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          double x(int us) => us / math.max(1, total) * c.maxWidth;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: p.surface1, borderRadius: Radii.input),
-                ),
-              ),
-              for (final (i, s) in doc.sentences.indexed)
-                Positioned(
-                  left: x(s.startUs),
-                  width: math.max(3, x(s.endUs) - x(s.startUs) - 1),
-                  top: i == selected ? 0 : 4,
-                  bottom: i == selected ? 0 : 4,
-                  child: Tooltip(
-                    message: '${i + 1}. ${s.text}',
-                    waitDuration: const Duration(milliseconds: 400),
-                    child: GestureDetector(
-                      onTap: () => onSelect(i),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: (_speakerTones[math.max(0, speakers.indexOf(s.speakerId ?? '')) % _speakerTones.length].colors(context).$1).withValues(
-                              alpha: i == selected ? 1 : (s.uncertain || s.pendingText != null ? 0.75 : 0.4),
-                            ),
-                            borderRadius: const BorderRadius.all(Radius.circular(2)),
-                            border: s.uncertain ? Border.all(color: p.caution, width: 1.5) : null,
-                          ),
+      child: LayoutBuilder(builder: (context, c) {
+        double x(int us) => us / math.max(1, total) * c.maxWidth;
+        return Stack(
+          children: [
+            Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: p.surface1, borderRadius: Radii.input))),
+            for (final (i, s) in doc.sentences.indexed)
+              Positioned(
+                left: x(s.startUs),
+                width: math.max(3, x(s.endUs) - x(s.startUs) - 1),
+                top: i == selected ? 0 : 4,
+                bottom: i == selected ? 0 : 4,
+                child: Tooltip(
+                  message: '${i + 1}. ${s.text}',
+                  waitDuration: const Duration(milliseconds: 400),
+                  child: GestureDetector(
+                    onTap: () => onSelect(i),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: (_speakerTones[math.max(0, speakers.indexOf(s.speakerId ?? '')) % _speakerTones.length].colors(context).$1)
+                              .withValues(alpha: i == selected ? 1 : (s.uncertain || s.pendingText != null ? 0.75 : 0.4)),
+                          borderRadius: const BorderRadius.all(Radius.circular(2)),
+                          border: s.uncertain ? Border.all(color: p.caution, width: 1.5) : null,
                         ),
                       ),
                     ),
                   ),
                 ),
-              if (playheadUs != null)
-                Positioned(
-                  left: x(playheadUs!),
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 1.5, color: p.textPrimary),
-                ),
-            ],
-          );
-        },
-      ),
+              ),
+            if (playheadUs != null) Positioned(left: x(playheadUs!), top: 0, bottom: 0, child: Container(width: 1.5, color: p.textPrimary)),
+          ],
+        );
+      }),
     );
   }
 }
@@ -523,7 +512,8 @@ class _Toolbar extends StatelessWidget {
         EchoButton(label: 'Preview cut', icon: LucideIcons.headphones, size: EchoButtonSize.small, shortcut: 'P', onPressed: onPreview),
         if (selected != null) ...[
           EchoButton(label: 'Remove word', icon: LucideIcons.eraser, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: onRemove),
-          if (selected!.uncertain) EchoButton(label: 'Word is right', icon: LucideIcons.check, size: EchoButtonSize.small, shortcut: 'C', onPressed: onChecked),
+          if (selected!.uncertain)
+            EchoButton(label: 'Word is right', icon: LucideIcons.check, size: EchoButtonSize.small, shortcut: 'C', onPressed: onChecked),
         ],
         if (flagged > 0) ...[
           const SizedBox(width: Space.x2),
@@ -531,7 +521,10 @@ class _Toolbar extends StatelessWidget {
           EchoButton(label: 'All look right', size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: onAllChecked),
         ],
         if (selected != null)
-          Text('“${selected!.text}”  ${formatClock(selected!.startUs)}–${formatClock(selected!.endUs)}${_why(selected!)}', style: echo.text.caption.copyWith(color: p.textSecondary)),
+          Text(
+            '“${selected!.text}”  ${formatClock(selected!.startUs)}–${formatClock(selected!.endUs)}${_why(selected!)}',
+            style: echo.text.caption.copyWith(color: p.textSecondary),
+          ),
       ],
     );
   }
@@ -590,41 +583,33 @@ class _SentenceRow extends StatelessWidget {
     } else {
       for (var g = 0; g < s.groups.length; g++) {
         if (g > 0) {
-          words.add(
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Container(
-                width: 2,
-                height: 18,
-                decoration: BoxDecoration(color: p.reference.withValues(alpha: 0.7), borderRadius: Radii.pill),
-              ),
-            ),
-          );
+          words.add(Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Container(width: 2, height: 18, decoration: BoxDecoration(color: p.reference.withValues(alpha: 0.7), borderRadius: Radii.pill)),
+          ));
         }
         for (var w = 0; w < s.groups[g].length; w++) {
           final word = s.groups[g][w];
           final isSel = selectedWord == (g, w);
-          words.add(
-            GestureDetector(
-              onTap: () => onSelect((g, w)),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(color: isSel ? p.referenceSoft : null, borderRadius: const BorderRadius.all(Radius.circular(3))),
-                  child: Text(
-                    word.text,
-                    style: wordStyle.copyWith(
-                      decoration: word.uncertain ? TextDecoration.underline : null,
-                      decorationColor: p.caution,
-                      decorationStyle: TextDecorationStyle.wavy,
-                      decorationThickness: 1.6,
-                    ),
+          words.add(GestureDetector(
+            onTap: () => onSelect((g, w)),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(color: isSel ? p.referenceSoft : null, borderRadius: const BorderRadius.all(Radius.circular(3))),
+                child: Text(
+                  word.text,
+                  style: wordStyle.copyWith(
+                    decoration: word.uncertain ? TextDecoration.underline : null,
+                    decorationColor: p.caution,
+                    decorationStyle: TextDecorationStyle.wavy,
+                    decorationThickness: 1.6,
                   ),
                 ),
               ),
             ),
-          );
+          ));
         }
       }
     }
@@ -658,12 +643,16 @@ class _SentenceRow extends StatelessWidget {
                 width: 128,
                 child: Align(
                   alignment: Alignment.topLeft,
-                  child: _SpeakerChip(labels: doc.speakerLabels, current: s.speakerId, tone: tone, onPick: onSpeaker, onRename: onRenameSpeaker),
+                  child: _SpeakerChip(
+                    labels: doc.speakerLabels,
+                    current: s.speakerId,
+                    tone: tone,
+                    onPick: onSpeaker,
+                    onRename: onRenameSpeaker,
+                  ),
                 ),
               ),
-              Expanded(
-                child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, runSpacing: 2, children: words),
-              ),
+              Expanded(child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, runSpacing: 2, children: words)),
               const SizedBox(width: Space.x2),
               Opacity(
                 opacity: selected || st.hovered ? 1 : 0,
@@ -697,13 +686,7 @@ class _SpeakerChip extends StatelessWidget {
     final p = context.echo.palette;
     final label = labels[current] ?? 'Speaker';
     if (labels.length <= 1 && current != null) {
-      return Tooltip(
-        message: '$label · Rename speaker',
-        child: GestureDetector(
-          onTap: () => onRename(current!),
-          child: Pill(label, tone: tone, dot: true),
-        ),
-      );
+      return Tooltip(message: '$label · Rename speaker', child: GestureDetector(onTap: () => onRename(current!), child: Pill(label, tone: tone, dot: true)));
     }
     return MenuAnchor(
       style: MenuStyle(
@@ -766,22 +749,17 @@ Future<String?> showRevisionHistory(BuildContext context, WidgetRef ref, String 
           width: 360,
           margin: const EdgeInsets.all(Space.x3),
           padding: const EdgeInsets.all(Space.x5),
-          decoration: BoxDecoration(
-            color: echo.palette.bgRaised,
-            borderRadius: Radii.dialog,
-            border: Border.all(color: echo.palette.lineStrong),
-          ),
+          decoration: BoxDecoration(color: echo.palette.bgRaised, borderRadius: Radii.dialog, border: Border.all(color: echo.palette.lineStrong)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Version history', style: echo.text.heading)),
-                  EchoIconButton(icon: LucideIcons.x, tooltip: 'Close', onPressed: () => Navigator.of(ctx).pop()),
-                ],
-              ),
+              Row(children: [
+                Expanded(child: Text('Version history', style: echo.text.heading)),
+                EchoIconButton(icon: LucideIcons.x, tooltip: 'Close', onPressed: () => Navigator.of(ctx).pop()),
+              ]),
               const SizedBox(height: Space.x1),
-              Text('Every save is kept. Restoring makes an older version current; nothing is deleted.', style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
+              Text('Every save is kept. Restoring makes an older version current; nothing is deleted.',
+                  style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
               const SizedBox(height: Space.x4),
               Expanded(
                 child: FutureBuilder(
@@ -798,20 +776,18 @@ Future<String?> showRevisionHistory(BuildContext context, WidgetRef ref, String 
                         final time = TimeOfDay.fromDateTime(r.createdAt.toLocal()).format(ctx);
                         return Panel(
                           padding: const EdgeInsets.all(Space.x3),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(r.edited ? 'Edited' : 'Imported', style: echo.text.label),
-                                    Text('$when, $time · ${r.sentences} sentences', style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
-                                  ],
-                                ),
-                              ),
-                              if (r.active) const Pill('Current', tone: Tone.success) else EchoButton(label: 'Restore', size: EchoButtonSize.small, onPressed: () => Navigator.of(ctx).pop(r.id)),
-                            ],
-                          ),
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(r.edited ? 'Edited' : 'Imported', style: echo.text.label),
+                                Text('$when, $time · ${r.sentences} sentences', style: echo.text.caption.copyWith(color: echo.palette.textSecondary)),
+                              ]),
+                            ),
+                            if (r.active)
+                              const Pill('Current', tone: Tone.success)
+                            else
+                              EchoButton(label: 'Restore', size: EchoButtonSize.small, onPressed: () => Navigator.of(ctx).pop(r.id)),
+                          ]),
                         );
                       },
                     );

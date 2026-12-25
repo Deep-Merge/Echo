@@ -11,7 +11,15 @@ import '../../timeline/time_axis.dart';
 /// semitones on the vertical axis. Unvoiced frames leave gaps; nothing is
 /// drawn across silence.
 class ContourPainter extends CustomPainter {
-  ContourPainter({required this.reference, required this.take, required this.spanUs, required this.cursorUs, required this.cursorSlot, this.referenceNuclei = const [], this.takeNuclei = const []});
+  ContourPainter({
+    required this.reference,
+    required this.take,
+    required this.spanUs,
+    required this.cursorUs,
+    required this.cursorSlot,
+    this.referenceNuclei = const [],
+    this.takeNuclei = const [],
+  });
 
   final PitchTrack? reference;
   final PitchTrack? take;
@@ -25,7 +33,12 @@ class ContourPainter extends CustomPainter {
 
   static const double gutter = 36; // left space for semitone labels
 
-  TimeAxis axisFor(Size size) => TimeAxis(startUs: 0, endUs: math.max(spanUs, 1), left: gutter, width: size.width - gutter - 8);
+  TimeAxis axisFor(Size size) => TimeAxis(
+    startUs: 0,
+    endUs: math.max(spanUs, 1),
+    left: gutter,
+    width: size.width - gutter - 8,
+  );
 
   double _range() {
     double r = 6;
@@ -53,7 +66,11 @@ class ContourPainter extends CustomPainter {
     final step = range > 10 ? 6 : 3;
     for (int st = -(range ~/ step) * step; st <= range; st += step) {
       final y = yOf(st.toDouble());
-      canvas.drawLine(Offset(axis.left, y), Offset(axis.left + axis.width, y), grid..strokeWidth = st == 0 ? 1.5 : 1);
+      canvas.drawLine(
+        Offset(axis.left, y),
+        Offset(axis.left + axis.width, y),
+        grid..strokeWidth = st == 0 ? 1.5 : 1,
+      );
       _label(canvas, '${st > 0 ? '+' : ''}$st', Offset(2, y - 7));
     }
     for (int s = 0; s * 1000000 <= spanUs; s++) {
@@ -63,7 +80,14 @@ class ContourPainter extends CustomPainter {
     }
 
     if (reference != null) {
-      _drawTrack(canvas, axis, reference!, yOf, EchoColors.reference, dashed: false);
+      _drawTrack(
+        canvas,
+        axis,
+        reference!,
+        yOf,
+        EchoColors.reference,
+        dashed: false,
+      );
     }
     if (take != null) {
       _drawTrack(canvas, axis, take!, yOf, EchoColors.learner, dashed: true);
@@ -78,13 +102,21 @@ class ContourPainter extends CustomPainter {
         Offset(x, top),
         Offset(x, bottom),
         Paint()
-          ..color = cursorSlot == Slot.take ? EchoColors.learner : EchoColors.reference
+          ..color = cursorSlot == Slot.take
+              ? EchoColors.learner
+              : EchoColors.reference
           ..strokeWidth = 2,
       );
     }
   }
 
-  void _drawNuclei(Canvas canvas, TimeAxis axis, List<Nucleus> nuclei, double Function(double) yOf, Color color) {
+  void _drawNuclei(
+    Canvas canvas,
+    TimeAxis axis,
+    List<Nucleus> nuclei,
+    double Function(double) yOf,
+    Color color,
+  ) {
     final fill = Paint()..color = color;
     final halo = Paint()..color = color.withValues(alpha: 0.22);
     final ring = Paint()
@@ -105,7 +137,14 @@ class ContourPainter extends CustomPainter {
     }
   }
 
-  void _drawTrack(Canvas canvas, TimeAxis axis, PitchTrack t, double Function(double) yOf, Color color, {required bool dashed}) {
+  void _drawTrack(
+    Canvas canvas,
+    TimeAxis axis,
+    PitchTrack t,
+    double Function(double) yOf,
+    Color color, {
+    required bool dashed,
+  }) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke

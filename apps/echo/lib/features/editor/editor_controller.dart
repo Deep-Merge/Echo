@@ -63,18 +63,27 @@ class EditorState {
   bool get dirty => !identical(doc, saved);
   String? get audioPath => jobDir == null ? null : p.join(jobDir!, 'audio.wav');
 
-  EditorState copyWith({String? revisionId, LessonDocument? doc, LessonDocument? saved, List<LessonDocument>? undo, List<LessonDocument>? redo, bool? saving, Object? error = _keep}) => EditorState(
-    lessonId: lessonId,
-    title: title,
-    revisionId: revisionId ?? this.revisionId,
-    doc: doc ?? this.doc,
-    saved: saved ?? this.saved,
-    undo: undo ?? this.undo,
-    redo: redo ?? this.redo,
-    jobDir: jobDir,
-    saving: saving ?? this.saving,
-    error: identical(error, _keep) ? this.error : error,
-  );
+  EditorState copyWith({
+    String? revisionId,
+    LessonDocument? doc,
+    LessonDocument? saved,
+    List<LessonDocument>? undo,
+    List<LessonDocument>? redo,
+    bool? saving,
+    Object? error = _keep,
+  }) =>
+      EditorState(
+        lessonId: lessonId,
+        title: title,
+        revisionId: revisionId ?? this.revisionId,
+        doc: doc ?? this.doc,
+        saved: saved ?? this.saved,
+        undo: undo ?? this.undo,
+        redo: redo ?? this.redo,
+        jobDir: jobDir,
+        saving: saving ?? this.saving,
+        error: identical(error, _keep) ? this.error : error,
+      );
 }
 
 const _keep = Object();
@@ -95,13 +104,19 @@ class EditorController extends AsyncNotifier<EditorState> {
     final revisionId = lesson.activeRevisionId;
     if (revisionId == null) throw StateError('This lesson is still being prepared.');
     final doc = await loadLessonDocument(db, revisionId);
-    final job =
-        await (db.select(db.jobs)
-              ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
-              ..limit(1))
-            .getSingleOrNull();
+    final job = await (db.select(db.jobs)
+          ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
+          ..limit(1))
+        .getSingleOrNull();
     final dir = job == null ? null : ref.read(appPathsProvider).jobDir(job.id);
-    return EditorState(lessonId: lessonId, title: lesson.title, revisionId: revisionId, doc: doc, saved: doc, jobDir: dir != null && dir.existsSync() ? dir.path : null);
+    return EditorState(
+      lessonId: lessonId,
+      title: lesson.title,
+      revisionId: revisionId,
+      doc: doc,
+      saved: doc,
+      jobDir: dir != null && dir.existsSync() ? dir.path : null,
+    );
   }
 
   EditorState? get _s => state.value;

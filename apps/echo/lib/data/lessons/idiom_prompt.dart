@@ -17,15 +17,10 @@ const promptIdiomChoices = [4, 5, 6];
 String idiomPrompt(IdiomSet set, {int examples = 3, int idioms = 5, String about = ''}) {
   final tidy = set.tidy();
   final topic = tidy.title.trim();
-  final mine = [
-    for (final i in tidy.idioms)
-      if (i.phrase.isNotEmpty) i,
-  ];
+  final mine = [for (final i in tidy.idioms) if (i.phrase.isNotEmpty) i];
   final b = StringBuffer()
-    ..writeln(
-      'I am practising spoken American English for job interviews, with an app called Echo that reads your answer '
-      'aloud in a natural American voice so I can repeat it.',
-    )
+    ..writeln('I am practising spoken American English for job interviews, with an app called Echo that reads your answer '
+        'aloud in a natural American voice so I can repeat it.')
     ..writeln();
   if (about.trim().isNotEmpty) {
     b
@@ -33,11 +28,9 @@ String idiomPrompt(IdiomSet set, {int examples = 3, int idioms = 5, String about
       ..writeln();
   }
   if (mine.isEmpty) {
-    b.writeln(
-      'Choose $idioms common, natural American English idioms or phrases that sound good in a job interview'
-      '${topic.isEmpty ? '' : ', on this topic: $topic'}. Prefer ones a confident native speaker really uses at work, '
-      'not old-fashioned or rare ones.',
-    );
+    b.writeln('Choose $idioms common, natural American English idioms or phrases that sound good in a job interview'
+        '${topic.isEmpty ? '' : ', on this topic: $topic'}. Prefer ones a confident native speaker really uses at work, '
+        'not old-fashioned or rare ones.');
   } else {
     b.writeln('Here are the idioms and phrases I want to use${topic.isEmpty ? '' : ' (topic: $topic)'}:');
     for (final i in mine) {

@@ -47,14 +47,19 @@ class PairedPhone {
 
   PairedPhone seen(DateTime at) => PairedPhone(name: name, tokenHash: tokenHash, pairedAt: pairedAt, lastSeen: at);
 
-  Map<String, dynamic> toJson() => {'name': name, 'tokenHash': tokenHash, 'pairedAt': pairedAt.toIso8601String(), if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String()};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'tokenHash': tokenHash,
+        'pairedAt': pairedAt.toIso8601String(),
+        if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
+      };
 
   factory PairedPhone.fromJson(Map<String, dynamic> j) => PairedPhone(
-    name: j['name'] as String,
-    tokenHash: j['tokenHash'] as String,
-    pairedAt: DateTime.parse(j['pairedAt'] as String),
-    lastSeen: j['lastSeen'] == null ? null : DateTime.parse(j['lastSeen'] as String),
-  );
+        name: j['name'] as String,
+        tokenHash: j['tokenHash'] as String,
+        pairedAt: DateTime.parse(j['pairedAt'] as String),
+        lastSeen: j['lastSeen'] == null ? null : DateTime.parse(j['lastSeen'] as String),
+      );
 }
 
 String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
@@ -62,7 +67,9 @@ String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
 /// The pairing code and the phones it let in. A wrong code five times in a
 /// row gets a new code, so it can't be guessed.
 class LinkPairing {
-  LinkPairing({List<PairedPhone> phones = const [], Random? random, this.onChanged}) : _random = random ?? Random.secure(), phones = [...phones] {
+  LinkPairing({List<PairedPhone> phones = const [], Random? random, this.onChanged})
+      : _random = random ?? Random.secure(),
+        phones = [...phones] {
     newCode();
   }
 
@@ -117,7 +124,16 @@ typedef LinkImport = Future<String> Function(String path, String title, String s
 typedef LinkScript = Future<String> Function(LessonScript script, {String? lessonId});
 
 class LinkApi {
-  LinkApi({required this.db, required this.paths, required this.pcName, required this.pairing, required this.analyze, required this.startImport, this.startScript, this.onActivity});
+  LinkApi({
+    required this.db,
+    required this.paths,
+    required this.pcName,
+    required this.pairing,
+    required this.analyze,
+    required this.startImport,
+    this.startScript,
+    this.onActivity,
+  });
 
   final EchoDatabase db;
   final AppPaths paths;
@@ -201,15 +217,10 @@ class LinkApi {
           if (problem != null) return _error(res, 400, 'bad_script', problem);
           final editing = req.uri.queryParameters['lesson'];
           final id = await startScript!(set, lessonId: editing);
-          onActivity?.call(
-            phone.name,
-            editing == null
-                ? switch (set.tidy()) {
+          onActivity?.call(phone.name, editing == null ? switch (set.tidy()) {
                     IdiomSet(:final idioms) => 'sent ${idioms.length} idioms to voice',
                     final s => 'sent a ${s.lineCount}-line conversation to voice',
-                  }
-                : 'edited “${set.tidy().title}”',
-          );
+                  } : 'edited “${set.tidy().title}”');
           return _json(res, {'lessonId': id});
       }
       return _error(res, 404, 'not_found', 'Unknown request.');
@@ -224,16 +235,9 @@ class LinkApi {
 
   Future<List<Map<String, dynamic>>> _lessons() async {
     // A group's practice lesson is made on each device from its own saved sentences.
-    final lessons =
-        await (db.select(db.lessons)
-              ..where((l) => l.status.isNotValue('archived'))
-              ..where((l) => l.sourceType.isNotValue('group')))
-            .get();
+    final lessons = await (db.select(db.lessons)..where((l) => l.status.isNotValue('archived'))..where((l) => l.sourceType.isNotValue('group'))).get();
     final jobs = await (db.select(db.jobs)..where((j) => j.operation.equals('import'))).get();
-    final jobOf = {
-      for (final j in jobs)
-        if (j.lessonId != null) j.lessonId!: j,
-    };
+    final jobOf = {for (final j in jobs) if (j.lessonId != null) j.lessonId!: j};
     lessons.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return [
       for (final l in lessons)
@@ -279,7 +283,8 @@ class LinkApi {
     return res.close();
   }
 
-  Future<void> _error(HttpResponse res, int status, String code, String message) => _json(res, {'error': code, 'message': message}, status);
+  Future<void> _error(HttpResponse res, int status, String code, String message) =>
+      _json(res, {'error': code, 'message': message}, status);
 }
 
 /// The address a phone on the same Wi-Fi can reach this PC at: a private
@@ -288,7 +293,8 @@ class LinkApi {
 /// WSL, Docker, VirtualBox), Bluetooth and self-assigned 169.254.x addresses
 /// are skipped. Null when there is none.
 String? lanAddress(List<(String, String)> interfaces) {
-  final skip = RegExp(r'vEthernet|Hyper-V|VirtualBox|VMware|WSL|Docker|Bluetooth|Loopback|Astrill|VPN|TAP|TUN|WireGuard|Tailscale|ZeroTier|Npcap', caseSensitive: false);
+  final skip = RegExp(r'vEthernet|Hyper-V|VirtualBox|VMware|WSL|Docker|Bluetooth|Loopback|Astrill|VPN|TAP|TUN|WireGuard|Tailscale|ZeroTier|Npcap',
+      caseSensitive: false);
   int? rank(String ip) {
     final o = ip.split('.').map(int.tryParse).toList();
     if (o.length != 4 || o.contains(null)) return null;

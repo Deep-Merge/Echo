@@ -18,7 +18,8 @@ WorkerCommand? locateWorker({Map<String, String>? environment, String? executabl
   final exeDir = p.dirname(executable ?? Platform.resolvedExecutable);
   final cwd = currentDirectory ?? Directory.current.path;
 
-  WorkerCommand command(String python, {String? cwd}) => WorkerCommand(python, const ['-u', '-m', 'echo_worker'], workingDirectory: cwd ?? p.dirname(python));
+  WorkerCommand command(String python, {String? cwd}) =>
+      WorkerCommand(python, const ['-u', '-m', 'echo_worker'], workingDirectory: cwd ?? p.dirname(python));
 
   final override = env['ECHO_WORKER_PYTHON'];
   if (override != null && override.isNotEmpty && File(override).existsSync()) return command(override);

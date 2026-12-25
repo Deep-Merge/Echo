@@ -43,10 +43,10 @@ final fallingMorning = FakeTake(
   (t) => t >= 0.3 && t < 0.6
       ? 120
       : t >= 0.6 && t < 1.1
-      ? 140 - 30 * (t - 0.6) / 0.5
-      : t >= 1.2 && t < 1.8
-      ? 135 - 35 * (t - 1.2) / 0.6
-      : 0,
+          ? 140 - 30 * (t - 0.6) / 0.5
+          : t >= 1.2 && t < 1.8
+              ? 135 - 35 * (t - 1.2) / 0.6
+              : 0,
 );
 
 Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(

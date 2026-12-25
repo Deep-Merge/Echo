@@ -42,163 +42,143 @@ class _PcSide extends ConsumerWidget {
       subtitle: 'Practise on your phone with the lessons on this PC. The PC checks your words and prepares new lessons.',
       scrollable: true,
       maxContentWidth: 860,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Panel(
-            child: Row(
-              children: [
-                Icon(LucideIcons.smartphone, size: 22, color: p.textSecondary),
-                const SizedBox(width: Space.x4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Let my phone connect', style: echo.text.heading),
-                      const SizedBox(height: 2),
-                      Text(s.running ? 'Echo is listening on this Wi-Fi. Only phones you pair can use it.' : 'Off. Phones on this Wi-Fi can’t reach Echo.', style: echo.text.bodySecondary),
-                    ],
-                  ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Panel(
+          child: Row(children: [
+            Icon(LucideIcons.smartphone, size: 22, color: p.textSecondary),
+            const SizedBox(width: Space.x4),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Let my phone connect', style: echo.text.heading),
+                const SizedBox(height: 2),
+                Text(
+                  s.running
+                      ? 'Echo is listening on this Wi-Fi. Only phones you pair can use it.'
+                      : 'Off. Phones on this Wi-Fi can’t reach Echo.',
+                  style: echo.text.bodySecondary,
                 ),
-                const SizedBox(width: Space.x3),
-                if (s.enabled) Pill(s.running ? 'Ready' : 'Not running', tone: s.running ? Tone.success : Tone.caution, dot: true),
-                const SizedBox(width: Space.x3),
-                EchoSwitch(label: 'Let my phone connect', value: s.enabled, onChanged: link.setEnabled),
-              ],
+              ]),
             ),
-          ),
-          if (s.error != null) ...[const SizedBox(height: Space.x3), _Banner(icon: LucideIcons.triangleAlert, text: s.error!, tone: p.caution)],
-          if (s.running) ...[
-            const SizedBox(height: Space.x4),
-            Panel(
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final code = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('PAIRING CODE', style: echo.text.overline),
-                      const SizedBox(height: Space.x2),
-                      Semantics(
-                        label: 'Pairing code ${s.code.split('').join(' ')}',
-                        child: ExcludeSemantics(
-                          child: Text(
-                            '${s.code.substring(0, 3)} ${s.code.substring(3)}',
-                            style: echo.text.mono.copyWith(fontSize: 44, height: 1.1, letterSpacing: 3, color: p.textPrimary, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: Space.x2),
-                      EchoButton(label: 'New code', icon: LucideIcons.refreshCw, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: link.newCode),
-                      const SizedBox(height: Space.x4),
-                      Text('ADDRESS', style: echo.text.overline),
-                      const SizedBox(height: Space.x2),
-                      _AddressField(key: const ValueKey('pc-address'), initial: s.address ?? '', hint: 'e.g. 192.168.1.45', onChanged: link.setAddress),
-                      const SizedBox(height: Space.x1),
-                      Text(
-                        s.addresses.isNotEmpty && s.address != s.addresses.first ? 'Echo found ${s.addresses.first}. Clear the box to use it.' : 'Type this on your phone if it doesn’t find the PC.',
-                        style: echo.text.caption.copyWith(color: p.textTertiary),
-                      ),
-                    ],
-                  );
-                  final steps = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (i, t) in [
-                        'Open Echo on your phone, on the same Wi-Fi as this PC.',
-                        'Go to Phone & PC and tap Find my PC, or type the address.',
-                        'Choose this PC and type the code.',
-                      ].indexed)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: Space.x3),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 22,
-                                height: 22,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: p.referenceSoft, shape: BoxShape.circle),
-                                child: Text(
-                                  '${i + 1}',
-                                  style: echo.text.caption.copyWith(color: p.reference, fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              const SizedBox(width: Space.x3),
-                              Expanded(child: Text(t, style: echo.text.body)),
-                            ],
-                          ),
-                        ),
-                      Text('If Windows asks, allow Echo on private networks.', style: echo.text.caption.copyWith(color: p.textTertiary)),
-                    ],
-                  );
-                  return c.maxWidth < 560
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            code,
-                            const SizedBox(height: Space.x5),
-                            steps,
-                          ],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(width: 260, child: code),
-                            const SizedBox(width: Space.x6),
-                            Expanded(child: steps),
-                          ],
-                        );
-                },
-              ),
-            ),
-          ],
-          const SizedBox(height: Space.x6),
-          SectionHeader('Paired phones'),
-          if (s.phones.isEmpty)
-            Text('No phone yet.', style: echo.text.bodySecondary)
-          else
-            for (final phone in s.phones)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.x2),
-                child: Panel(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.smartphone, size: 18, color: p.textSecondary),
-                      const SizedBox(width: Space.x3),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(phone.name, style: echo.text.label),
-                            Text(phone.lastSeen == null ? 'Paired ${_ago(phone.pairedAt)}' : 'Last used ${_ago(phone.lastSeen!)}', style: echo.text.caption.copyWith(color: p.textSecondary)),
-                          ],
-                        ),
-                      ),
-                      EchoButton(
-                        label: 'Remove',
-                        size: EchoButtonSize.small,
-                        variant: EchoButtonVariant.ghost,
-                        onPressed: () async {
-                          final ok = await showConfirm(context, title: 'Remove ${phone.name}?', message: 'It will need the pairing code to connect again.', action: 'Remove');
-                          if (ok ?? false) link.forget(phone);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          if (s.activity.isNotEmpty) ...[
-            const SizedBox(height: Space.x6),
-            SectionHeader('Recent activity'),
-            for (final (at, phone, what) in s.activity.take(8))
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.x2),
-                child: Text('$phone $what · ${_ago(at)}', style: echo.text.bodySecondary),
-              ),
-          ],
+            const SizedBox(width: Space.x3),
+            if (s.enabled) Pill(s.running ? 'Ready' : 'Not running', tone: s.running ? Tone.success : Tone.caution, dot: true),
+            const SizedBox(width: Space.x3),
+            EchoSwitch(label: 'Let my phone connect', value: s.enabled, onChanged: link.setEnabled),
+          ]),
+        ),
+        if (s.error != null) ...[
+          const SizedBox(height: Space.x3),
+          _Banner(icon: LucideIcons.triangleAlert, text: s.error!, tone: p.caution),
         ],
-      ),
+        if (s.running) ...[
+          const SizedBox(height: Space.x4),
+          Panel(
+            child: LayoutBuilder(builder: (context, c) {
+              final code = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('PAIRING CODE', style: echo.text.overline),
+                const SizedBox(height: Space.x2),
+                Semantics(
+                  label: 'Pairing code ${s.code.split('').join(' ')}',
+                  child: ExcludeSemantics(
+                    child: Text('${s.code.substring(0, 3)} ${s.code.substring(3)}',
+                        style: echo.text.mono.copyWith(fontSize: 44, height: 1.1, letterSpacing: 3, color: p.textPrimary, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(height: Space.x2),
+                EchoButton(label: 'New code', icon: LucideIcons.refreshCw, size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: link.newCode),
+                const SizedBox(height: Space.x4),
+                Text('ADDRESS', style: echo.text.overline),
+                const SizedBox(height: Space.x2),
+                _AddressField(
+                  key: const ValueKey('pc-address'),
+                  initial: s.address ?? '',
+                  hint: 'e.g. 192.168.1.45',
+                  onChanged: link.setAddress,
+                ),
+                const SizedBox(height: Space.x1),
+                Text(
+                  s.addresses.isNotEmpty && s.address != s.addresses.first
+                      ? 'Echo found ${s.addresses.first}. Clear the box to use it.'
+                      : 'Type this on your phone if it doesn’t find the PC.',
+                  style: echo.text.caption.copyWith(color: p.textTertiary),
+                ),
+              ]);
+              final steps = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (i, t) in [
+                  'Open Echo on your phone, on the same Wi-Fi as this PC.',
+                  'Go to Phone & PC and tap Find my PC, or type the address.',
+                  'Choose this PC and type the code.',
+                ].indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.x3),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: p.referenceSoft, shape: BoxShape.circle),
+                        child: Text('${i + 1}', style: echo.text.caption.copyWith(color: p.reference, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: Space.x3),
+                      Expanded(child: Text(t, style: echo.text.body)),
+                    ]),
+                  ),
+                Text('If Windows asks, allow Echo on private networks.', style: echo.text.caption.copyWith(color: p.textTertiary)),
+              ]);
+              return c.maxWidth < 560
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [code, const SizedBox(height: Space.x5), steps])
+                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: 260, child: code),
+                      const SizedBox(width: Space.x6),
+                      Expanded(child: steps),
+                    ]);
+            }),
+          ),
+        ],
+        const SizedBox(height: Space.x6),
+        SectionHeader('Paired phones'),
+        if (s.phones.isEmpty)
+          Text('No phone yet.', style: echo.text.bodySecondary)
+        else
+          for (final phone in s.phones)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.x2),
+              child: Panel(
+                padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
+                child: Row(children: [
+                  Icon(LucideIcons.smartphone, size: 18, color: p.textSecondary),
+                  const SizedBox(width: Space.x3),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(phone.name, style: echo.text.label),
+                      Text(
+                        phone.lastSeen == null ? 'Paired ${_ago(phone.pairedAt)}' : 'Last used ${_ago(phone.lastSeen!)}',
+                        style: echo.text.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ]),
+                  ),
+                  EchoButton(
+                    label: 'Remove',
+                    size: EchoButtonSize.small,
+                    variant: EchoButtonVariant.ghost,
+                    onPressed: () async {
+                      final ok = await showConfirm(context,
+                          title: 'Remove ${phone.name}?', message: 'It will need the pairing code to connect again.', action: 'Remove');
+                      if (ok ?? false) link.forget(phone);
+                    },
+                  ),
+                ]),
+              ),
+            ),
+        if (s.activity.isNotEmpty) ...[
+          const SizedBox(height: Space.x6),
+          SectionHeader('Recent activity'),
+          for (final (at, phone, what) in s.activity.take(8))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.x2),
+              child: Text('$phone $what · ${_ago(at)}', style: echo.text.bodySecondary),
+            ),
+        ],
+      ]),
     );
   }
 }
@@ -249,7 +229,9 @@ class _PhoneSideState extends ConsumerState<_PhoneSide> {
     final s = ref.watch(phoneLinkProvider);
     return PageScaffold(
       title: 'Phone & PC',
-      subtitle: s.pc == null ? 'Pair with Echo on your PC to get its lessons and check your words.' : 'Lessons from your PC. Practise here; your PC checks the words.',
+      subtitle: s.pc == null
+          ? 'Pair with Echo on your PC to get its lessons and check your words.'
+          : 'Lessons from your PC. Practise here; your PC checks the words.',
       scrollable: true,
       maxContentWidth: 720,
       child: s.pc == null ? _Pairing(state: s) : _Linked(state: s),
@@ -275,89 +257,82 @@ class _Pairing extends ConsumerWidget {
     final p = echo.palette;
     final link = ref.read(phoneLinkProvider.notifier);
     final found = state.found;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(LucideIcons.monitorSmartphone, size: 22, color: p.reference),
-                  const SizedBox(width: Space.x3),
-                  Expanded(child: Text('Connect to your PC', style: echo.text.heading)),
-                ],
-              ),
-              const SizedBox(height: Space.x3),
-              Text('On your PC, open Echo › Phone & PC and turn on “Let my phone connect”. Keep both on the same Wi-Fi.', style: echo.text.bodySecondary),
-              const SizedBox(height: Space.x4),
-              Wrap(
-                spacing: Space.x2,
-                runSpacing: Space.x2,
-                children: [
-                  EchoButton(label: state.searching ? 'Searching…' : 'Find my PC', icon: LucideIcons.search, variant: EchoButtonVariant.primary, onPressed: state.searching ? null : link.search),
-                ],
-              ),
-              const SizedBox(height: Space.x5),
-              Text("OR TYPE YOUR PC'S ADDRESS", style: echo.text.overline),
-              const SizedBox(height: Space.x2),
-              _AddressField(
-                key: const ValueKey('phone-address'),
-                initial: link.savedAddress,
-                hint: 'e.g. 192.168.1.45',
-                onChanged: link.saveAddress,
-                action: 'Connect',
-                onAction: (address) async {
-                  if (address.trim().isEmpty) return;
-                  final pc = await link.lookUp(address);
-                  if (pc != null && context.mounted) await _pair(context, ref, pc);
-                },
-              ),
-              const SizedBox(height: Space.x1),
-              Text('Shown on the PC’s Phone & PC page. Kept for next time.', style: echo.text.caption.copyWith(color: p.textTertiary)),
-            ],
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(LucideIcons.monitorSmartphone, size: 22, color: p.reference),
+            const SizedBox(width: Space.x3),
+            Expanded(child: Text('Connect to your PC', style: echo.text.heading)),
+          ]),
+          const SizedBox(height: Space.x3),
+          Text('On your PC, open Echo › Phone & PC and turn on “Let my phone connect”. Keep both on the same Wi-Fi.',
+              style: echo.text.bodySecondary),
+          const SizedBox(height: Space.x4),
+          Wrap(spacing: Space.x2, runSpacing: Space.x2, children: [
+            EchoButton(
+              label: state.searching ? 'Searching…' : 'Find my PC',
+              icon: LucideIcons.search,
+              variant: EchoButtonVariant.primary,
+              onPressed: state.searching ? null : link.search,
+            ),
+          ]),
+          const SizedBox(height: Space.x5),
+          Text("OR TYPE YOUR PC'S ADDRESS", style: echo.text.overline),
+          const SizedBox(height: Space.x2),
+          _AddressField(
+            key: const ValueKey('phone-address'),
+            initial: link.savedAddress,
+            hint: 'e.g. 192.168.1.45',
+            onChanged: link.saveAddress,
+            action: 'Connect',
+            onAction: (address) async {
+              if (address.trim().isEmpty) return;
+              final pc = await link.lookUp(address);
+              if (pc != null && context.mounted) await _pair(context, ref, pc);
+            },
           ),
-        ),
-        if (state.error != null) ...[const SizedBox(height: Space.x3), _Banner(icon: LucideIcons.wifiOff, text: state.error!, tone: p.caution)],
-        if (found != null) ...[
-          const SizedBox(height: Space.x6),
-          SectionHeader(found.isEmpty ? 'No PC found' : 'Found on this Wi-Fi'),
-          if (found.isEmpty)
-            Text('Make sure Echo is open on your PC with “Let my phone connect” on, then search again. Or type its address above.', style: echo.text.bodySecondary)
-          else
-            for (final pc in found)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.x2),
-                child: Pressable(
-                  onPressed: () => _pair(context, ref, pc),
-                  semanticLabel: 'Pair with ${pc.name}',
-                  builder: (context, st) => Panel(
-                    tone: st.hovered ? p.surface2 : null,
-                    padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.monitor, size: 20, color: p.textSecondary),
-                        const SizedBox(width: Space.x3),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(pc.name, style: echo.text.label),
-                              Text(pc.host, style: echo.text.caption.copyWith(color: p.textSecondary)),
-                            ],
-                          ),
-                        ),
-                        Text('Pair', style: echo.text.label.copyWith(color: p.reference)),
-                        Icon(LucideIcons.chevronRight, size: 18, color: p.reference),
-                      ],
+          const SizedBox(height: Space.x1),
+          Text('Shown on the PC’s Phone & PC page. Kept for next time.', style: echo.text.caption.copyWith(color: p.textTertiary)),
+        ]),
+      ),
+      if (state.error != null) ...[
+        const SizedBox(height: Space.x3),
+        _Banner(icon: LucideIcons.wifiOff, text: state.error!, tone: p.caution),
+      ],
+      if (found != null) ...[
+        const SizedBox(height: Space.x6),
+        SectionHeader(found.isEmpty ? 'No PC found' : 'Found on this Wi-Fi'),
+        if (found.isEmpty)
+          Text('Make sure Echo is open on your PC with “Let my phone connect” on, then search again. Or type its address above.',
+              style: echo.text.bodySecondary)
+        else
+          for (final pc in found)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.x2),
+              child: Pressable(
+                onPressed: () => _pair(context, ref, pc),
+                semanticLabel: 'Pair with ${pc.name}',
+                builder: (context, st) => Panel(
+                  tone: st.hovered ? p.surface2 : null,
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
+                  child: Row(children: [
+                    Icon(LucideIcons.monitor, size: 20, color: p.textSecondary),
+                    const SizedBox(width: Space.x3),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(pc.name, style: echo.text.label),
+                        Text(pc.host, style: echo.text.caption.copyWith(color: p.textSecondary)),
+                      ]),
                     ),
-                  ),
+                    Text('Pair', style: echo.text.label.copyWith(color: p.reference)),
+                    Icon(LucideIcons.chevronRight, size: 18, color: p.reference),
+                  ]),
                 ),
               ),
-        ],
+            ),
       ],
-    );
+    ]);
   }
 }
 
@@ -372,128 +347,103 @@ class _Linked extends ConsumerWidget {
     final link = ref.read(phoneLinkProvider.notifier);
     final pc = state.pc!;
     final lessons = state.lessons;
-    final toGet = [
-      for (final l in lessons ?? const <RemoteLesson>[])
-        if (l.ready && state.localState(l) != LocalState.current) l,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(LucideIcons.monitor, size: 22, color: p.textSecondary),
-                  const SizedBox(width: Space.x3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(pc.name, style: echo.text.heading),
-                        Text(switch (state.online) {
-                          true => 'Connected · your words are checked on this PC',
-                          false => 'Not reachable · practice works; words aren’t checked',
-                          null => 'Connecting…',
-                        }, style: echo.text.caption.copyWith(color: p.textSecondary)),
-                      ],
-                    ),
-                  ),
-                  Pill(
-                    switch (state.online) {
-                      true => 'Online',
-                      false => 'Offline',
-                      null => '…',
-                    },
-                    tone: switch (state.online) {
-                      true => Tone.success,
-                      false => Tone.caution,
-                      null => Tone.neutral,
-                    },
-                    dot: true,
-                  ),
-                  const SizedBox(width: Space.x1),
-                  EchoIconButton(icon: LucideIcons.refreshCw, tooltip: 'Check again', onPressed: link.refresh),
-                  EchoIconButton(
-                    icon: LucideIcons.unlink,
-                    tooltip: 'Forget this PC',
-                    onPressed: () async {
-                      final ok = await showConfirm(
-                        context,
-                        title: 'Forget ${pc.name}?',
-                        message: 'Lessons already on this phone stay. To connect again you’ll need a new code from the PC.',
-                        action: 'Forget',
-                      );
-                      if (ok ?? false) link.forget();
-                    },
-                  ),
-                ],
+    final toGet = [for (final l in lessons ?? const <RemoteLesson>[]) if (l.ready && state.localState(l) != LocalState.current) l];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(LucideIcons.monitor, size: 22, color: p.textSecondary),
+          const SizedBox(width: Space.x3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(pc.name, style: echo.text.heading),
+              Text(
+                switch (state.online) {
+                  true => 'Connected · your words are checked on this PC',
+                  false => 'Not reachable · practice works; words aren’t checked',
+                  null => 'Connecting…',
+                },
+                style: echo.text.caption.copyWith(color: p.textSecondary),
               ),
-              const SizedBox(height: Space.x4),
-              Text('ADDRESS', style: echo.text.overline),
-              const SizedBox(height: Space.x2),
-              _AddressField(
-                key: ValueKey('linked-${pc.host}:${pc.port}'),
-                initial: pc.port == 47821 ? pc.host : '${pc.host}:${pc.port}',
-                hint: 'e.g. 192.168.1.45',
-                onChanged: link.saveAddress,
-                action: 'Save',
-                onAction: link.setAddress,
-              ),
-            ],
+            ]),
           ),
-        ),
-        if (state.error != null) ...[const SizedBox(height: Space.x3), _Banner(icon: LucideIcons.wifiOff, text: state.error!, tone: p.caution)],
+          Pill(switch (state.online) { true => 'Online', false => 'Offline', null => '…' },
+              tone: switch (state.online) { true => Tone.success, false => Tone.caution, null => Tone.neutral }, dot: true),
+          const SizedBox(width: Space.x1),
+          EchoIconButton(icon: LucideIcons.refreshCw, tooltip: 'Check again', onPressed: link.refresh),
+          EchoIconButton(
+            icon: LucideIcons.unlink,
+            tooltip: 'Forget this PC',
+            onPressed: () async {
+              final ok = await showConfirm(context,
+                  title: 'Forget ${pc.name}?',
+                  message: 'Lessons already on this phone stay. To connect again you’ll need a new code from the PC.',
+                  action: 'Forget');
+              if (ok ?? false) link.forget();
+            },
+          ),
+        ]),
         const SizedBox(height: Space.x4),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(LucideIcons.filePlus2, size: 20, color: p.learner),
-                  const SizedBox(width: Space.x3),
-                  Expanded(child: Text('Make a lesson from a file', style: echo.text.label)),
-                  EchoButton(
-                    label: 'Choose a file',
-                    size: EchoButtonSize.small,
-                    variant: EchoButtonVariant.learner,
-                    onPressed: state.online != true || state.upload != null
-                        ? null
-                        : () async {
-                            final file = await openFile(
-                              acceptedTypeGroups: const [XTypeGroup(label: 'Audio and video', extensions: importExtensions)],
-                            );
-                            if (file != null) await link.upload(file);
-                          },
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.x2),
-              Text('Audio or video (MP3, MP4, …). Your PC writes the transcript; the lesson arrives here when it’s ready.', style: echo.text.caption.copyWith(color: p.textSecondary)),
-              if (state.upload case (final name, final f)) ...[
-                const SizedBox(height: Space.x3),
-                Text('Sending “$name” · ${(f * 100).round()}%', style: echo.text.caption),
-                const SizedBox(height: Space.x1),
-                _Bar(value: f, color: p.learner),
-              ],
-            ],
-          ),
+        Text('ADDRESS', style: echo.text.overline),
+        const SizedBox(height: Space.x2),
+        _AddressField(
+          key: ValueKey('linked-${pc.host}:${pc.port}'),
+          initial: pc.port == 47821 ? pc.host : '${pc.host}:${pc.port}',
+          hint: 'e.g. 192.168.1.45',
+          onChanged: link.saveAddress,
+          action: 'Save',
+          onAction: link.setAddress,
         ),
-        const SizedBox(height: Space.x6),
-        SectionHeader(
-          'Lessons on ${pc.name}',
-          trailing: toGet.length > 1 ? EchoButton(label: 'Get all (${toGet.length})', icon: LucideIcons.download, size: EchoButtonSize.small, onPressed: link.downloadAll) : null,
-        ),
-        if (lessons == null)
-          Text(state.online == false ? 'Can’t see the PC’s lessons right now.' : 'Loading…', style: echo.text.bodySecondary)
-        else if (lessons.isEmpty)
-          Text('No lessons on your PC yet. Send it a file above.', style: echo.text.bodySecondary)
-        else
-          for (final l in lessons) _LessonRow(lesson: l, state: state),
+        ]),
+      ),
+      if (state.error != null) ...[
+        const SizedBox(height: Space.x3),
+        _Banner(icon: LucideIcons.wifiOff, text: state.error!, tone: p.caution),
       ],
-    );
+      const SizedBox(height: Space.x4),
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(LucideIcons.filePlus2, size: 20, color: p.learner),
+            const SizedBox(width: Space.x3),
+            Expanded(child: Text('Make a lesson from a file', style: echo.text.label)),
+            EchoButton(
+              label: 'Choose a file',
+              size: EchoButtonSize.small,
+              variant: EchoButtonVariant.learner,
+              onPressed: state.online != true || state.upload != null
+                  ? null
+                  : () async {
+                      final file = await openFile(acceptedTypeGroups: const [XTypeGroup(label: 'Audio and video', extensions: importExtensions)]);
+                      if (file != null) await link.upload(file);
+                    },
+            ),
+          ]),
+          const SizedBox(height: Space.x2),
+          Text('Audio or video (MP3, MP4, …). Your PC writes the transcript; the lesson arrives here when it’s ready.',
+              style: echo.text.caption.copyWith(color: p.textSecondary)),
+          if (state.upload case (final name, final f)) ...[
+            const SizedBox(height: Space.x3),
+            Text('Sending “$name” · ${(f * 100).round()}%', style: echo.text.caption),
+            const SizedBox(height: Space.x1),
+            _Bar(value: f, color: p.learner),
+          ],
+        ]),
+      ),
+      const SizedBox(height: Space.x6),
+      SectionHeader(
+        'Lessons on ${pc.name}',
+        trailing: toGet.length > 1
+            ? EchoButton(label: 'Get all (${toGet.length})', icon: LucideIcons.download, size: EchoButtonSize.small, onPressed: link.downloadAll)
+            : null,
+      ),
+      if (lessons == null)
+        Text(state.online == false ? 'Can’t see the PC’s lessons right now.' : 'Loading…', style: echo.text.bodySecondary)
+      else if (lessons.isEmpty)
+        Text('No lessons on your PC yet. Send it a file above.', style: echo.text.bodySecondary)
+      else
+        for (final l in lessons) _LessonRow(lesson: l, state: state),
+    ]);
   }
 }
 
@@ -512,10 +462,7 @@ class _LessonRow extends ConsumerWidget {
     final Widget trailing;
     String? detail;
     if (progress != null) {
-      trailing = SizedBox(
-        width: 90,
-        child: _Bar(value: progress, color: p.reference),
-      );
+      trailing = SizedBox(width: 90, child: _Bar(value: progress, color: p.reference));
       detail = 'Downloading · ${(progress * 100).round()}%';
     } else if (lesson.preparing) {
       trailing = Pill('Preparing${lesson.progress == null ? '' : ' ${(lesson.progress! * 100).round()}%'}', tone: Tone.reference);
@@ -524,7 +471,12 @@ class _LessonRow extends ConsumerWidget {
       trailing = const Pill('Failed', tone: Tone.caution);
       detail = lesson.error;
     } else if (local == LocalState.current) {
-      trailing = EchoButton(label: 'Practise', icon: LucideIcons.play, size: EchoButtonSize.small, onPressed: () => context.go('/studio/${lesson.id}'));
+      trailing = EchoButton(
+        label: 'Practise',
+        icon: LucideIcons.play,
+        size: EchoButtonSize.small,
+        onPressed: () => context.go('/studio/${lesson.id}'),
+      );
       detail = 'On this phone';
     } else {
       trailing = EchoButton(
@@ -540,29 +492,19 @@ class _LessonRow extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: Space.x2),
       child: Panel(
         padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x3),
-        child: Row(
-          children: [
-            Icon(local == LocalState.current ? LucideIcons.circleCheck : LucideIcons.audioLines, size: 18, color: local == LocalState.current ? p.success : p.textTertiary),
-            const SizedBox(width: Space.x3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(lesson.title, style: echo.text.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  if (detail != null)
-                    Text(
-                      detail,
-                      style: echo.text.caption.copyWith(color: p.textSecondary),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: Space.x3),
-            trailing,
-          ],
-        ),
+        child: Row(children: [
+          Icon(local == LocalState.current ? LucideIcons.circleCheck : LucideIcons.audioLines,
+              size: 18, color: local == LocalState.current ? p.success : p.textTertiary),
+          const SizedBox(width: Space.x3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(lesson.title, style: echo.text.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (detail != null) Text(detail, style: echo.text.caption.copyWith(color: p.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: Space.x3),
+          trailing,
+        ]),
       ),
     );
   }
@@ -605,15 +547,19 @@ class _AddressFieldState extends State<_AddressField> {
 
   @override
   Widget build(BuildContext context) {
-    final field = EchoTextField(controller: _controller, hint: widget.hint, icon: LucideIcons.wifi, onChanged: widget.onChanged, onSubmitted: (_) => _act());
-    if (widget.action == null) return field;
-    return Row(
-      children: [
-        Expanded(child: field),
-        const SizedBox(width: Space.x2),
-        EchoButton(label: _busy ? '…' : widget.action!, variant: EchoButtonVariant.primary, onPressed: _busy ? null : _act),
-      ],
+    final field = EchoTextField(
+      controller: _controller,
+      hint: widget.hint,
+      icon: LucideIcons.wifi,
+      onChanged: widget.onChanged,
+      onSubmitted: (_) => _act(),
     );
+    if (widget.action == null) return field;
+    return Row(children: [
+      Expanded(child: field),
+      const SizedBox(width: Space.x2),
+      EchoButton(label: _busy ? '…' : widget.action!, variant: EchoButtonVariant.primary, onPressed: _busy ? null : _act),
+    ]);
   }
 }
 
@@ -624,22 +570,15 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: Radii.pill,
-    child: SizedBox(
-      height: 6,
-      child: Stack(
-        children: [
-          Positioned.fill(child: ColoredBox(color: context.echo.palette.surface3)),
-          FractionallySizedBox(
-            widthFactor: value.clamp(0.0, 1.0),
-            heightFactor: 1,
-            alignment: Alignment.centerLeft,
-            child: ColoredBox(color: color),
-          ),
-        ],
-      ),
-    ),
-  );
+        borderRadius: Radii.pill,
+        child: SizedBox(
+          height: 6,
+          child: Stack(children: [
+            Positioned.fill(child: ColoredBox(color: context.echo.palette.surface3)),
+            FractionallySizedBox(widthFactor: value.clamp(0.0, 1.0), heightFactor: 1, alignment: Alignment.centerLeft, child: ColoredBox(color: color)),
+          ]),
+        ),
+      );
 }
 
 class _Banner extends StatelessWidget {
@@ -658,16 +597,11 @@ class _Banner extends StatelessWidget {
         borderRadius: Radii.card,
         border: Border.all(color: tone.withValues(alpha: 0.35)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: tone),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: Text(text, style: echo.text.bodySecondary.copyWith(color: echo.palette.textPrimary)),
-          ),
-        ],
-      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 18, color: tone),
+        const SizedBox(width: Space.x3),
+        Expanded(child: Text(text, style: echo.text.bodySecondary.copyWith(color: echo.palette.textPrimary))),
+      ]),
     );
   }
 }

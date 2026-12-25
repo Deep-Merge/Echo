@@ -22,16 +22,39 @@ class TodayPage extends ConsumerWidget {
     _ => 'Good evening',
   };
 
-  static const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(clockProvider)();
     return PageScaffold(
-      overline: '${_weekdays[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}',
+      overline:
+          '${_weekdays[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}',
       title: _greeting(now),
-      subtitle: 'Fifteen focused minutes a day: listen, imitate, then speak on your own.',
+      subtitle:
+          'Fifteen focused minutes a day: listen, imitate, then speak on your own.',
       scrollable: true,
       child: LayoutBuilder(
         builder: (context, c) {
@@ -80,7 +103,14 @@ class _StartHero extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: Radii.card,
         border: Border.all(color: p.lineSubtle),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.surface1, Color.lerp(p.surface1, p.reference, p.isDark ? 0.10 : 0.06)!]),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            p.surface1,
+            Color.lerp(p.surface1, p.reference, p.isDark ? 0.10 : 0.06)!,
+          ],
+        ),
       ),
       child: Stack(
         children: [
@@ -89,7 +119,12 @@ class _StartHero extends StatelessWidget {
             top: -30,
             width: 360,
             height: 300,
-            child: DotGrid(color: p.reference.withValues(alpha: 0.28), spacing: 14, radius: 1.3, fade: DotGridFade.radial),
+            child: DotGrid(
+              color: p.reference.withValues(alpha: 0.28),
+              spacing: 14,
+              radius: 1.3,
+              fade: DotGridFade.radial,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(Space.x6),
@@ -170,7 +205,10 @@ class _PlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader("Today's plan", trailing: Text('15 min', style: echo.text.mono)),
+          SectionHeader(
+            "Today's plan",
+            trailing: Text('15 min', style: echo.text.mono),
+          ),
           for (final (i, (icon, label, minutes)) in _steps.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
@@ -186,7 +224,10 @@ class _PlanCard extends StatelessWidget {
                           height: 8,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: i == 0 ? p.reference : p.lineStrong, width: 1.5),
+                            border: Border.all(
+                              color: i == 0 ? p.reference : p.lineStrong,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ],
@@ -196,16 +237,31 @@ class _PlanCard extends StatelessWidget {
                   Icon(icon, size: 16, color: p.textTertiary),
                   const SizedBox(width: Space.x2),
                   Expanded(
-                    child: Text(label, style: echo.text.label.copyWith(color: p.textSecondary)),
+                    child: Text(
+                      label,
+                      style: echo.text.label.copyWith(color: p.textSecondary),
+                    ),
                   ),
-                  Text('$minutes min', style: echo.text.mono.copyWith(color: p.textTertiary)),
+                  Text(
+                    '$minutes min',
+                    style: echo.text.mono.copyWith(color: p.textTertiary),
+                  ),
                 ],
               ),
             ),
           const SizedBox(height: Space.x3),
-          Text('Your plan fills in after your first lesson.', style: echo.text.caption.copyWith(color: p.textTertiary)),
+          Text(
+            'Your plan fills in after your first lesson.',
+            style: echo.text.caption.copyWith(color: p.textTertiary),
+          ),
           const SizedBox(height: Space.x3),
-          const EchoButton(label: 'Start hands-free', icon: LucideIcons.play, expand: true, onPressed: null, tooltip: 'Available once you have a lesson'),
+          const EchoButton(
+            label: 'Start hands-free',
+            icon: LucideIcons.play,
+            expand: true,
+            onPressed: null,
+            tooltip: 'Available once you have a lesson',
+          ),
         ],
       ),
     );
@@ -228,7 +284,10 @@ class _InsightRow extends StatelessWidget {
             Container(
               width: 32,
               height: 32,
-              decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: Radii.input,
+              ),
               child: Icon(icon, size: 17, color: p.textSecondary),
             ),
             const SizedBox(width: Space.x3),
@@ -250,9 +309,21 @@ class _InsightRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final tiles = [
-          tile(LucideIcons.refreshCw, 'Nothing due for review', 'Difficult moments you save will return here on schedule.'),
-          tile(LucideIcons.target, 'No focus yet', 'Echo suggests a focus only after it sees the same pattern in several sessions.'),
-          tile(LucideIcons.headphones, 'Headphones recommended', 'They keep the reference out of your recording.'),
+          tile(
+            LucideIcons.refreshCw,
+            'Nothing due for review',
+            'Difficult moments you save will return here on schedule.',
+          ),
+          tile(
+            LucideIcons.target,
+            'No focus yet',
+            'Echo suggests a focus only after it sees the same pattern in several sessions.',
+          ),
+          tile(
+            LucideIcons.headphones,
+            'Headphones recommended',
+            'They keep the reference out of your recording.',
+          ),
         ];
         if (c.maxWidth < 900 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(
@@ -269,7 +340,10 @@ class _InsightRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(width: Space.x4), Expanded(child: t)],
+              for (final (i, t) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: Space.x4),
+                Expanded(child: t),
+              ],
             ],
           ),
         );

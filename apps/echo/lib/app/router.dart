@@ -51,7 +51,10 @@ Page<void> _page(BuildContext context, GoRouterState state, Widget child) {
         child: FadeTransition(
           opacity: arriving,
           child: SlideTransition(
-            position: Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(arriving),
+            position: Tween(
+              begin: const Offset(0, 0.012),
+              end: Offset.zero,
+            ).animate(arriving),
             child: child,
           ),
         ),
@@ -65,7 +68,8 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
   routes: [
     ShellRoute(
       navigatorKey: shellNavigatorKey,
-      builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
+      builder: (context, state, child) =>
+          AppShell(location: state.uri.path, child: child),
       routes: [
         for (final d in Destination.values)
           GoRoute(
@@ -87,8 +91,16 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
                   path: ':lessonId',
                   pageBuilder: (context, state) => _page(context, state, StudioPage(lessonId: state.pathParameters['lessonId'])),
                 ),
-              if (d == Destination.library) GoRoute(path: 'idioms/new', pageBuilder: (context, state) => _page(context, state, const IdiomSetPage())),
-              if (d == Destination.library) GoRoute(path: 'conversation/new', pageBuilder: (context, state) => _page(context, state, const ConversationPage())),
+              if (d == Destination.library)
+                GoRoute(
+                  path: 'idioms/new',
+                  pageBuilder: (context, state) => _page(context, state, const IdiomSetPage()),
+                ),
+              if (d == Destination.library)
+                GoRoute(
+                  path: 'conversation/new',
+                  pageBuilder: (context, state) => _page(context, state, const ConversationPage()),
+                ),
               if (d == Destination.library)
                 GoRoute(
                   path: ':lessonId/conversation',

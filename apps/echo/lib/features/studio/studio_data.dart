@@ -172,9 +172,9 @@ class StudioLesson {
 
   /// The reference frames relative to [speakerId]'s own baseline.
   ProsodyTrack track(String? speakerId) => _tracks.putIfAbsent(
-    speakerId,
-    () => ProsodyTrack(hopUs: features.hopUs, hz: features.hz, confidence: features.confidence, intensityDb: features.intensityDb, baselineHz: baselines[speakerId] ?? baselines[null]!),
-  );
+        speakerId,
+        () => ProsodyTrack(hopUs: features.hopUs, hz: features.hz, confidence: features.confidence, intensityDb: features.intensityDb, baselineHz: baselines[speakerId] ?? baselines[null]!),
+      );
 }
 
 class StudioLoadError implements Exception {
@@ -197,17 +197,16 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
   if (revisionId == null) throw const StudioLoadError('This lesson is still being prepared.');
   final revision = await (db.select(db.revisions)..where((r) => r.id.equals(revisionId))).getSingle();
 
-  final job =
-      await (db.select(db.jobs)
-            ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
-            ..limit(1))
-          .getSingleOrNull();
+  final job = await (db.select(db.jobs)
+        ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
+        ..limit(1))
+      .getSingleOrNull();
   final group = lesson.sourceType == 'group';
   final audio = group
       ? p.join(groupAudioDir(paths, revisionId).path, 'audio.wav')
       : job == null
-      ? null
-      : p.join(paths.jobDir(job.id).path, 'audio.wav');
+          ? null
+          : p.join(paths.jobDir(job.id).path, 'audio.wav');
   if (audio == null || !File(audio).existsSync()) {
     throw StudioLoadError(group ? "This group's audio is missing. Open it again from Review to put it back together." : "This lesson's audio is missing. Import the file again to practice it.");
   }
@@ -215,9 +214,9 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
   final track = revision.mediaId == null
       ? null
       : await (db.select(db.featureTracks)
-              ..where((f) => f.mediaId.equals(revision.mediaId!) & f.kind.equals('pitch'))
-              ..limit(1))
-            .getSingleOrNull();
+            ..where((f) => f.mediaId.equals(revision.mediaId!) & f.kind.equals('pitch'))
+            ..limit(1))
+          .getSingleOrNull();
   final featureFile = track == null ? null : File(paths.absolute(track.cachePath));
   if (featureFile == null || !featureFile.existsSync()) {
     throw const StudioLoadError("This lesson's pitch analysis is missing. Import the file again to practice it.");
@@ -234,9 +233,9 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
     list.sort((a, b) => a.ordinal.compareTo(b.ordinal));
   }
   List<Segment> kids(String? id, String type) => [
-    for (final c in children[id] ?? const <Segment>[])
-      if (c.type == type) c,
-  ];
+        for (final c in children[id] ?? const <Segment>[])
+          if (c.type == type) c,
+      ];
 
   final sentences = <StudioSentence>[];
   for (final s in kids(null, 'sentence')) {

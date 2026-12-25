@@ -21,7 +21,17 @@ const _addressKey = 'link.lastAddress';
 enum LocalState { missing, current, outdated }
 
 class PhoneLinkState {
-  const PhoneLinkState({this.pc, this.online, this.lessons, this.local = const {}, this.downloading = const {}, this.upload, this.error, this.searching = false, this.found});
+  const PhoneLinkState({
+    this.pc,
+    this.online,
+    this.lessons,
+    this.local = const {},
+    this.downloading = const {},
+    this.upload,
+    this.error,
+    this.searching = false,
+    this.found,
+  });
 
   /// The paired PC; null before pairing.
   final LinkedPc? pc;
@@ -47,8 +57,8 @@ class PhoneLinkState {
   LocalState localState(RemoteLesson l) => !local.containsKey(l.id)
       ? LocalState.missing
       : local[l.id] == l.revision
-      ? LocalState.current
-      : LocalState.outdated;
+          ? LocalState.current
+          : LocalState.outdated;
 
   PhoneLinkState copyWith({
     Object? pc = _keep,
@@ -60,17 +70,18 @@ class PhoneLinkState {
     Object? error = _keep,
     bool? searching,
     Object? found = _keep,
-  }) => PhoneLinkState(
-    pc: identical(pc, _keep) ? this.pc : pc as LinkedPc?,
-    online: online ?? this.online,
-    lessons: identical(lessons, _keep) ? this.lessons : lessons as List<RemoteLesson>?,
-    local: local ?? this.local,
-    downloading: downloading ?? this.downloading,
-    upload: identical(upload, _keep) ? this.upload : upload as (String, double)?,
-    error: identical(error, _keep) ? this.error : error as String?,
-    searching: searching ?? this.searching,
-    found: identical(found, _keep) ? this.found : found as List<FoundPc>?,
-  );
+  }) =>
+      PhoneLinkState(
+        pc: identical(pc, _keep) ? this.pc : pc as LinkedPc?,
+        online: online ?? this.online,
+        lessons: identical(lessons, _keep) ? this.lessons : lessons as List<RemoteLesson>?,
+        local: local ?? this.local,
+        downloading: downloading ?? this.downloading,
+        upload: identical(upload, _keep) ? this.upload : upload as (String, double)?,
+        error: identical(error, _keep) ? this.error : error as String?,
+        searching: searching ?? this.searching,
+        found: identical(found, _keep) ? this.found : found as List<FoundPc>?,
+      );
 }
 
 const _keep = Object();
@@ -228,14 +239,9 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     if (c == null || state.downloading.containsKey(id)) return;
     state = state.copyWith(downloading: {...state.downloading, id: 0});
     try {
-      await c.download(
-        id,
-        ref.read(databaseProvider),
-        ref.read(appPathsProvider),
-        onProgress: (f) {
-          if (ref.mounted) state = state.copyWith(downloading: {...state.downloading, id: f});
-        },
-      );
+      await c.download(id, ref.read(databaseProvider), ref.read(appPathsProvider), onProgress: (f) {
+        if (ref.mounted) state = state.copyWith(downloading: {...state.downloading, id: f});
+      });
       if (ref.mounted) state = state.copyWith(error: null);
     } on LinkException catch (e) {
       if (ref.mounted) state = state.copyWith(error: e.message);
@@ -274,14 +280,9 @@ class PhoneLink extends Notifier<PhoneLinkState> {
     if (c == null || state.upload != null) return;
     state = state.copyWith(upload: (file.name, 0.0), error: null);
     try {
-      final id = await c.upload(
-        file.openRead(),
-        await file.length(),
-        file.name,
-        onProgress: (f) {
-          if (ref.mounted) state = state.copyWith(upload: (file.name, f));
-        },
-      );
+      final id = await c.upload(file.openRead(), await file.length(), file.name, onProgress: (f) {
+        if (ref.mounted) state = state.copyWith(upload: (file.name, f));
+      });
       _awaiting.add(id);
       if (!ref.mounted) return;
       state = state.copyWith(upload: null);

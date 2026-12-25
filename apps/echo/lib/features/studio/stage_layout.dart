@@ -71,7 +71,9 @@ class StageLayout {
     final totalSec = words.isEmpty ? 1.0 : (words.last.endUs - words.first.startUs + 2 * leadUs) / 1e6;
     var pps = (basePxPerSec ?? (usable / totalSec).clamp(200.0, 520.0)) * zoom;
     // Labels need at least their own width over a typical word.
-    final needs = [for (var i = 0; i < words.length; i++) (widths[i] + labelGap) / math.max(0.08, words[i].durationUs / 1e6)]..sort();
+    final needs = [
+      for (var i = 0; i < words.length; i++) (widths[i] + labelGap) / math.max(0.08, words[i].durationUs / 1e6),
+    ]..sort();
     if (needs.isNotEmpty) pps = math.max(pps, needs[needs.length ~/ 2]);
     // Never so wide that the longest word, with its lead-in, outgrows a row.
     final longest = words.fold(0, (m, w) => math.max(m, w.durationUs));

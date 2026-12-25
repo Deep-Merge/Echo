@@ -12,7 +12,11 @@ enum Destination {
   link('/link', 'Phone & PC', 'Practise on your phone with this PC’s lessons'),
   settings('/settings', 'Settings', 'Audio, appearance, processing and data'),
   gallery('/lab/gallery', 'Design gallery', 'Component library (developer)'),
-  diagnostics('/lab/diagnostics', 'Audio lab', 'Engine diagnostics (developer)');
+  diagnostics(
+    '/lab/diagnostics',
+    'Audio lab',
+    'Engine diagnostics (developer)',
+  );
 
   const Destination(this.path, this.label, this.description);
 
@@ -47,5 +51,6 @@ enum Destination {
   static const primary = [today, library, studio, review, progress];
   static const lab = [gallery, diagnostics];
 
-  static Destination fromPath(String path) => values.firstWhere((d) => path.startsWith(d.path), orElse: () => today);
+  static Destination fromPath(String path) =>
+      values.firstWhere((d) => path.startsWith(d.path), orElse: () => today);
 }

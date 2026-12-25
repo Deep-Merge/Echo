@@ -7,7 +7,14 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 
 class PaletteCommand {
-  const PaletteCommand({required this.title, required this.icon, required this.run, this.subtitle, this.group = 'Go to', this.shortcut});
+  const PaletteCommand({
+    required this.title,
+    required this.icon,
+    required this.run,
+    this.subtitle,
+    this.group = 'Go to',
+    this.shortcut,
+  });
 
   final String title;
   final String? subtitle;
@@ -18,7 +25,10 @@ class PaletteCommand {
 }
 
 /// Ctrl+K command palette: fuzzy filter, arrow-key selection, Enter to run.
-Future<void> showCommandPalette(BuildContext context, List<PaletteCommand> commands) {
+Future<void> showCommandPalette(
+  BuildContext context,
+  List<PaletteCommand> commands,
+) {
   final echo = context.echo;
   return showGeneralDialog(
     context: context,
@@ -31,7 +41,10 @@ Future<void> showCommandPalette(BuildContext context, List<PaletteCommand> comma
       final curved = CurvedAnimation(parent: anim, curve: Motion.standard);
       return FadeTransition(
         opacity: curved,
-        child: ScaleTransition(scale: Tween(begin: 0.98, end: 1.0).animate(curved), child: child),
+        child: ScaleTransition(
+          scale: Tween(begin: 0.98, end: 1.0).animate(curved),
+          child: child,
+        ),
       );
     },
   );
@@ -95,9 +108,14 @@ class _CommandPaletteState extends State<_CommandPalette> {
       alignment: const Alignment(0, -0.55),
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(() => _selected = (_selected + 1).clamp(0, results.length - 1)),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(() => _selected = (_selected - 1).clamp(0, results.length - 1)),
-          const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(
+            () => _selected = (_selected + 1).clamp(0, results.length - 1),
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(
+            () => _selected = (_selected - 1).clamp(0, results.length - 1),
+          ),
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).pop(),
         },
         child: Material(
           type: MaterialType.transparency,
@@ -138,7 +156,10 @@ class _CommandPaletteState extends State<_CommandPalette> {
                   child: results.isEmpty
                       ? Padding(
                           padding: const EdgeInsets.all(Space.x6),
-                          child: Text('No matches', style: echo.text.bodySecondary),
+                          child: Text(
+                            'No matches',
+                            style: echo.text.bodySecondary,
+                          ),
                         )
                       : ListView.builder(
                           shrinkWrap: true,
@@ -146,16 +167,30 @@ class _CommandPaletteState extends State<_CommandPalette> {
                           itemCount: results.length,
                           itemBuilder: (context, i) {
                             final c = results[i];
-                            final showGroup = i == 0 || results[i - 1].group != c.group;
+                            final showGroup =
+                                i == 0 || results[i - 1].group != c.group;
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (showGroup)
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-                                    child: Text(c.group.toUpperCase(), style: echo.text.overline),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      10,
+                                      8,
+                                      10,
+                                      4,
+                                    ),
+                                    child: Text(
+                                      c.group.toUpperCase(),
+                                      style: echo.text.overline,
+                                    ),
                                   ),
-                                _PaletteRow(command: c, selected: i == _selected, onHover: () => setState(() => _selected = i), onTap: () => _run(c)),
+                                _PaletteRow(
+                                  command: c,
+                                  selected: i == _selected,
+                                  onHover: () => setState(() => _selected = i),
+                                  onTap: () => _run(c),
+                                ),
                               ],
                             );
                           },
@@ -171,7 +206,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
 }
 
 class _PaletteRow extends StatelessWidget {
-  const _PaletteRow({required this.command, required this.selected, required this.onHover, required this.onTap});
+  const _PaletteRow({
+    required this.command,
+    required this.selected,
+    required this.onHover,
+    required this.onTap,
+  });
 
   final PaletteCommand command;
   final bool selected;
@@ -191,10 +231,17 @@ class _PaletteRow extends StatelessWidget {
           duration: echo.motion(Motion.fast),
           height: context.scaled(44),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(color: selected ? p.surface2 : Colors.transparent, borderRadius: Radii.input),
+          decoration: BoxDecoration(
+            color: selected ? p.surface2 : Colors.transparent,
+            borderRadius: Radii.input,
+          ),
           child: Row(
             children: [
-              Icon(command.icon, size: 18, color: selected ? p.reference : p.textSecondary),
+              Icon(
+                command.icon,
+                size: 18,
+                color: selected ? p.reference : p.textSecondary,
+              ),
               const SizedBox(width: Space.x3),
               Expanded(
                 child: Column(
@@ -205,7 +252,9 @@ class _PaletteRow extends StatelessWidget {
                     if (command.subtitle != null)
                       Text(
                         command.subtitle!,
-                        style: echo.text.caption.copyWith(color: p.textTertiary),
+                        style: echo.text.caption.copyWith(
+                          color: p.textTertiary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -213,7 +262,14 @@ class _PaletteRow extends StatelessWidget {
                 ),
               ),
               if (command.shortcut != null) Keycap(command.shortcut!),
-              if (selected) ...[const SizedBox(width: Space.x2), Icon(LucideIcons.cornerDownLeft, size: 14, color: p.textTertiary)],
+              if (selected) ...[
+                const SizedBox(width: Space.x2),
+                Icon(
+                  LucideIcons.cornerDownLeft,
+                  size: 14,
+                  color: p.textTertiary,
+                ),
+              ],
             ],
           ),
         ),

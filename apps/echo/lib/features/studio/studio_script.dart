@@ -13,10 +13,19 @@ import 'sentence_marks.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
 
-TextStyle scriptStyle(BuildContext context) => context.echo.text.display.copyWith(fontSize: 34, height: 1.45, fontWeight: FontWeight.w500, letterSpacing: -0.2);
+TextStyle scriptStyle(BuildContext context) =>
+    context.echo.text.display.copyWith(fontSize: 34, height: 1.45, fontWeight: FontWeight.w500, letterSpacing: -0.2);
 
 class StudioScript extends StatelessWidget {
-  const StudioScript({super.key, required this.lesson, required this.state, required this.controller, required this.unit, required this.playhead, this.flagged = const {}});
+  const StudioScript({
+    super.key,
+    required this.lesson,
+    required this.state,
+    required this.controller,
+    required this.unit,
+    required this.playhead,
+    this.flagged = const {},
+  });
 
   final StudioLesson lesson;
   final StudioState state;
@@ -50,13 +59,19 @@ class StudioScript extends StatelessWidget {
         var run = <Widget>[];
         for (var i = 0; i < s.words.length; i++) {
           final join = i + 1 < s.words.length && (s.words[i + 1].text.startsWith('-') || s.words[i].text.endsWith('-'));
-          run.addAll(_word(context, s, marks, i, now, joinNext: join, inPhrase: phrase.contains(i), phrasePrev: phrase.contains(i - 1), phraseNext: phrase.contains(i + 1)));
+          run.addAll(_word(context, s, marks, i, now,
+              joinNext: join, inPhrase: phrase.contains(i), phrasePrev: phrase.contains(i - 1), phraseNext: phrase.contains(i + 1)));
           if (!join) {
             pieces.add(Row(mainAxisSize: MainAxisSize.min, children: run));
             run = [];
           }
         }
-        return Wrap(spacing: 0, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: pieces);
+        return Wrap(
+          spacing: 0,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: pieces,
+        );
       },
     );
   }
@@ -71,7 +86,17 @@ class StudioScript extends StatelessWidget {
     return k;
   }
 
-  List<Widget> _word(BuildContext context, StudioSentence s, SentenceMarks marks, int i, int? now, {bool joinNext = false, bool inPhrase = false, bool phrasePrev = false, bool phraseNext = false}) {
+  List<Widget> _word(
+    BuildContext context,
+    StudioSentence s,
+    SentenceMarks marks,
+    int i,
+    int? now, {
+    bool joinNext = false,
+    bool inPhrase = false,
+    bool phrasePrev = false,
+    bool phraseNext = false,
+  }) {
     final p = context.echo.palette;
     final concealed = state.concealed;
     final inUnit = i >= unit.first && i < unit.end;
@@ -113,24 +138,25 @@ class StudioScript extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Semantics(
             label: 'pause',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var k = 0; k < 2; k++)
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                    width: 2,
-                    height: MediaQuery.textScalerOf(context).scale(24),
-                    decoration: BoxDecoration(color: p.textTertiary, borderRadius: BorderRadius.circular(1)),
-                  ),
-              ],
-            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var k = 0; k < 2; k++)
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  width: 2,
+                  height: MediaQuery.textScalerOf(context).scale(24),
+                  decoration: BoxDecoration(color: p.textTertiary, borderRadius: BorderRadius.circular(1)),
+                ),
+            ]),
           ),
         )
       else if (!joinNext)
         // Inside the idiom the highlight runs on across the space.
         inPhrase && phraseNext && !concealed && ending == null
-            ? Container(width: MediaQuery.textScalerOf(context).scale(4), height: MediaQuery.textScalerOf(context).scale(34) * 1.45, color: p.reference.withValues(alpha: 0.10))
+            ? Container(
+                width: MediaQuery.textScalerOf(context).scale(4),
+                height: MediaQuery.textScalerOf(context).scale(34) * 1.45,
+                color: p.reference.withValues(alpha: 0.10),
+              )
             : SizedBox(width: MediaQuery.textScalerOf(context).scale(4)),
     ];
   }
@@ -196,7 +222,12 @@ class _ScriptWordState extends State<_ScriptWord> {
       );
     }
     if (widget.flagged) {
-      style = style.copyWith(decoration: TextDecoration.underline, decorationColor: p.caution, decorationStyle: TextDecorationStyle.dotted, decorationThickness: 2.5);
+      style = style.copyWith(
+        decoration: TextDecoration.underline,
+        decorationColor: p.caution,
+        decorationStyle: TextDecorationStyle.dotted,
+        decorationThickness: 2.5,
+      );
     }
     final semantic = [
       widget.text,
@@ -205,10 +236,7 @@ class _ScriptWordState extends State<_ScriptWord> {
       if (widget.ending != null) widget.ending == 'rise' ? 'voice rises' : 'voice falls',
       if (widget.flagged) 'see coach',
     ].join(', ');
-    final text = Text(
-      widget.text,
-      style: widget.concealed ? style.copyWith(color: Colors.transparent, decoration: TextDecoration.none) : style,
-    );
+    final text = Text(widget.text, style: widget.concealed ? style.copyWith(color: Colors.transparent, decoration: TextDecoration.none) : style);
     return Semantics(
       button: true,
       label: widget.concealed ? 'Hidden word' : semantic,
@@ -225,26 +253,21 @@ class _ScriptWordState extends State<_ScriptWord> {
             duration: echo.motion(Motion.fast),
             padding: EdgeInsets.only(left: widget.joinedLeft ? 0 : 3, right: widget.joinedRight ? 0 : 3),
             decoration: BoxDecoration(
-              color: widget.current ? p.reference.withValues(alpha: 0.22) : (_hover && !widget.concealed ? p.surface2 : (widget.inPhrase ? p.reference.withValues(alpha: 0.10) : null)),
-              borderRadius: widget.inPhrase
-                  ? BorderRadius.horizontal(left: Radius.circular(widget.phraseOpenLeft ? 0 : 8), right: Radius.circular(widget.phraseOpenRight ? 0 : 8))
-                  : BorderRadius.circular(8),
+              color: widget.current
+                  ? p.reference.withValues(alpha: 0.22)
+                  : (_hover && !widget.concealed ? p.surface2 : (widget.inPhrase ? p.reference.withValues(alpha: 0.10) : null)),
+              borderRadius: widget.inPhrase ? BorderRadius.horizontal(left: Radius.circular(widget.phraseOpenLeft ? 0 : 8), right: Radius.circular(widget.phraseOpenRight ? 0 : 8)) : BorderRadius.circular(8),
             ),
             child: widget.concealed
-                ? Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      text,
-                      Positioned.fill(
-                        child: FractionallySizedBox(
-                          heightFactor: 0.3,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.pill),
-                          ),
-                        ),
+                ? Stack(alignment: Alignment.center, children: [
+                    text,
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        heightFactor: 0.3,
+                        child: DecoratedBox(decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.pill)),
                       ),
-                    ],
-                  )
+                    ),
+                  ])
                 : text,
           ),
         ),
@@ -263,39 +286,21 @@ class ScriptLegend extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     final st = echo.text.caption.copyWith(color: p.textTertiary);
-    Widget item(Widget mark, String t) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(width: 6),
-        Text(t, style: st),
+    Widget item(Widget mark, String t) => Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 6), Text(t, style: st)]);
+    return Wrap(spacing: Space.x5, runSpacing: Space.x1, children: [
+      if (hints.contains(Hint.stress))
+        item(
+            Text('Aa',
+                style: st.copyWith(fontWeight: FontWeight.w700, color: p.reference, decoration: TextDecoration.underline, decorationColor: p.reference)),
+            'emphasis'),
+      if (hints.contains(Hint.melody)) ...[
+        item(Icon(LucideIcons.arrowDownRight, size: 14, color: p.reference), 'voice falls'),
+        item(Icon(LucideIcons.arrowUpRight, size: 14, color: p.reference), 'voice rises'),
       ],
-    );
-    return Wrap(
-      spacing: Space.x5,
-      runSpacing: Space.x1,
-      children: [
-        if (hints.contains(Hint.stress))
-          item(
-            Text(
-              'Aa',
-              style: st.copyWith(fontWeight: FontWeight.w700, color: p.reference, decoration: TextDecoration.underline, decorationColor: p.reference),
-            ),
-            'emphasis',
-          ),
-        if (hints.contains(Hint.melody)) ...[
-          item(Icon(LucideIcons.arrowDownRight, size: 14, color: p.reference), 'voice falls'),
-          item(Icon(LucideIcons.arrowUpRight, size: 14, color: p.reference), 'voice rises'),
-        ],
-        if (hints.contains(Hint.pauses))
-          item(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [for (var k = 0; k < 2; k++) Container(margin: const EdgeInsets.symmetric(horizontal: 1), width: 2, height: 12, color: p.textTertiary)],
-            ),
-            'pause',
-          ),
-      ],
-    );
+      if (hints.contains(Hint.pauses))
+        item(Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var k = 0; k < 2; k++) Container(margin: const EdgeInsets.symmetric(horizontal: 1), width: 2, height: 12, color: p.textTertiary),
+        ]), 'pause'),
+    ]);
   }
 }

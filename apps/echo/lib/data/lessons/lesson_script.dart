@@ -27,4 +27,5 @@ abstract interface class LessonScript {
 }
 
 /// A script from its JSON (a job's checkpoint, or the phone's request).
-LessonScript lessonScriptFromJson(Map<String, dynamic> j) => j['kind'] == 'conversation' ? Conversation.fromJson(j) : IdiomSet.fromJson(j);
+LessonScript lessonScriptFromJson(Map<String, dynamic> j) =>
+    j['kind'] == 'conversation' ? Conversation.fromJson(j) : IdiomSet.fromJson(j);
