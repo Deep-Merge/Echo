@@ -39,16 +39,26 @@ class VoiceChip extends StatelessWidget {
           borderRadius: Radii.input,
           border: Border.all(color: selected ? p.reference : p.lineSubtle, width: selected ? 1.5 : 1),
         ),
-        child: Row(children: [
-          Icon(selected ? LucideIcons.circleCheck : LucideIcons.audioLines, size: 16, color: selected ? p.reference : p.textTertiary),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(voice.name, style: echo.text.label.copyWith(color: selected ? p.reference : p.textPrimary)),
-              Text(voice.description, style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-        ]),
+        child: Row(
+          children: [
+            Icon(selected ? LucideIcons.circleCheck : LucideIcons.audioLines, size: 16, color: selected ? p.reference : p.textTertiary),
+            const SizedBox(width: Space.x2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(voice.name, style: echo.text.label.copyWith(color: selected ? p.reference : p.textPrimary)),
+                  Text(
+                    voice.description,
+                    style: echo.text.caption.copyWith(color: p.textSecondary, fontSize: 11),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -67,7 +77,10 @@ class ScriptField extends StatelessWidget {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: Radii.input, borderSide: BorderSide(color: c, width: w));
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: Radii.input,
+      borderSide: BorderSide(color: c, width: w),
+    );
     final style = strong ? echo.text.body.copyWith(fontWeight: FontWeight.w600) : echo.text.body;
     return Semantics(
       label: label,
@@ -108,10 +121,18 @@ class ScriptNote extends StatelessWidget {
     final echo = context.echo;
     final p = echo.palette;
     final c = tone ?? p.textTertiary;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 14, color: c)),
-      const SizedBox(width: Space.x2),
-      Expanded(child: Text(text, style: echo.text.caption.copyWith(color: tone ?? p.textSecondary))),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 14, color: c),
+        ),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Text(text, style: echo.text.caption.copyWith(color: tone ?? p.textSecondary)),
+        ),
+      ],
+    );
   }
 }

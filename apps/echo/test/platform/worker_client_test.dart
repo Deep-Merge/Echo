@@ -10,9 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeTransport implements WorkerTransport {
   FakeTransport({this.sayReady = true}) {
     // Like a real pipe, nothing is lost before the client listens.
-    _out = StreamController<String>.broadcast(onListen: () {
-      if (sayReady) scheduleMicrotask(() => emit({'event': 'ready', 'version': 'test', 'protocol': 1}));
-    });
+    _out = StreamController<String>.broadcast(
+      onListen: () {
+        if (sayReady) scheduleMicrotask(() => emit({'event': 'ready', 'version': 'test', 'protocol': 1}));
+      },
+    );
   }
 
   final bool sayReady;
@@ -33,15 +35,24 @@ class FakeTransport implements WorkerTransport {
     final id = msg['id'];
     switch (msg['method']) {
       case 'ping':
-        emit({'id': id, 'result': {'pong': true}});
+        emit({
+          'id': id,
+          'result': {'pong': true},
+        });
       case 'slow':
         emit({'id': id, 'event': 'progress', 'stage': 'work', 'fraction': 0.5, 'extra': 1});
       case 'fail':
-        emit({'id': id, 'error': {'code': 'decode_failed', 'message': 'bad file', 'hint': 'try mp3'}});
+        emit({
+          'id': id,
+          'error': {'code': 'decode_failed', 'message': 'bad file', 'hint': 'try mp3'},
+        });
       case 'cancel':
         final target = (msg['params'] as Map)['id'] as String;
         cancelled.add(target);
-        emit({'id': target, 'error': {'code': 'cancelled', 'message': 'Cancelled.'}});
+        emit({
+          'id': target,
+          'error': {'code': 'cancelled', 'message': 'Cancelled.'},
+        });
       case 'shutdown':
         crash(0);
     }
@@ -62,11 +73,15 @@ void main() {
   late List<FakeTransport> spawned;
   WorkerClient client({Duration idle = const Duration(minutes: 5), bool ready = true}) {
     spawned = [];
-    return WorkerClient(() async {
-      final t = FakeTransport(sayReady: ready);
-      spawned.add(t);
-      return t;
-    }, idleTimeout: idle, readyTimeout: const Duration(milliseconds: 300));
+    return WorkerClient(
+      () async {
+        final t = FakeTransport(sayReady: ready);
+        spawned.add(t);
+        return t;
+      },
+      idleTimeout: idle,
+      readyTimeout: const Duration(milliseconds: 300),
+    );
   }
 
   test('starts lazily, then answers calls', () async {
@@ -87,13 +102,13 @@ void main() {
     expect(progress.single.stage, 'work');
     expect(progress.single.fraction, 0.5);
     expect(progress.single.extra, {'extra': 1});
-    spawned.single.emit({'id': call.id, 'result': {'done': true}});
+    spawned.single.emit({
+      'id': call.id,
+      'result': {'done': true},
+    });
     expect(await call.result, {'done': true});
 
-    await expectLater(
-      c.call('fail'),
-      throwsA(isA<WorkerException>().having((e) => e.code, 'code', 'decode_failed').having((e) => e.hint, 'hint', 'try mp3')),
-    );
+    await expectLater(c.call('fail'), throwsA(isA<WorkerException>().having((e) => e.code, 'code', 'decode_failed').having((e) => e.hint, 'hint', 'try mp3')));
   });
 
   test('cancel sends a cancel message and fails the call', () async {

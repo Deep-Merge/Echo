@@ -10,22 +10,15 @@ import '../support/fake_worker.dart';
 Future<String> seedLesson(EchoDatabase db) async {
   final now = DateTime.utc(2026, 12, 17, 9);
   await db.into(db.lessons).insert(LessonsCompanion.insert(id: 'L1', title: 'Morning', sourceType: 'audio', createdAt: now));
-  await db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
-        id: 'M1',
-        relativePath: 'media/ab/abc.m4a',
-        checksum: 'abc',
-        durationUs: 4500000,
-        channels: 1,
-        sampleRate: 16000,
-        origin: 'import',
-        createdAt: now,
-      ));
+  await db
+      .into(db.mediaItems)
+      .insert(MediaItemsCompanion.insert(id: 'M1', relativePath: 'media/ab/abc.m4a', checksum: 'abc', durationUs: 4500000, channels: 1, sampleRate: 16000, origin: 'import', createdAt: now));
   return importLessonJson(db, lessonId: 'L1', mediaId: 'M1', lesson: sampleLesson(), now: now);
 }
 
 List<List<String>> shape(LessonDocument d) => [
-      for (final s in d.sentences) [for (final g in s.groups) g.map((w) => w.text).join(' ')],
-    ].expand((x) => [x]).toList();
+  for (final s in d.sentences) [for (final g in s.groups) g.map((w) => w.text).join(' ')],
+].expand((x) => [x]).toList();
 
 void main() {
   late EchoDatabase db;
@@ -116,11 +109,7 @@ void main() {
 
     test('re-aligned words keep the old group boundaries', () {
       final split = doc.splitGroup(1, 0, 2); // Shall we | start?
-      final words = [
-        EditWord(text: 'Shall', startUs: 3000000, endUs: 3200000),
-        EditWord(text: 'we', startUs: 3200000, endUs: 3340000),
-        EditWord(text: 'begin?', startUs: 3360000, endUs: 3950000),
-      ];
+      final words = [EditWord(text: 'Shall', startUs: 3000000, endUs: 3200000), EditWord(text: 'we', startUs: 3200000, endUs: 3340000), EditWord(text: 'begin?', startUs: 3360000, endUs: 3950000)];
       final realigned = split.retype(1, 'Shall we begin?').withRealigned(1, words);
       expect(shape(realigned)[1], ['Shall we', 'begin?']);
       expect(realigned.sentences[1].pendingText, isNull);
@@ -154,9 +143,6 @@ void main() {
   });
 
   test('saving refuses retyped sentences that were not re-timed', () async {
-    expect(
-      () => saveLessonDocument(db, lessonId: 'L1', baseRevisionId: revisionId, doc: doc.retype(0, 'Hello there.')),
-      throwsStateError,
-    );
+    expect(() => saveLessonDocument(db, lessonId: 'L1', baseRevisionId: revisionId, doc: doc.retype(0, 'Hello there.')), throwsStateError);
   });
 }

@@ -6,8 +6,7 @@ import 'package:echo/practice/overlay_mix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-Float32List tone(int n, double amp, {int rate = 48000, double hz = 200}) =>
-    Float32List.fromList([for (var i = 0; i < n; i++) amp * math.sin(2 * math.pi * hz * i / rate)]);
+Float32List tone(int n, double amp, {int rate = 48000, double hz = 200}) => Float32List.fromList([for (var i = 0; i < n; i++) amp * math.sin(2 * math.pi * hz * i / rate)]);
 
 double peak(Float32List x) => x.fold(0.0, (m, v) => math.max(m, v.abs()));
 

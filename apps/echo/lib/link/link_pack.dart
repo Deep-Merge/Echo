@@ -33,9 +33,9 @@ class LessonPack {
 
   /// Where [f] lives, relative to the Echo folder.
   String relativePathOf(PackFile f) => switch (f) {
-        PackFile.audio => 'jobs/$jobId/audio.wav',
-        PackFile.pitch => pitchPath,
-      };
+    PackFile.audio => 'jobs/$jobId/audio.wav',
+    PackFile.pitch => pitchPath,
+  };
 }
 
 /// The lesson's files on this machine, or null when it can't be packed (not
@@ -45,22 +45,21 @@ Future<(LessonPack, Map<PackFile, File>)?> packLesson(EchoDatabase db, AppPaths 
   final revisionId = lesson?.activeRevisionId;
   if (lesson == null || revisionId == null) return null;
   final revision = await (db.select(db.revisions)..where((r) => r.id.equals(revisionId))).getSingle();
-  final job = await (db.select(db.jobs)
-        ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
-        ..limit(1))
-      .getSingleOrNull();
+  final job =
+      await (db.select(db.jobs)
+            ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
+            ..limit(1))
+          .getSingleOrNull();
   final mediaId = revision.mediaId;
   if (job == null || mediaId == null) return null;
   final media = await (db.select(db.mediaItems)..where((m) => m.id.equals(mediaId))).getSingleOrNull();
-  final track = await (db.select(db.featureTracks)
-        ..where((f) => f.mediaId.equals(mediaId) & f.kind.equals('pitch'))
-        ..limit(1))
-      .getSingleOrNull();
+  final track =
+      await (db.select(db.featureTracks)
+            ..where((f) => f.mediaId.equals(mediaId) & f.kind.equals('pitch'))
+            ..limit(1))
+          .getSingleOrNull();
   if (media == null || track == null) return null;
-  final files = {
-    PackFile.audio: File(p.join(paths.jobDir(job.id).path, 'audio.wav')),
-    PackFile.pitch: File(paths.absolute(track.cachePath)),
-  };
+  final files = {PackFile.audio: File(p.join(paths.jobDir(job.id).path, 'audio.wav')), PackFile.pitch: File(paths.absolute(track.cachePath))};
   for (final f in files.values) {
     if (!f.existsSync()) return null;
   }
@@ -76,7 +75,9 @@ Future<(LessonPack, Map<PackFile, File>)?> packLesson(EchoDatabase db, AppPaths 
       'media': media.toJson(),
       'featureTrack': track.toJson(),
       'job': job.toJson(),
-      'files': {for (final e in files.entries) e.key.name: {'bytes': e.value.lengthSync()}},
+      'files': {
+        for (final e in files.entries) e.key.name: {'bytes': e.value.lengthSync()},
+      },
     }),
     files,
   );
@@ -99,12 +100,11 @@ Future<void> applyPack(EchoDatabase db, LessonPack pack) async {
 
   await db.transaction(() async {
     final mine = await (db.select(db.lessons)..where((l) => l.id.equals(lesson.id))).getSingleOrNull();
-    await db.into(db.lessons).insertOnConflictUpdate(lesson.copyWith(
-          activeRevisionId: const Value(null),
-          favorite: mine?.favorite ?? false,
-          lastPositionJson: Value(mine?.lastPositionJson),
-          lastOpenedAt: Value(mine?.lastOpenedAt),
-        ));
+    await db
+        .into(db.lessons)
+        .insertOnConflictUpdate(
+          lesson.copyWith(activeRevisionId: const Value(null), favorite: mine?.favorite ?? false, lastPositionJson: Value(mine?.lastPositionJson), lastOpenedAt: Value(mine?.lastOpenedAt)),
+        );
     for (final s in speakers) {
       await db.into(db.speakers).insertOnConflictUpdate(s);
     }

@@ -12,11 +12,7 @@ import '../window_setup.dart';
 /// Windows caption buttons. Empty areas drag the window; double-click
 /// maximizes.
 class EchoTitleBar extends StatelessWidget {
-  const EchoTitleBar({
-    super.key,
-    required this.current,
-    required this.onOpenPalette,
-  });
+  const EchoTitleBar({super.key, required this.current, required this.onOpenPalette});
 
   final Destination current;
   final VoidCallback onOpenPalette;
@@ -29,10 +25,7 @@ class EchoTitleBar extends StatelessWidget {
       height: Layout.titleBarHeight,
       child: Stack(
         children: [
-          if (EchoWindow.chromeEnabled)
-            const Positioned.fill(
-              child: DragToMoveArea(child: SizedBox.expand()),
-            ),
+          if (EchoWindow.chromeEnabled) const Positioned.fill(child: DragToMoveArea(child: SizedBox.expand())),
           Positioned.fill(
             child: Row(
               children: [
@@ -41,9 +34,7 @@ class EchoTitleBar extends StatelessWidget {
                 const SizedBox(width: Space.x3),
                 Icon(LucideIcons.chevronRight, size: 12, color: p.textTertiary),
                 const SizedBox(width: Space.x2),
-                IgnorePointer(
-                  child: Text(current.label, style: echo.text.caption),
-                ),
+                IgnorePointer(child: Text(current.label, style: echo.text.caption)),
                 const Spacer(),
                 _PaletteTrigger(onPressed: onOpenPalette),
                 const Spacer(),
@@ -71,24 +62,13 @@ class _Wordmark extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              'echo',
-              style: echo.text.heading.copyWith(
-                fontFamily: 'Fraunces',
-                fontSize: 17,
-                height: 1,
-                letterSpacing: 0.2,
-              ),
-            ),
+            Text('echo', style: echo.text.heading.copyWith(fontFamily: 'Fraunces', fontSize: 17, height: 1, letterSpacing: 0.2)),
             Padding(
               padding: const EdgeInsets.only(left: 2, bottom: 2),
               child: Container(
                 width: 5,
                 height: 5,
-                decoration: BoxDecoration(
-                  color: p.reference,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: p.reference, shape: BoxShape.circle),
               ),
             ),
           ],
@@ -125,10 +105,7 @@ class _PaletteTrigger extends StatelessWidget {
             Icon(LucideIcons.search, size: 14, color: p.textTertiary),
             const SizedBox(width: Space.x2),
             Expanded(
-              child: Text(
-                'Search lessons or jump to…',
-                style: echo.text.caption.copyWith(color: p.textTertiary),
-              ),
+              child: Text('Search lessons or jump to…', style: echo.text.caption.copyWith(color: p.textTertiary)),
             ),
             const Keycap('Ctrl K'),
           ],
@@ -152,9 +129,7 @@ class _CaptionButtonsState extends State<_CaptionButtons> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
-    windowManager.isMaximized().then(
-      (v) => mounted ? setState(() => _maximized = v) : null,
-    );
+    windowManager.isMaximized().then((v) => mounted ? setState(() => _maximized = v) : null);
   }
 
   @override
@@ -172,36 +147,20 @@ class _CaptionButtonsState extends State<_CaptionButtons> with WindowListener {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _CaptionButton(
-          icon: LucideIcons.minus,
-          label: 'Minimize',
-          onPressed: windowManager.minimize,
-        ),
+        _CaptionButton(icon: LucideIcons.minus, label: 'Minimize', onPressed: windowManager.minimize),
         _CaptionButton(
           icon: _maximized ? LucideIcons.copy : LucideIcons.square,
           label: _maximized ? 'Restore' : 'Maximize',
-          onPressed: () => _maximized
-              ? windowManager.unmaximize()
-              : windowManager.maximize(),
+          onPressed: () => _maximized ? windowManager.unmaximize() : windowManager.maximize(),
         ),
-        _CaptionButton(
-          icon: LucideIcons.x,
-          label: 'Close',
-          onPressed: windowManager.close,
-          danger: true,
-        ),
+        _CaptionButton(icon: LucideIcons.x, label: 'Close', onPressed: windowManager.close, danger: true),
       ],
     );
   }
 }
 
 class _CaptionButton extends StatelessWidget {
-  const _CaptionButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.danger = false,
-  });
+  const _CaptionButton({required this.icon, required this.label, required this.onPressed, this.danger = false});
 
   final IconData icon;
   final String label;
@@ -222,14 +181,8 @@ class _CaptionButton extends StatelessWidget {
         duration: echo.motion(Motion.fast),
         width: 46,
         height: Layout.titleBarHeight,
-        color: s.hovered
-            ? (danger ? const Color(0xFFC42B1C) : p.surface2)
-            : Colors.transparent,
-        child: Icon(
-          icon,
-          size: 14,
-          color: s.hovered && danger ? Colors.white : p.textSecondary,
-        ),
+        color: s.hovered ? (danger ? const Color(0xFFC42B1C) : p.surface2) : Colors.transparent,
+        child: Icon(icon, size: 14, color: s.hovered && danger ? Colors.white : p.textSecondary),
       ),
     );
   }

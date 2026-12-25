@@ -33,8 +33,7 @@ class SentenceMarks {
 
   static final _cache = Expando<Map<int, SentenceMarks>>();
 
-  static SentenceMarks of(StudioLesson lesson, int sentence) =>
-      (_cache[lesson] ??= {})[sentence] ??= _measure(lesson.sentences[sentence], lesson.track(lesson.sentences[sentence].speakerId));
+  static SentenceMarks of(StudioLesson lesson, int sentence) => (_cache[lesson] ??= {})[sentence] ??= _measure(lesson.sentences[sentence], lesson.track(lesson.sentences[sentence].speakerId));
 
   static SentenceMarks _measure(StudioSentence s, ProsodyTrack track) {
     final emphasis = <int>{};

@@ -16,15 +16,7 @@ import '../support/golden_support.dart';
 void main() {
   setUpAll(loadGoldenFonts);
 
-  const screens = [
-    Destination.today,
-    Destination.library,
-    Destination.studio,
-    Destination.review,
-    Destination.progress,
-    Destination.settings,
-    Destination.gallery,
-  ];
+  const screens = [Destination.today, Destination.library, Destination.studio, Destination.review, Destination.progress, Destination.settings, Destination.gallery];
 
   for (final theme in [ThemePreference.dark, ThemePreference.light]) {
     for (final d in screens) {
@@ -33,11 +25,13 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(ProviderScope(
-          // No native engine in widget tests: devices and playback are fakes.
-          overrides: await appOverrides(TestData(), theme: theme.name),
-          child: EchoApp(initialLocation: d.path),
-        ));
+        await tester.pumpWidget(
+          ProviderScope(
+            // No native engine in widget tests: devices and playback are fakes.
+            overrides: await appOverrides(TestData(), theme: theme.name),
+            child: EchoApp(initialLocation: d.path),
+          ),
+        );
         if (d == Destination.gallery) {
           // Live demos (pulsing dot, level meter) never settle; capture a moment.
           await tester.pump(const Duration(milliseconds: 600));
@@ -60,10 +54,12 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: await appOverrides(TestData()),
-        child: EchoApp(initialLocation: d.path),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: await appOverrides(TestData()),
+          child: EchoApp(initialLocation: d.path),
+        ),
+      );
       await tester.pumpAndSettle();
       await expectLater(find.byType(EchoApp), matchesGoldenFile('screens/${d.name}_dark_text200.png'));
       await unmountApp(tester);
@@ -75,10 +71,12 @@ void main() {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: await appOverrides(TestData(), prefs: prefs),
-      child: EchoApp(initialLocation: Destination.settings.path),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: await appOverrides(TestData(), prefs: prefs),
+        child: EchoApp(initialLocation: Destination.settings.path),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -105,9 +103,11 @@ void main() {
     ScriptedWorker.installedModels
       ..clear()
       ..addAll(['whisper-small.en', 'wespeaker-resnet34']);
-    addTearDown(() => ScriptedWorker.installedModels
-      ..clear()
-      ..addAll(['whisper-small.en', 'charsiu-en-fc10ms', 'wespeaker-resnet34']));
+    addTearDown(
+      () => ScriptedWorker.installedModels
+        ..clear()
+        ..addAll(['whisper-small.en', 'charsiu-en-fc10ms', 'wespeaker-resnet34']),
+    );
     await pumpSettings(tester);
     await tester.scrollUntilVisible(find.text('Word and sound timing'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();

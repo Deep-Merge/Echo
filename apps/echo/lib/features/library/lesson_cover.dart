@@ -18,14 +18,7 @@ class LessonCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.echo.palette;
     return CustomPaint(
-      painter: _CoverPainter(
-        seed: seed.hashCode,
-        contour: contour,
-        top: p.surface2,
-        bottom: p.bgBase,
-        line: p.reference,
-        grid: p.lineSubtle,
-      ),
+      painter: _CoverPainter(seed: seed.hashCode, contour: contour, top: p.surface2, bottom: p.bgBase, line: p.reference, grid: p.lineSubtle),
       child: const SizedBox.expand(),
     );
   }
@@ -46,12 +39,7 @@ class _CoverPainter extends CustomPainter {
     final tint = Color.lerp(top, line, 0.10 + rnd.nextDouble() * 0.12)!;
     canvas.drawRect(
       rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment(math.cos(angle), math.sin(angle)),
-          end: Alignment(-math.cos(angle), -math.sin(angle)),
-          colors: [tint, bottom],
-        ).createShader(rect),
+      Paint()..shader = LinearGradient(begin: Alignment(math.cos(angle), math.sin(angle)), end: Alignment(-math.cos(angle), -math.sin(angle)), colors: [tint, bottom]).createShader(rect),
     );
 
     // Dot grid, very faint.
@@ -126,6 +114,5 @@ class _CoverPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CoverPainter old) =>
-      old.seed != seed || old.contour != contour || old.line != line || old.top != top || old.bottom != bottom;
+  bool shouldRepaint(_CoverPainter old) => old.seed != seed || old.contour != contour || old.line != line || old.top != top || old.bottom != bottom;
 }

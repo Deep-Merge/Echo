@@ -49,26 +49,24 @@ class _PresetRunner extends JobRunner {
   }
 }
 
-Future<void> _media(EchoDatabase db, String id, int durationUs) => db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
-      id: id,
-      relativePath: 'media/$id.m4a',
-      checksum: id,
-      durationUs: durationUs,
-      channels: 1,
-      sampleRate: 16000,
-      origin: 'import',
-      createdAt: DateTime.utc(2026, 12, 1),
-    ));
+Future<void> _media(EchoDatabase db, String id, int durationUs) => db
+    .into(db.mediaItems)
+    .insert(
+      MediaItemsCompanion.insert(id: id, relativePath: 'media/$id.m4a', checksum: id, durationUs: durationUs, channels: 1, sampleRate: 16000, origin: 'import', createdAt: DateTime.utc(2026, 12, 1)),
+    );
 
-Future<void> _lesson(EchoDatabase db, String id, String title, {required String status, required int daysAgo, String source = 'audio', String tags = '[]'}) =>
-    db.into(db.lessons).insert(LessonsCompanion.insert(
-      id: id,
-      title: title,
-      sourceType: source,
-      tagsJson: Value(tags),
-      status: Value(status),
-      createdAt: goldenNow.toUtc().subtract(Duration(days: daysAgo, minutes: int.parse(id.substring(1)))),
-    ));
+Future<void> _lesson(EchoDatabase db, String id, String title, {required String status, required int daysAgo, String source = 'audio', String tags = '[]'}) => db
+    .into(db.lessons)
+    .insert(
+      LessonsCompanion.insert(
+        id: id,
+        title: title,
+        sourceType: source,
+        tagsJson: Value(tags),
+        status: Value(status),
+        createdAt: goldenNow.toUtc().subtract(Duration(days: daysAgo, minutes: int.parse(id.substring(1)))),
+      ),
+    );
 
 /// Four lessons, one in each state a card can show; with [scripts], an
 /// idiom lesson and a conversation too.
@@ -79,40 +77,32 @@ Future<void> seedLibrary(EchoDatabase db, {bool scripts = false}) async {
     await _media(db, 'M$id', seconds * 1000000);
     final lesson = sampleLesson()..['needs_review'] = review;
     await importLessonJson(db, lessonId: id, mediaId: 'M$id', lesson: lesson, now: now);
-    await db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(
-          id: 'F$id',
-          mediaId: 'M$id',
-          kind: 'pitch',
-          extractorVersion: 'echo-pitch-1',
-          hopUs: 10000,
-          cachePath: 'features/$id.ecft',
-        ));
+    await db.into(db.featureTracks).insert(FeatureTracksCompanion.insert(id: 'F$id', mediaId: 'M$id', kind: 'pitch', extractorVersion: 'echo-pitch-1', hopUs: 10000, cachePath: 'features/$id.ecft'));
   }
 
   await imported('L1', 'Morning stand-up', 192, review: false, daysAgo: 0);
   await imported('L2', 'Interview — opening questions', 754, review: true, daysAgo: 1, source: 'video');
   await _lesson(db, 'L3', 'Podcast: small talk', status: 'preparing', daysAgo: 0);
-  await db.into(db.jobs).insert(JobsCompanion.insert(
-        id: 'J3',
-        operation: 'import',
-        inputHash: '',
-        pipelineVersion: 'd3.1',
-        stage: 'transcribing',
-        progress: const Value(0.42),
-        lessonId: const Value('L3'),
-        updatedAt: now,
-      ));
+  await db
+      .into(db.jobs)
+      .insert(
+        JobsCompanion.insert(id: 'J3', operation: 'import', inputHash: '', pipelineVersion: 'd3.1', stage: 'transcribing', progress: const Value(0.42), lessonId: const Value('L3'), updatedAt: now),
+      );
   await _lesson(db, 'L4', 'Voice memo 12', status: 'failed', daysAgo: 3);
-  await db.into(db.jobs).insert(JobsCompanion.insert(
-        id: 'J4',
-        operation: 'import',
-        inputHash: '',
-        pipelineVersion: 'd3.1',
-        stage: 'failed',
-        error: Value(jsonEncode(const WorkerException('no_speech', 'Echo couldn\'t hear any speech in this file.', 'Check the file plays, then try again.').toJson())),
-        lessonId: const Value('L4'),
-        updatedAt: now,
-      ));
+  await db
+      .into(db.jobs)
+      .insert(
+        JobsCompanion.insert(
+          id: 'J4',
+          operation: 'import',
+          inputHash: '',
+          pipelineVersion: 'd3.1',
+          stage: 'failed',
+          error: Value(jsonEncode(const WorkerException('no_speech', 'Echo couldn\'t hear any speech in this file.', 'Check the file plays, then try again.').toJson())),
+          lessonId: const Value('L4'),
+          updatedAt: now,
+        ),
+      );
   if (scripts) {
     await _lesson(db, 'L5', 'Idioms: touch base', status: 'ready', daysAgo: 2, source: 'script', tags: '["Idioms"]');
     await _lesson(db, 'L6', 'Interview: how I work', status: 'ready', daysAgo: 0, source: 'script', tags: '["Conversation"]');
@@ -142,35 +132,28 @@ Waveform sampleWaveform() {
 void main() {
   setUpAll(loadGoldenFonts);
 
-  Future<TestData> pumpApp(
-    WidgetTester tester,
-    String location, {
-    String theme = 'dark',
-    Future<void> Function(TestData)? seed,
-    Map<String, JobView> jobs = const {},
-    FakeLessonPlayer? player,
-  }) async {
+  Future<TestData> pumpApp(WidgetTester tester, String location, {String theme = 'dark', Future<void> Function(TestData)? seed, Map<String, JobView> jobs = const {}, FakeLessonPlayer? player}) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final data = TestData();
     if (seed != null) await seed(data);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        ...await appOverrides(data, theme: theme, player: player),
-        jobRunnerProvider.overrideWith(() => _PresetRunner(jobs)),
-        coverContourProvider.overrideWith((ref, path) async => sampleContour(path.hashCode)),
-        waveformProvider.overrideWith((ref, path) async => sampleWaveform()),
-      ],
-      child: EchoApp(initialLocation: location),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...await appOverrides(data, theme: theme, player: player),
+          jobRunnerProvider.overrideWith(() => _PresetRunner(jobs)),
+          coverContourProvider.overrideWith((ref, path) async => sampleContour(path.hashCode)),
+          waveformProvider.overrideWith((ref, path) async => sampleWaveform()),
+        ],
+        child: EchoApp(initialLocation: location),
+      ),
+    );
     await tester.pumpAndSettle();
     return data;
   }
 
-  final preparing = {
-    'J3': const JobView(jobId: 'J3', lessonId: 'L3', step: ImportStep.transcribe, progress: 0.42),
-  };
+  final preparing = {'J3': const JobView(jobId: 'J3', lessonId: 'L3', step: ImportStep.transcribe, progress: 0.42)};
 
   for (final theme in ['dark', 'light']) {
     testWidgets('library with lessons · $theme', (tester) async {
@@ -183,19 +166,20 @@ void main() {
     });
 
     testWidgets('editor · $theme', (tester) async {
-      await pumpApp(tester, editorPath('L1'), theme: theme, seed: (d) async {
-        await seedLibrary(d.db);
-        d.paths.jobDir('J1').createSync(recursive: true);
-        await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
-              id: 'J1',
-              operation: 'import',
-              inputHash: 'abc',
-              pipelineVersion: 'd3.1',
-              stage: 'ready',
-              lessonId: const Value('L1'),
-              updatedAt: DateTime.utc(2026, 12, 17),
-            ));
-      });
+      await pumpApp(
+        tester,
+        editorPath('L1'),
+        theme: theme,
+        seed: (d) async {
+          await seedLibrary(d.db);
+          d.paths.jobDir('J1').createSync(recursive: true);
+          await d.db
+              .into(d.db.jobs)
+              .insert(
+                JobsCompanion.insert(id: 'J1', operation: 'import', inputHash: 'abc', pipelineVersion: 'd3.1', stage: 'ready', lessonId: const Value('L1'), updatedAt: DateTime.utc(2026, 12, 17)),
+              );
+        },
+      );
       // Select the flagged word so its reasons show in the toolbar.
       await tester.tap(find.text('start?'));
       await tester.pumpAndSettle();
@@ -282,8 +266,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  String location(WidgetTester tester) =>
-      GoRouter.of(tester.element(find.byType(AppShell))).routerDelegate.currentConfiguration.uri.path;
+  String location(WidgetTester tester) => GoRouter.of(tester.element(find.byType(AppShell))).routerDelegate.currentConfiguration.uri.path;
 
   testWidgets('new lesson · started from another page, it goes to the Library to show the progress', (tester) async {
     await pumpApp(tester, '/today');
@@ -304,20 +287,28 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('echo_again_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File(p.join(dir.path, 'Morning.m4a'))..writeAsBytesSync(Uint8List(1024));
-    await pumpApp(tester, '/library', seed: (d) async {
-      await seedLibrary(d.db);
-      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
-            id: 'J1',
-            operation: 'import',
-            inputHash: '',
-            pipelineVersion: 'd3.1',
-            stage: 'ready',
-            lessonId: const Value('L1'),
-            // Another spelling of the same Windows path.
-            checkpointJson: Value(jsonEncode({'source': file.path.toUpperCase()})),
-            updatedAt: DateTime.utc(2026, 12, 17),
-          ));
-    });
+    await pumpApp(
+      tester,
+      '/library',
+      seed: (d) async {
+        await seedLibrary(d.db);
+        await d.db
+            .into(d.db.jobs)
+            .insert(
+              JobsCompanion.insert(
+                id: 'J1',
+                operation: 'import',
+                inputHash: '',
+                pipelineVersion: 'd3.1',
+                stage: 'ready',
+                lessonId: const Value('L1'),
+                // Another spelling of the same Windows path.
+                checkpointJson: Value(jsonEncode({'source': file.path.toUpperCase()})),
+                updatedAt: DateTime.utc(2026, 12, 17),
+              ),
+            );
+      },
+    );
     await openDialog(tester, LibraryPage, file.path);
     expect(find.text('This file is already in your Library as “Morning stand-up”.'), findsOneWidget);
     expect(find.text('Import again'), findsOneWidget);
@@ -343,19 +334,18 @@ void main() {
 
   testWidgets('editor keyboard: split, merge, undo, preview, save', (tester) async {
     final player = FakeLessonPlayer();
-    final data = await pumpApp(tester, editorPath('L1'), player: player, seed: (d) async {
-      await seedLibrary(d.db);
-      d.paths.jobDir('J1').createSync(recursive: true);
-      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
-            id: 'J1',
-            operation: 'import',
-            inputHash: 'abc',
-            pipelineVersion: 'd3.1',
-            stage: 'ready',
-            lessonId: const Value('L1'),
-            updatedAt: DateTime.utc(2026, 12, 17),
-          ));
-    });
+    final data = await pumpApp(
+      tester,
+      editorPath('L1'),
+      player: player,
+      seed: (d) async {
+        await seedLibrary(d.db);
+        d.paths.jobDir('J1').createSync(recursive: true);
+        await d.db
+            .into(d.db.jobs)
+            .insert(JobsCompanion.insert(id: 'J1', operation: 'import', inputHash: 'abc', pipelineVersion: 'd3.1', stage: 'ready', lessonId: const Value('L1'), updatedAt: DateTime.utc(2026, 12, 17)));
+      },
+    );
 
     // Second sentence, third word ("start?"), then split before it.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -394,19 +384,17 @@ void main() {
   });
 
   testWidgets('leaving the editor with unsaved edits asks first', (tester) async {
-    await pumpApp(tester, editorPath('L1'), seed: (d) async {
-      await seedLibrary(d.db);
-      d.paths.jobDir('J1').createSync(recursive: true);
-      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
-            id: 'J1',
-            operation: 'import',
-            inputHash: 'abc',
-            pipelineVersion: 'd3.1',
-            stage: 'ready',
-            lessonId: const Value('L1'),
-            updatedAt: DateTime.utc(2026, 12, 17),
-          ));
-    });
+    await pumpApp(
+      tester,
+      editorPath('L1'),
+      seed: (d) async {
+        await seedLibrary(d.db);
+        d.paths.jobDir('J1').createSync(recursive: true);
+        await d.db
+            .into(d.db.jobs)
+            .insert(JobsCompanion.insert(id: 'J1', operation: 'import', inputHash: 'abc', pipelineVersion: 'd3.1', stage: 'ready', lessonId: const Value('L1'), updatedAt: DateTime.utc(2026, 12, 17)));
+      },
+    );
     await tester.tap(find.text('All look right'));
     await tester.pumpAndSettle();
 
@@ -427,19 +415,17 @@ void main() {
   });
 
   testWidgets('Practice from the editor saves first, then opens the Studio', (tester) async {
-    final data = await pumpApp(tester, editorPath('L1'), seed: (d) async {
-      await seedLibrary(d.db);
-      d.paths.jobDir('J1').createSync(recursive: true);
-      await d.db.into(d.db.jobs).insert(JobsCompanion.insert(
-            id: 'J1',
-            operation: 'import',
-            inputHash: 'abc',
-            pipelineVersion: 'd3.1',
-            stage: 'ready',
-            lessonId: const Value('L1'),
-            updatedAt: DateTime.utc(2026, 12, 17),
-          ));
-    });
+    final data = await pumpApp(
+      tester,
+      editorPath('L1'),
+      seed: (d) async {
+        await seedLibrary(d.db);
+        d.paths.jobDir('J1').createSync(recursive: true);
+        await d.db
+            .into(d.db.jobs)
+            .insert(JobsCompanion.insert(id: 'J1', operation: 'import', inputHash: 'abc', pipelineVersion: 'd3.1', stage: 'ready', lessonId: const Value('L1'), updatedAt: DateTime.utc(2026, 12, 17)));
+      },
+    );
     await tester.tap(find.text('All look right'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Practice'));

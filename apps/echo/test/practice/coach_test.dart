@@ -3,24 +3,36 @@ import 'package:echo/practice/coach_templates.dart';
 import 'package:echo/practice/compare.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Observation obs(Dimension d, String kind, {double magnitude = 0.6, double confidence = 0.8, List<int> words = const [0], Map<String, Object?> values = const {}, bool positive = false}) =>
-    Observation(dimension: d, kind: kind, words: words, refStartUs: 100, refEndUs: 500, takeStartUs: 120, takeEndUs: 560, magnitude: magnitude, confidence: confidence, values: values, positive: positive);
+Observation obs(Dimension d, String kind, {double magnitude = 0.6, double confidence = 0.8, List<int> words = const [0], Map<String, Object?> values = const {}, bool positive = false}) => Observation(
+  dimension: d,
+  kind: kind,
+  words: words,
+  refStartUs: 100,
+  refEndUs: 500,
+  takeStartUs: 120,
+  takeEndUs: 560,
+  magnitude: magnitude,
+  confidence: confidence,
+  values: values,
+  positive: positive,
+);
 
 Comparison comparison(List<Observation> o, {double coverage = 0.9, Map<Dimension, double> dimCoverage = const {}}) => Comparison(
-      verdict: Verdict.compared,
-      coverage: coverage,
-      observations: o,
-      dimensions: {
-        for (final d in Dimension.values) d: DimensionResult(coverage: dimCoverage[d] ?? 0.9, confidence: 0.8),
-      },
-    );
+  verdict: Verdict.compared,
+  coverage: coverage,
+  observations: o,
+  dimensions: {for (final d in Dimension.values) d: DimensionResult(coverage: dimCoverage[d] ?? 0.9, confidence: 0.8)},
+);
 
 const words = ['really', 'nice', 'here'];
 
 void main() {
   test('about forty templates, each placeholder-consistent', () {
     expect(cueTemplateCount, inInclusiveRange(38, 45));
-    final ids = [for (final v in cueTemplates.values) for (final t in v) t.id];
+    final ids = [
+      for (final v in cueTemplates.values)
+        for (final t in v) t.id,
+    ];
     expect(ids.toSet(), hasLength(ids.length));
   });
 
@@ -40,20 +52,33 @@ void main() {
   });
 
   test('low confidence and low coverage are withheld, never scored', () {
-    final c = comparison([
-      obs(Dimension.melody, 'opposite', confidence: 0.3, values: {'word': 'here', 'ref': 'fall', 'take': 'rise'}),
-      obs(Dimension.emphasis, 'emphasis_moved', values: {'word': 'nice', 'instead': 'really'}),
-    ], dimCoverage: {Dimension.emphasis: 0.4});
+    final c = comparison(
+      [
+        obs(Dimension.melody, 'opposite', confidence: 0.3, values: {'word': 'here', 'ref': 'fall', 'take': 'rise'}),
+        obs(Dimension.emphasis, 'emphasis_moved', values: {'word': 'nice', 'instead': 'really'}),
+      ],
+      dimCoverage: {Dimension.emphasis: 0.4},
+    );
     final r = coach(c, words: words);
     expect(r.more, isEmpty);
     expect(r.primary.templateId, 'match.general.1');
   });
 
   test('limited evidence and different words explain instead of judging', () {
-    expect(coach(const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_voice', coverage: 0), words: words).primary.templateId,
-        'evidence.no_voice.1');
+    expect(
+      coach(
+        const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_voice', coverage: 0),
+        words: words,
+      ).primary.templateId,
+      'evidence.no_voice.1',
+    );
     expect(coach(const Comparison(verdict: Verdict.differentWords, coverage: 0.2), words: words).primary.replay, ReplayAction.original);
-    final untracked = coach(comparison([obs(Dimension.evidence, 'ending_untracked', magnitude: 0.5, confidence: 0.9, values: {'word': 'today'})]), words: words);
+    final untracked = coach(
+      comparison([
+        obs(Dimension.evidence, 'ending_untracked', magnitude: 0.5, confidence: 0.9, values: {'word': 'today'}),
+      ]),
+      words: words,
+    );
     expect(untracked.primary.message, "I couldn't track the end of ‘today’. Replay it or record just the last phrase.");
     expect(untracked.primary.replay, ReplayAction.recordPart);
   });

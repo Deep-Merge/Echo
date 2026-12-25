@@ -32,12 +32,14 @@ Future<void> main() async {
   }
 
   final paths = AppPaths(await getApplicationSupportDirectory());
-  final container = ProviderContainer(overrides: [
-    sharedPreferencesProvider.overrideWithValue(prefs),
-    engineErrorProvider.overrideWithValue(engineError),
-    databaseProvider.overrideWithValue(EchoDatabase.open()),
-    appPathsProvider.overrideWithValue(paths),
-  ]);
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      engineErrorProvider.overrideWithValue(engineError),
+      databaseProvider.overrideWithValue(EchoDatabase.open()),
+      appPathsProvider.overrideWithValue(paths),
+    ],
+  );
 
   runApp(UncontrolledProviderScope(container: container, child: const EchoApp()));
 
@@ -50,15 +52,9 @@ Future<void> main() async {
 }
 
 void _registerFontLicenses() {
-  for (final (family, file) in [
-    ('Inter', 'OFL-Inter.txt'),
-    ('Fraunces', 'OFL-Fraunces.txt'),
-    ('JetBrains Mono', 'OFL-JetBrainsMono.txt'),
-  ]) {
+  for (final (family, file) in [('Inter', 'OFL-Inter.txt'), ('Fraunces', 'OFL-Fraunces.txt'), ('JetBrains Mono', 'OFL-JetBrainsMono.txt')]) {
     LicenseRegistry.addLicense(() async* {
-      yield LicenseEntryWithLineBreaks([
-        family,
-      ], await rootBundle.loadString('assets/fonts/$file'));
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/fonts/$file'));
     });
   }
 }

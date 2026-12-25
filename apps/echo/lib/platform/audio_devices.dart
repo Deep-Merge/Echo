@@ -12,12 +12,7 @@ import 'audio_backend.dart';
 /// A latency measurement for one speakers + microphone pair.
 @immutable
 class LatencyCalibration {
-  const LatencyCalibration({
-    required this.roundTripMs,
-    required this.outputMs,
-    required this.confidence,
-    required this.measuredAt,
-  });
+  const LatencyCalibration({required this.roundTripMs, required this.outputMs, required this.confidence, required this.measuredAt});
 
   final double roundTripMs;
   final double outputMs;
@@ -28,12 +23,7 @@ class LatencyCalibration {
   static const minConfidence = 0.6;
   bool get usable => confidence >= minConfidence;
 
-  Map<String, Object> toJson() => {
-    'rt': roundTripMs,
-    'out': outputMs,
-    'conf': confidence,
-    'at': measuredAt.toIso8601String(),
-  };
+  Map<String, Object> toJson() => {'rt': roundTripMs, 'out': outputMs, 'conf': confidence, 'at': measuredAt.toIso8601String()};
 
   static LatencyCalibration? fromJson(String? s) {
     if (s == null) return null;
@@ -146,11 +136,7 @@ class AudioDevicesNotifier extends Notifier<AudioDevicesState> {
     ref.onDispose(() => _reconnectTimer?.cancel());
     final backend = ref.watch(audioBackendProvider);
     if (backend == null) return const AudioDevicesState();
-    var s = AudioDevicesState(
-      available: true,
-      preferredOutputId: _prefs.getString(outputKey),
-      preferredInputId: _prefs.getString(inputKey),
-    );
+    var s = AudioDevicesState(available: true, preferredOutputId: _prefs.getString(outputKey), preferredInputId: _prefs.getString(inputKey));
     s = _apply(backend, s, DeviceKind.output);
     s = _apply(backend, s, DeviceKind.input);
     s = _withLists(backend, s);
@@ -222,9 +208,7 @@ class AudioDevicesNotifier extends Notifier<AudioDevicesState> {
     } else {
       _prefs.setString(key, id);
     }
-    var s = kind == DeviceKind.output
-        ? state.copyWith(preferredOutputId: () => id)
-        : state.copyWith(preferredInputId: () => id);
+    var s = kind == DeviceKind.output ? state.copyWith(preferredOutputId: () => id) : state.copyWith(preferredInputId: () => id);
     s = _apply(b, s, kind);
     s = _withLists(b, s);
     state = _withCalibration(b, s.copyWith(calibrationStatus: CalibrationStatus.idle, calibrationMessage: () => null));
@@ -240,9 +224,7 @@ class AudioDevicesNotifier extends Notifier<AudioDevicesState> {
       // Still recording: the take is finished first, then the device switches.
     }
     final preferred = kind == DeviceKind.output ? state.preferredOutputId : state.preferredInputId;
-    var s = kind == DeviceKind.output
-        ? state.copyWith(outputFallback: preferred != null)
-        : state.copyWith(inputFallback: preferred != null);
+    var s = kind == DeviceKind.output ? state.copyWith(outputFallback: preferred != null) : state.copyWith(inputFallback: preferred != null);
     s = _withLists(b, s);
     state = _withCalibration(b, s);
   }
@@ -254,18 +236,11 @@ class AudioDevicesNotifier extends Notifier<AudioDevicesState> {
     state = state.copyWith(calibrationStatus: CalibrationStatus.running, calibrationMessage: () => null);
     try {
       final r = await b.measureRoundTrip();
-      final cal = LatencyCalibration(
-        roundTripMs: r.roundTripMs,
-        outputMs: r.outputLatencyMs,
-        confidence: r.confidence,
-        measuredAt: DateTime.now(),
-      );
+      final cal = LatencyCalibration(roundTripMs: r.roundTripMs, outputMs: r.outputLatencyMs, confidence: r.confidence, measuredAt: DateTime.now());
       await _prefs.setString(_pairKey(state), jsonEncode(cal.toJson()));
       state = _withCalibration(b, state.copyWith(calibrationStatus: CalibrationStatus.idle));
       if (!cal.usable) {
-        state = state.copyWith(
-          calibrationMessage: () => 'The result was unsteady, so Echo keeps using its estimate. Try again in a quiet room.',
-        );
+        state = state.copyWith(calibrationMessage: () => 'The result was unsteady, so Echo keeps using its estimate. Try again in a quiet room.');
       }
     } on EchoException catch (e) {
       state = state.copyWith(calibrationStatus: CalibrationStatus.failed, calibrationMessage: () => e.message);

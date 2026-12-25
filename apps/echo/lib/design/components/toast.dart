@@ -14,13 +14,7 @@ abstract final class EchoToast {
   static OverlayEntry? _entry;
   static Timer? _timer;
 
-  static void show(
-    BuildContext context,
-    String message, {
-    IconData? icon,
-    Tone tone = Tone.neutral,
-    Duration duration = const Duration(seconds: 4),
-  }) {
+  static void show(BuildContext context, String message, {IconData? icon, Tone tone = Tone.neutral, Duration duration = const Duration(seconds: 4)}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     dismiss();
@@ -106,10 +100,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (widget.icon != null) ...[
-                      Icon(widget.icon, size: 18, color: widget.tone == Tone.neutral ? p.textSecondary : fg),
-                      const SizedBox(width: Space.x3),
-                    ],
+                    if (widget.icon != null) ...[Icon(widget.icon, size: 18, color: widget.tone == Tone.neutral ? p.textSecondary : fg), const SizedBox(width: Space.x3)],
                     Flexible(child: Text(widget.message, style: echo.text.body)),
                   ],
                 ),

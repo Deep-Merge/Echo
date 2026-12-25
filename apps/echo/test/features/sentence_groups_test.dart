@@ -30,13 +30,7 @@ Future<void> settleIo(WidgetTester tester, Finder until) async {
   await tester.pumpAndSettle();
 }
 
-Future<TestData> pumpReview(
-  WidgetTester tester, {
-  Size size = const Size(1440, 900),
-  String theme = 'dark',
-  List<Override> extra = const [],
-  Future<void> Function(TestData)? seed,
-}) async {
+Future<TestData> pumpReview(WidgetTester tester, {Size size = const Size(1440, 900), String theme = 'dark', List<Override> extra = const [], Future<void> Function(TestData)? seed}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -45,10 +39,17 @@ Future<TestData> pumpReview(
     await seedStudioLesson(data);
     await seed?.call(data);
   });
-  await tester.pumpWidget(ProviderScope(
-    overrides: [...await appOverrides(data, theme: theme), analyzer, studioAudioProvider.overrideWithValue(FakeStudioAudio()), ...extra],
-    child: EchoApp(initialLocation: Destination.review.path),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...await appOverrides(data, theme: theme),
+        analyzer,
+        studioAudioProvider.overrideWithValue(FakeStudioAudio()),
+        ...extra,
+      ],
+      child: EchoApp(initialLocation: Destination.review.path),
+    ),
+  );
   await tester.pumpAndSettle();
   return data;
 }

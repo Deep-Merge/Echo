@@ -102,7 +102,40 @@ class StudioLesson {
   bool get isIdioms => !isConversation && (fromScript || sentences.any((s) => s.note != null));
 
   /// In a conversation, the learner's lines (sentence indexes); else empty.
-  late final List<int> myLines = [for (var k = 0; k < sentences.length; k++) if (sentences[k].mine) k];
+  late final List<int> myLines = [
+    for (var k = 0; k < sentences.length; k++)
+      if (sentences[k].mine) k,
+  ];
+
+  /// The learner's turns, each (first, last) sentence: an answer of several
+  /// sentences is practised sentence by sentence, but said as one answer.
+  late final List<(int, int)> myTurns = () {
+    final out = <(int, int)>[];
+    for (final k in myLines) {
+      final t = sentences[k].turn;
+      if (out.isNotEmpty) {
+        final (a, b) = out.last;
+        final prev = sentences[b].turn;
+        if (b == k - 1 && t != null && prev != null && (t.parts > 1 || prev.parts > 1) && t.turn == prev.turn) {
+          out[out.length - 1] = (a, k);
+          continue;
+        }
+      }
+      out.add((k, k));
+    }
+    return out;
+  }();
+
+  /// The learner's turn holding sentence [i]; null when it isn't theirs.
+  (int, int)? turnOf(int i) {
+    for (final t in myTurns) {
+      if (t.$1 <= i && i <= t.$2) return t;
+    }
+    return null;
+  }
+
+  /// Some answer has several sentences.
+  bool get longAnswers => myTurns.any((t) => t.$2 > t.$1);
 
   /// The other person's lines just before sentence [i] (first, last), heard
   /// before the learner answers; null when [i] is not the learner's line or
@@ -139,15 +172,9 @@ class StudioLesson {
 
   /// The reference frames relative to [speakerId]'s own baseline.
   ProsodyTrack track(String? speakerId) => _tracks.putIfAbsent(
-        speakerId,
-        () => ProsodyTrack(
-          hopUs: features.hopUs,
-          hz: features.hz,
-          confidence: features.confidence,
-          intensityDb: features.intensityDb,
-          baselineHz: baselines[speakerId] ?? baselines[null]!,
-        ),
-      );
+    speakerId,
+    () => ProsodyTrack(hopUs: features.hopUs, hz: features.hz, confidence: features.confidence, intensityDb: features.intensityDb, baselineHz: baselines[speakerId] ?? baselines[null]!),
+  );
 }
 
 class StudioLoadError implements Exception {
@@ -170,28 +197,27 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
   if (revisionId == null) throw const StudioLoadError('This lesson is still being prepared.');
   final revision = await (db.select(db.revisions)..where((r) => r.id.equals(revisionId))).getSingle();
 
-  final job = await (db.select(db.jobs)
-        ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
-        ..limit(1))
-      .getSingleOrNull();
+  final job =
+      await (db.select(db.jobs)
+            ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals('import'))
+            ..limit(1))
+          .getSingleOrNull();
   final group = lesson.sourceType == 'group';
   final audio = group
       ? p.join(groupAudioDir(paths, revisionId).path, 'audio.wav')
       : job == null
-          ? null
-          : p.join(paths.jobDir(job.id).path, 'audio.wav');
+      ? null
+      : p.join(paths.jobDir(job.id).path, 'audio.wav');
   if (audio == null || !File(audio).existsSync()) {
-    throw StudioLoadError(group
-        ? "This group's audio is missing. Open it again from Review to put it back together."
-        : "This lesson's audio is missing. Import the file again to practice it.");
+    throw StudioLoadError(group ? "This group's audio is missing. Open it again from Review to put it back together." : "This lesson's audio is missing. Import the file again to practice it.");
   }
 
   final track = revision.mediaId == null
       ? null
       : await (db.select(db.featureTracks)
-            ..where((f) => f.mediaId.equals(revision.mediaId!) & f.kind.equals('pitch'))
-            ..limit(1))
-          .getSingleOrNull();
+              ..where((f) => f.mediaId.equals(revision.mediaId!) & f.kind.equals('pitch'))
+              ..limit(1))
+            .getSingleOrNull();
   final featureFile = track == null ? null : File(paths.absolute(track.cachePath));
   if (featureFile == null || !featureFile.existsSync()) {
     throw const StudioLoadError("This lesson's pitch analysis is missing. Import the file again to practice it.");
@@ -207,7 +233,10 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
   for (final list in children.values) {
     list.sort((a, b) => a.ordinal.compareTo(b.ordinal));
   }
-  List<Segment> kids(String? id, String type) => [for (final c in children[id] ?? const <Segment>[]) if (c.type == type) c];
+  List<Segment> kids(String? id, String type) => [
+    for (final c in children[id] ?? const <Segment>[])
+      if (c.type == type) c,
+  ];
 
   final sentences = <StudioSentence>[];
   for (final s in kids(null, 'sentence')) {
@@ -216,26 +245,15 @@ Future<StudioLesson> loadStudioLesson(EchoDatabase db, AppPaths paths, String le
     for (final g in kids(s.id, 'group')) {
       final first = words.length;
       for (final w in kids(g.id, 'word')) {
-        words.add(SpokenWord(
-          w.segmentText,
-          w.startUs,
-          w.endUs,
-          syllables: [for (final y in kids(w.id, 'syllable')) Syllable(y.startUs, y.endUs, stress: y.dictStress)],
-        ));
+        words.add(SpokenWord(w.segmentText, w.startUs, w.endUs, syllables: [for (final y in kids(w.id, 'syllable')) Syllable(y.startUs, y.endUs, stress: y.dictStress)]));
       }
       if (words.length > first) groups.add(StudioGroup(g.id, first, words.length));
     }
     if (words.isNotEmpty) {
       final detail = _detail(s.detailJson);
-      sentences.add(StudioSentence(
-        id: s.id,
-        speakerId: s.speakerId,
-        words: words,
-        groups: groups,
-        note: SentenceNote.fromJson(detail),
-        turn: TurnNote.fromJson(detail),
-        saved: SavedNote.fromJson(detail),
-      ));
+      sentences.add(
+        StudioSentence(id: s.id, speakerId: s.speakerId, words: words, groups: groups, note: SentenceNote.fromJson(detail), turn: TurnNote.fromJson(detail), saved: SavedNote.fromJson(detail)),
+      );
     }
   }
   if (sentences.isEmpty) throw const StudioLoadError('This lesson has no sentences yet. Open it in the editor to add some.');
@@ -304,6 +322,10 @@ List<(String, bool)> whereInLesson(StudioLesson lesson, int i) {
   final s = lesson.sentences[i];
   if (!lesson.isConversation || lesson.myLines.isEmpty) return [('Sentence ${i + 1}', false), (' of ${lesson.sentences.length}', true)];
   if (!s.mine) return [('${s.turn?.name ?? 'Their'}’s line', false)];
+  if (lesson.longAnswers) {
+    final t = lesson.turnOf(i)!;
+    return [('Your answer ${lesson.myTurns.indexOf(t) + 1}', false), (' of ${lesson.myTurns.length}', true), if (t.$2 > t.$1) (' · sentence ${i - t.$1 + 1} of ${t.$2 - t.$1 + 1}', true)];
+  }
   return [('Your line ${lesson.myLines.indexOf(i) + 1}', false), (' of ${lesson.myLines.length}', true)];
 }
 
@@ -350,40 +372,38 @@ final unitStatusProvider = StreamProvider.autoDispose.family<Map<String, UnitSta
       )
       .watch()
       .map((rows) {
-    final out = <String, UnitStatus>{};
-    void raise(String id, UnitStatus s) {
-      final old = out[id];
-      if (old == null || s.index > old.index) out[id] = s;
-    }
-
-    for (final r in rows) {
-      final json = r.readNullable<String>('j');
-      final cue = json == null ? null : (jsonDecode(json) as Map)['cue'] as String?;
-      final matched = cue != null && cue.startsWith('match.');
-      final s = !matched
-          ? UnitStatus.practiced
-          : (const {'blind_recall', 'role_play'}.contains(r.read<String>('m')) ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
-      if (r.read<String>('rev') == lesson.revisionId) {
-        raise(r.read<String>('s'), s);
-        // Practising part of a sentence counts as practising the sentence; a
-        // match only counts for the part that matched.
-        final parent = r.readNullable<String>('parent');
-        if (r.readNullable<String>('t') == 'group' && parent != null) raise(parent, UnitStatus.practiced);
-        continue;
-      }
-      // Made elsewhere: found by its sentence and the words it took.
-      for (final i in keys[r.readNullable<String>('k')] ?? const <int>[]) {
-        final sentence = lesson.sentences[i];
-        final first = r.readNullable<int>('f') ?? 0, end = r.readNullable<int>('e') ?? sentence.words.length;
-        if (first == 0 && end == sentence.words.length) {
-          raise(sentence.id, s);
-          continue;
+        final out = <String, UnitStatus>{};
+        void raise(String id, UnitStatus s) {
+          final old = out[id];
+          if (old == null || s.index > old.index) out[id] = s;
         }
-        raise(sentence.id, UnitStatus.practiced);
-        final g = sentence.groups.where((g) => g.first == first && g.end == end).firstOrNull;
-        if (g != null) raise(g.id, s);
-      }
-    }
-    return out;
-  });
+
+        for (final r in rows) {
+          final json = r.readNullable<String>('j');
+          final cue = json == null ? null : (jsonDecode(json) as Map)['cue'] as String?;
+          final matched = cue != null && cue.startsWith('match.');
+          final s = !matched ? UnitStatus.practiced : (const {'blind_recall', 'role_play'}.contains(r.read<String>('m')) ? UnitStatus.recalled : UnitStatus.matchedWithHelp);
+          if (r.read<String>('rev') == lesson.revisionId) {
+            raise(r.read<String>('s'), s);
+            // Practising part of a sentence counts as practising the sentence; a
+            // match only counts for the part that matched.
+            final parent = r.readNullable<String>('parent');
+            if (r.readNullable<String>('t') == 'group' && parent != null) raise(parent, UnitStatus.practiced);
+            continue;
+          }
+          // Made elsewhere: found by its sentence and the words it took.
+          for (final i in keys[r.readNullable<String>('k')] ?? const <int>[]) {
+            final sentence = lesson.sentences[i];
+            final first = r.readNullable<int>('f') ?? 0, end = r.readNullable<int>('e') ?? sentence.words.length;
+            if (first == 0 && end == sentence.words.length) {
+              raise(sentence.id, s);
+              continue;
+            }
+            raise(sentence.id, UnitStatus.practiced);
+            final g = sentence.groups.where((g) => g.first == first && g.end == end).firstOrNull;
+            if (g != null) raise(g.id, s);
+          }
+        }
+        return out;
+      });
 });

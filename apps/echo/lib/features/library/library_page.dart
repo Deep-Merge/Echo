@@ -24,26 +24,26 @@ enum LibraryFilter { all, recent, favorites, imported, idioms, conversations, ne
 
 extension on LibraryFilter {
   String get label => switch (this) {
-        LibraryFilter.all => 'All',
-        LibraryFilter.recent => 'Recent',
-        LibraryFilter.favorites => 'Favorites',
-        LibraryFilter.imported => 'Audio',
-        LibraryFilter.idioms => 'Idioms',
-        LibraryFilter.conversations => 'Conversations',
-        LibraryFilter.needsReview => 'Needs review',
-        LibraryFilter.failed => 'Failed',
-      };
+    LibraryFilter.all => 'All',
+    LibraryFilter.recent => 'Recent',
+    LibraryFilter.favorites => 'Favorites',
+    LibraryFilter.imported => 'Audio',
+    LibraryFilter.idioms => 'Idioms',
+    LibraryFilter.conversations => 'Conversations',
+    LibraryFilter.needsReview => 'Needs review',
+    LibraryFilter.failed => 'Failed',
+  };
 
   bool accepts(LessonSummary l, DateTime now) => switch (this) {
-        LibraryFilter.all => true,
-        LibraryFilter.recent => now.difference(l.createdAt).inDays < 7,
-        LibraryFilter.favorites => l.favorite,
-        LibraryFilter.imported => l.sourceType != 'script',
-        LibraryFilter.idioms => l.sourceType == 'script' && !l.conversation,
-        LibraryFilter.conversations => l.conversation,
-        LibraryFilter.needsReview => l.needsReview,
-        LibraryFilter.failed => l.failed,
-      };
+    LibraryFilter.all => true,
+    LibraryFilter.recent => now.difference(l.createdAt).inDays < 7,
+    LibraryFilter.favorites => l.favorite,
+    LibraryFilter.imported => l.sourceType != 'script',
+    LibraryFilter.idioms => l.sourceType == 'script' && !l.conversation,
+    LibraryFilter.conversations => l.conversation,
+    LibraryFilter.needsReview => l.needsReview,
+    LibraryFilter.failed => l.failed,
+  };
 }
 
 String editorPath(String lessonId) => '/library/$lessonId/edit';
@@ -63,7 +63,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Widget build(BuildContext context) {
     final lessons = ref.watch(lessonSummariesProvider);
     final jobs = ref.watch(jobRunnerProvider);
-    final byLesson = {for (final j in jobs.values) if (j.lessonId != null) j.lessonId!: j};
+    final byLesson = {
+      for (final j in jobs.values)
+        if (j.lessonId != null) j.lessonId!: j,
+    };
 
     final compact = context.compact;
     final phone = ref.watch(isPhoneProvider);
@@ -73,33 +76,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       actions: [
         SizedBox(
           width: compact ? MediaQuery.sizeOf(context).width - 2 * Space.x4 : 280,
-          child: EchoTextField(
-            hint: 'Search titles or words',
-            icon: LucideIcons.search,
-            onChanged: (q) => setState(() => _query = q),
-          ),
+          child: EchoTextField(hint: 'Search titles or words', icon: LucideIcons.search, onChanged: (q) => setState(() => _query = q)),
         ),
-        EchoButton(
-          label: 'Write',
-          icon: LucideIcons.quote,
-          tooltip: 'An idiom set or a conversation, voiced by Echo',
-          onPressed: () => _chooseScript(context),
-        ),
+        EchoButton(label: 'Write', icon: LucideIcons.quote, tooltip: 'An idiom set or a conversation, voiced by Echo', onPressed: () => _chooseScript(context)),
         if (phone)
-          EchoButton(
-            label: 'Get lessons from your PC',
-            icon: LucideIcons.monitorSmartphone,
-            variant: EchoButtonVariant.primary,
-            onPressed: () => context.go(Destination.link.path),
-          )
+          EchoButton(label: 'Get lessons from your PC', icon: LucideIcons.monitorSmartphone, variant: EchoButtonVariant.primary, onPressed: () => context.go(Destination.link.path))
         else
-          EchoButton(
-            label: 'New lesson',
-            icon: LucideIcons.plus,
-            variant: EchoButtonVariant.primary,
-            shortcut: compact ? null : 'Ctrl N',
-            onPressed: () => showNewLessonDialog(context),
-          ),
+          EchoButton(label: 'New lesson', icon: LucideIcons.plus, variant: EchoButtonVariant.primary, shortcut: compact ? null : 'Ctrl N', onPressed: () => showNewLessonDialog(context)),
       ],
       child: lessons.when(
         loading: () => const SizedBox.shrink(),
@@ -155,9 +138,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             onCancel: jobId == null ? null : () => runner.cancel(jobId),
                             onRename: () => _rename(l),
                             onDelete: () => _delete(l),
-                            onEditIdioms: l.sourceType != 'script'
-                                ? null
-                                : () => context.go(l.conversation ? conversationEditPath(l.id) : idiomEditPath(l.id)),
+                            onEditIdioms: l.sourceType != 'script' ? null : () => context.go(l.conversation ? conversationEditPath(l.id) : idiomEditPath(l.id)),
                           );
                         },
                       ),
@@ -170,30 +151,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   Widget _empty(BuildContext context) => EmptyState(
-        icon: LucideIcons.libraryBig,
-        title: 'No lessons yet',
-        message: ref.read(isPhoneProvider)
-            ? 'Lessons are made on your PC. Pair this phone with Echo on your PC to get them.'
-            : 'Import an audio or video clip, or drop one anywhere on this window. '
-                'Echo transcribes it, finds the speaking groups and maps the melody.',
-        actions: [
-          if (ref.read(isPhoneProvider))
-            EchoButton(
-              label: 'Get lessons from your PC',
-              icon: LucideIcons.monitorSmartphone,
-              variant: EchoButtonVariant.primary,
-              onPressed: () => context.go(Destination.link.path),
-            )
-          else
-          EchoButton(
-            label: 'Import a file',
-            icon: LucideIcons.fileAudio,
-            variant: EchoButtonVariant.primary,
-            onPressed: () => showNewLessonDialog(context),
-          ),
-          EchoButton(label: 'Write a lesson', icon: LucideIcons.quote, onPressed: () => _chooseScript(context)),
-        ],
-      );
+    icon: LucideIcons.libraryBig,
+    title: 'No lessons yet',
+    message: ref.read(isPhoneProvider)
+        ? 'Lessons are made on your PC. Pair this phone with Echo on your PC to get them.'
+        : 'Import an audio or video clip, or drop one anywhere on this window. '
+              'Echo transcribes it, finds the speaking groups and maps the melody.',
+    actions: [
+      if (ref.read(isPhoneProvider))
+        EchoButton(label: 'Get lessons from your PC', icon: LucideIcons.monitorSmartphone, variant: EchoButtonVariant.primary, onPressed: () => context.go(Destination.link.path))
+      else
+        EchoButton(label: 'Import a file', icon: LucideIcons.fileAudio, variant: EchoButtonVariant.primary, onPressed: () => showNewLessonDialog(context)),
+      EchoButton(label: 'Write a lesson', icon: LucideIcons.quote, onPressed: () => _chooseScript(context)),
+    ],
+  );
 
   /// [practice]: true opens the Studio, false the Editor, null the default
   /// (the Editor while words are flagged, else the Studio).
@@ -212,12 +183,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   Future<void> _delete(LessonSummary l) async {
-    final ok = await showConfirm(
-      context,
-      title: 'Delete "${l.title}"?',
-      message: 'The transcript, groups and timing are removed. Your original file is not touched.',
-      action: 'Delete',
-    );
+    final ok = await showConfirm(context, title: 'Delete "${l.title}"?', message: 'The transcript, groups and timing are removed. Your original file is not touched.', action: 'Delete');
     if (ok != true) return;
     await ref.read(jobRunnerProvider.notifier).deleteLesson(l.id);
     if (mounted) EchoToast.show(context, 'Deleted "${l.title}"', icon: LucideIcons.trash2);
@@ -226,43 +192,52 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
 /// What to write: an idiom set or a conversation.
 Future<void> _chooseScript(BuildContext context) => showEchoSheet<void>(
-      context,
-      title: 'Write a lesson',
-      builder: (sheet) {
-        final echo = context.echo;
-        final p = echo.palette;
-        Widget option(IconData icon, String title, String text, String path) => Pressable(
-              onPressed: () {
-                final router = GoRouter.of(context);
-                Navigator.of(sheet).pop();
-                router.go(path);
-              },
-              semanticLabel: '$title. $text',
-              builder: (context, s) => Container(
-                padding: const EdgeInsets.all(Space.x4),
-                decoration: BoxDecoration(
-                  color: s.hovered ? p.surface2 : p.surface1,
-                  borderRadius: Radii.card,
-                  border: Border.all(color: p.lineSubtle),
-                ),
-                child: Row(children: [
-                  Icon(icon, size: 20, color: p.reference),
-                  const SizedBox(width: Space.x3),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: echo.text.label),
-                      const SizedBox(height: 2),
-                      Text(text, style: echo.text.caption.copyWith(color: p.textSecondary)),
-                    ]),
-                  ),
-                  Icon(LucideIcons.chevronRight, size: 16, color: p.textTertiary),
-                ]),
-              ),
-            );
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          option(LucideIcons.quote, 'Idiom set', 'Phrases with their meaning and example sentences, said one by one.', idiomSetPath),
-          const SizedBox(height: Space.x2),
-          option(LucideIcons.messagesSquare, 'Conversation', 'Lines to role-play: hear the other person, then say your line.', conversationPath),
-        ]);
+  context,
+  title: 'Write a lesson',
+  builder: (sheet) {
+    final echo = context.echo;
+    final p = echo.palette;
+    Widget option(IconData icon, String title, String text, String path) => Pressable(
+      onPressed: () {
+        final router = GoRouter.of(context);
+        Navigator.of(sheet).pop();
+        router.go(path);
       },
+      semanticLabel: '$title. $text',
+      builder: (context, s) => Container(
+        padding: const EdgeInsets.all(Space.x4),
+        decoration: BoxDecoration(
+          color: s.hovered ? p.surface2 : p.surface1,
+          borderRadius: Radii.card,
+          border: Border.all(color: p.lineSubtle),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: p.reference),
+            const SizedBox(width: Space.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: echo.text.label),
+                  const SizedBox(height: 2),
+                  Text(text, style: echo.text.caption.copyWith(color: p.textSecondary)),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 16, color: p.textTertiary),
+          ],
+        ),
+      ),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        option(LucideIcons.quote, 'Idiom set', 'Phrases with their meaning and example sentences, said one by one.', idiomSetPath),
+        const SizedBox(height: Space.x2),
+        option(LucideIcons.messagesSquare, 'Conversation', 'Lines to role-play: hear the other person, then say your line.', conversationPath),
+      ],
+    );
+  },
+);

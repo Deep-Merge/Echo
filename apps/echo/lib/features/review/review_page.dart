@@ -27,12 +27,7 @@ class ReviewPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groups = ref.watch(sentenceGroupsProvider);
-    final make = EchoButton(
-      label: 'New group',
-      icon: LucideIcons.folderPlus,
-      variant: EchoButtonVariant.primary,
-      onPressed: () => newGroup(context, ref),
-    );
+    final make = EchoButton(label: 'New group', icon: LucideIcons.folderPlus, variant: EchoButtonVariant.primary, onPressed: () => newGroup(context, ref));
     final list = groups.value;
     if (list == null || list.isEmpty) {
       return PageScaffold(
@@ -43,7 +38,8 @@ class ReviewPage extends ConsumerWidget {
             : EmptyState(
                 icon: LucideIcons.heart,
                 title: 'No saved sentences yet',
-                message: 'Make a group, for example “Sentences” or “Idioms”. Then tap the heart beside any sentence '
+                message:
+                    'Make a group, for example “Sentences” or “Idioms”. Then tap the heart beside any sentence '
                     'in the Studio to save it there, and practise the group here every day.',
                 actions: [make],
               ),
@@ -54,10 +50,17 @@ class ReviewPage extends ConsumerWidget {
       subtitle: subtitle,
       actions: [make],
       scrollable: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final g in list) Padding(padding: const EdgeInsets.only(bottom: Space.x4), child: GroupCard(group: g)),
-        Text('Tap the heart beside a sentence in the Studio to save it into a group.', style: context.echo.text.caption),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final g in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.x4),
+              child: GroupCard(group: g),
+            ),
+          Text('Tap the heart beside a sentence in the Studio to save it into a group.', style: context.echo.text.caption),
+        ],
+      ),
     );
   }
 }
@@ -99,20 +102,12 @@ class _GroupCardState extends ConsumerState<GroupCard> {
   Future<void> _practise() async {
     setState(() => _busy = true);
     try {
-      final made = await buildGroupLesson(
-        ref.read(databaseProvider),
-        ref.read(appPathsProvider),
-        g.id,
-        analyze: ref.read(groupFeatureAnalyzerProvider),
-        now: ref.read(clockProvider)(),
-      );
+      final made = await buildGroupLesson(ref.read(databaseProvider), ref.read(appPathsProvider), g.id, analyze: ref.read(groupFeatureAnalyzerProvider), now: ref.read(clockProvider)());
       if (!mounted) return;
       if (made.missing > 0) {
         EchoToast.show(
           context,
-          made.missing == 1
-              ? "1 saved sentence couldn't be found: its lesson was changed or deleted."
-              : "${made.missing} saved sentences couldn't be found: their lessons were changed or deleted.",
+          made.missing == 1 ? "1 saved sentence couldn't be found: its lesson was changed or deleted." : "${made.missing} saved sentences couldn't be found: their lessons were changed or deleted.",
           icon: LucideIcons.info,
         );
       }
@@ -149,68 +144,80 @@ class _GroupCardState extends ConsumerState<GroupCard> {
     final p = echo.palette;
     final practised = practisedLabel(g.practisedAt, ref.watch(clockProvider)());
     final today = practised == 'Practised today';
-    final facts = Wrap(spacing: Space.x2, runSpacing: Space.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      Text(g.count == 1 ? '1 sentence' : '${g.count} sentences', style: echo.text.caption.copyWith(color: p.textSecondary)),
-      if (practised != null)
-        Pill(practised, tone: today ? Tone.success : Tone.neutral, icon: today ? LucideIcons.check : null)
-      else if (g.count > 0)
-        const Pill('Not practised yet'),
-    ]);
-    final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
-      EchoIconButton(icon: LucideIcons.pencil, tooltip: 'Rename group', onPressed: _rename),
-      EchoIconButton(icon: LucideIcons.trash2, tooltip: 'Delete group', onPressed: _delete),
-      const SizedBox(width: Space.x2),
-      EchoButton(
-        label: _busy ? 'Preparing…' : 'Practise',
-        icon: LucideIcons.play,
-        variant: EchoButtonVariant.primary,
-        onPressed: _busy || g.count == 0 ? null : _practise,
-      ),
-    ]);
+    final facts = Wrap(
+      spacing: Space.x2,
+      runSpacing: Space.x1,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(g.count == 1 ? '1 sentence' : '${g.count} sentences', style: echo.text.caption.copyWith(color: p.textSecondary)),
+        if (practised != null) Pill(practised, tone: today ? Tone.success : Tone.neutral, icon: today ? LucideIcons.check : null) else if (g.count > 0) const Pill('Not practised yet'),
+      ],
+    );
+    final buttons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EchoIconButton(icon: LucideIcons.pencil, tooltip: 'Rename group', onPressed: _rename),
+        EchoIconButton(icon: LucideIcons.trash2, tooltip: 'Delete group', onPressed: _delete),
+        const SizedBox(width: Space.x2),
+        EchoButton(label: _busy ? 'Preparing…' : 'Practise', icon: LucideIcons.play, variant: EchoButtonVariant.primary, onPressed: _busy || g.count == 0 ? null : _practise),
+      ],
+    );
     return Panel(
       padding: const EdgeInsets.fromLTRB(Space.x5, Space.x4, Space.x4, Space.x4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Space.x4,
-          runSpacing: Space.x3,
-          children: [
-            Pressable(
-              onPressed: g.count == 0 ? null : () => setState(() => _open = !_open),
-              semanticLabel: '${g.name}, ${_open ? 'hide' : 'show'} its sentences',
-              builder: (context, s) => Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: p.referenceSoft, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(LucideIcons.heart, size: 18, color: p.reference),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.x4,
+            runSpacing: Space.x3,
+            children: [
+              Pressable(
+                onPressed: g.count == 0 ? null : () => setState(() => _open = !_open),
+                semanticLabel: '${g.name}, ${_open ? 'hide' : 'show'} its sentences',
+                builder: (context, s) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: p.referenceSoft, borderRadius: BorderRadius.circular(10)),
+                      child: Icon(LucideIcons.heart, size: 18, color: p.reference),
+                    ),
+                    const SizedBox(width: Space.x3),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(g.name, style: echo.text.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                              if (g.count > 0) ...[const SizedBox(width: Space.x1), Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: p.textTertiary)],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          facts,
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: Space.x3),
-                Flexible(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(child: Text(g.name, style: echo.text.heading, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      if (g.count > 0) ...[
-                        const SizedBox(width: Space.x1),
-                        Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: p.textTertiary),
-                      ],
-                    ]),
-                    const SizedBox(height: 2),
-                    facts,
-                  ]),
-                ),
-              ]),
-            ),
-            buttons,
+              ),
+              buttons,
+            ],
+          ),
+          if (g.count == 0) ...[
+            const SizedBox(height: Space.x3),
+            Text('Empty: tap the heart beside a sentence in the Studio to save it here.', style: echo.text.caption.copyWith(color: p.textSecondary)),
           ],
-        ),
-        if (g.count == 0) ...[
-          const SizedBox(height: Space.x3),
-          Text('Empty: tap the heart beside a sentence in the Studio to save it here.', style: echo.text.caption.copyWith(color: p.textSecondary)),
+          if (_open && g.count > 0) _Sentences(groupId: g.id),
         ],
-        if (_open && g.count > 0) _Sentences(groupId: g.id),
-      ]),
+      ),
     );
   }
 }
@@ -226,35 +233,44 @@ class _Sentences extends ConsumerWidget {
     final rows = ref.watch(groupSentencesProvider(groupId)).value ?? const [];
     return Padding(
       padding: const EdgeInsets.only(top: Space.x3),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final s in rows)
-          Container(
-            padding: const EdgeInsets.fromLTRB(Space.x3, Space.x2, Space.x1, Space.x2),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSubtle))),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.text, style: echo.text.body),
-                  Text(s.lessonTitle, style: echo.text.caption.copyWith(color: p.textTertiary), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final s in rows)
+            Container(
+              padding: const EdgeInsets.fromLTRB(Space.x3, Space.x2, Space.x1, Space.x2),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.lineSubtle)),
               ),
-              PlayMyTake(sentenceKey: takeKey(s.lessonId, s.text)),
-              EchoIconButton(
-                icon: LucideIcons.x,
-                tooltip: 'Remove from group',
-                onPressed: () => removeSaved(ref.read(databaseProvider), s.id),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.text, style: echo.text.body),
+                        Text(
+                          s.lessonTitle,
+                          style: echo.text.caption.copyWith(color: p.textTertiary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  PlayMyTake(sentenceKey: takeKey(s.lessonId, s.text)),
+                  EchoIconButton(icon: LucideIcons.x, tooltip: 'Remove from group', onPressed: () => removeSaved(ref.read(databaseProvider), s.id)),
+                ],
               ),
-            ]),
-          ),
-      ]),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// The learner's newest recording of a sentence, wherever it was made.
-final latestTakeProvider = StreamProvider.autoDispose.family<(String, int)?, String>(
-  (ref, key) => latestTake(ref.watch(databaseProvider), ref.watch(appPathsProvider), key),
-);
+final latestTakeProvider = StreamProvider.autoDispose.family<(String, int)?, String>((ref, key) => latestTake(ref.watch(databaseProvider), ref.watch(appPathsProvider), key));
 
 /// Plays the learner's newest recording of sentence [sentenceKey]; stops it
 /// when pressed again. Greyed out until the sentence has been recorded.

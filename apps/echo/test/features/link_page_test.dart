@@ -18,10 +18,16 @@ Future<void> _pump(WidgetTester tester, {required bool phone, List<Override> ext
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = TestData();
-  await tester.pumpWidget(ProviderScope(
-    overrides: [...await appOverrides(data, prefs: prefs), isPhoneProvider.overrideWithValue(phone), ...extra],
-    child: EchoApp(initialLocation: Destination.link.path),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...await appOverrides(data, prefs: prefs),
+        isPhoneProvider.overrideWithValue(phone),
+        ...extra,
+      ],
+      child: EchoApp(initialLocation: Destination.link.path),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -38,9 +44,13 @@ void main() {
   });
 
   testWidgets('on the phone: it looks for the PC and offers to pair', (tester) async {
-    await _pump(tester, phone: true, extra: [
-      pcDiscoveryProvider.overrideWithValue(() async => const [FoundPc('DESK-PC', '192.168.1.20', 47821)]),
-    ]);
+    await _pump(
+      tester,
+      phone: true,
+      extra: [
+        pcDiscoveryProvider.overrideWithValue(() async => const [FoundPc('DESK-PC', '192.168.1.20', 47821)]),
+      ],
+    );
     expect(find.text('Connect to your PC'), findsOneWidget);
     expect(find.text('FOUND ON THIS WI-FI'), findsOneWidget);
     expect(find.text('DESK-PC'), findsOneWidget);

@@ -23,8 +23,7 @@ void main() {
 
   final ref = utterance(line(), baseline: 200);
 
-  Comparison against(List<W> take, {double baseline = 200}) =>
-      compare(reference: ref, take: synth(take, baseline), content: sameWords(take));
+  Comparison against(List<W> take, {double baseline = 200}) => compare(reference: ref, take: synth(take, baseline), content: sameWords(take));
 
   Iterable<Observation> problems(Comparison c) => c.observations.where((o) => !o.positive);
 
@@ -65,14 +64,8 @@ void main() {
   });
 
   group('3. pauses', () {
-    final ref2 = utterance([
-      W('looking', 0, 500, (t) => 200 + 30 * t),
-      W('forward', 520, 1000, (t) => 230 - 50 * t),
-    ], baseline: 200);
-    final take = [
-      W('looking', 0, 500, (t) => 200 + 30 * t),
-      W('forward', 900, 1400, (t) => 230 - 50 * t),
-    ];
+    final ref2 = utterance([W('looking', 0, 500, (t) => 200 + 30 * t), W('forward', 520, 1000, (t) => 230 - 50 * t)], baseline: 200);
+    final take = [W('looking', 0, 500, (t) => 200 + 30 * t), W('forward', 900, 1400, (t) => 230 - 50 * t)];
 
     test('an inserted 400 ms silence is located between the right words', () {
       final c = compare(reference: ref2, take: synth(take, 200), content: sameWords(take));
@@ -101,11 +94,7 @@ void main() {
 
   group('4. endings and thin evidence', () {
     // "chips": voiced rise, then a voiceless [ps].
-    List<W> chips(double Function(double) contour) => [
-          W('fish', 0, 400, (t) => 210 - 20 * t),
-          W('and', 450, 650, (t) => 190),
-          W('chips', 700, 1300, (t) => t < 0.6 ? contour(t / 0.6) : 0),
-        ];
+    List<W> chips(double Function(double) contour) => [W('fish', 0, 400, (t) => 210 - 20 * t), W('and', 450, 650, (t) => 190), W('chips', 700, 1300, (t) => t < 0.6 ? contour(t / 0.6) : 0)];
 
     test('a final voiceless consonant is not a fall', () {
       final refChips = utterance(chips((t) => 190 + 40 * t), baseline: 200);
@@ -137,7 +126,11 @@ void main() {
 
     test('a very short take is insufficient evidence', () {
       final take = [W('really', 0, 120, (t) => 200)];
-      final c = compare(reference: ref, take: synth(take, 200), content: sameWords(take, expected: ['really', 'nice', 'here']));
+      final c = compare(
+        reference: ref,
+        take: synth(take, 200),
+        content: sameWords(take, expected: ['really', 'nice', 'here']),
+      );
       expect(c.verdict, Verdict.insufficientEvidence);
     });
 
@@ -172,11 +165,7 @@ void main() {
         W('should', 800, 1050, (t) => 215 - 10 * t),
         W('go', 1100, 1500, (t) => 180 + 60 * t),
       ];
-      final content = analysis(
-        take,
-        heard: [(WordOp.match, 0), (WordOp.repeat, null), (WordOp.match, 1), (WordOp.match, 3), (WordOp.match, 4)],
-        expected: ['I', 'think', 'we', 'should', 'go'],
-      );
+      final content = analysis(take, heard: [(WordOp.match, 0), (WordOp.repeat, null), (WordOp.match, 1), (WordOp.match, 3), (WordOp.match, 4)], expected: ['I', 'think', 'we', 'should', 'go']);
       final c = compare(reference: refGo, take: synth(take, 200), content: content);
       expect(c.verdict, Verdict.compared);
 
@@ -197,10 +186,7 @@ void main() {
     });
 
     test('a substituted word is indicated and gets no melody advice', () {
-      final take = [
-        for (final w in words.take(4)) w,
-        W('run', 1100, 1500, (t) => 180 + 60 * t),
-      ];
+      final take = [for (final w in words.take(4)) w, W('run', 1100, 1500, (t) => 180 + 60 * t)];
       final content = analysis(
         take,
         heard: [(WordOp.match, 0), (WordOp.match, 1), (WordOp.match, 2), (WordOp.match, 3), (WordOp.substitute, 4)],
@@ -218,11 +204,7 @@ void main() {
 
     test('mostly different words stop the comparison', () {
       final take = [W('hello', 0, 400, (t) => 200), W('there', 450, 900, (t) => 190), W('go', 1000, 1400, (t) => 200)];
-      final content = analysis(
-        take,
-        heard: [(WordOp.insert, null), (WordOp.insert, null), (WordOp.match, 4)],
-        expected: ['I', 'think', 'we', 'should', 'go'],
-      );
+      final content = analysis(take, heard: [(WordOp.insert, null), (WordOp.insert, null), (WordOp.match, 4)], expected: ['I', 'think', 'we', 'should', 'go']);
       final c = compare(reference: refGo, take: synth(take, 200), content: content);
       expect(c.verdict, Verdict.differentWords);
       expect(c.of(Dimension.melody), isEmpty);
@@ -237,7 +219,12 @@ void main() {
       expect(m.refToTake(1200), 1600);
       expect(m.takeToRef(-100), -200);
       final back = TimeMap.fromBytes(m.toBytes());
-      expect([for (final x in [0, 250, 750, 1000]) back.refToTake(x)], [100, 500, 1150, 1400]);
+      expect(
+        [
+          for (final x in [0, 250, 750, 1000]) back.refToTake(x),
+        ],
+        [100, 500, 1150, 1400],
+      );
     });
   });
 

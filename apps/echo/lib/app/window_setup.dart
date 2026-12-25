@@ -21,10 +21,7 @@ class EchoWindow {
   static bool chromeEnabled = false;
   static _WindowStateSaver? _saver;
 
-  static const _kX = 'window.x',
-      _kY = 'window.y',
-      _kW = 'window.w',
-      _kH = 'window.h';
+  static const _kX = 'window.x', _kY = 'window.y', _kW = 'window.w', _kH = 'window.h';
   static const _kMax = 'window.maximized';
 
   static Future<void> setup(SharedPreferences prefs) async {
@@ -34,12 +31,7 @@ class EchoWindow {
 
     final w = prefs.getDouble(_kW), h = prefs.getDouble(_kH);
     final x = prefs.getDouble(_kX), y = prefs.getDouble(_kY);
-    final size = (w != null && h != null)
-        ? Size(
-            w.clamp(Layout.minWindowWidth, 10000),
-            h.clamp(Layout.minWindowHeight, 10000),
-          )
-        : const Size(1440, 900);
+    final size = (w != null && h != null) ? Size(w.clamp(Layout.minWindowWidth, 10000), h.clamp(Layout.minWindowHeight, 10000)) : const Size(1440, 900);
 
     final options = WindowOptions(
       size: size,
@@ -50,9 +42,7 @@ class EchoWindow {
       title: 'Echo',
     );
     await windowManager.waitUntilReadyToShow(options, () async {
-      if (x != null &&
-          y != null &&
-          await _isOnScreen(Rect.fromLTWH(x, y, size.width, size.height))) {
+      if (x != null && y != null && await _isOnScreen(Rect.fromLTWH(x, y, size.width, size.height))) {
         await windowManager.setPosition(Offset(x, y));
       }
       if (prefs.getBool(_kMax) ?? false) await windowManager.maximize();
@@ -69,10 +59,7 @@ class EchoWindow {
   static Future<void> applyEffect({required bool dark}) async {
     if (!Platform.isWindows) return;
     try {
-      await acrylic.Window.setEffect(
-        effect: acrylic.WindowEffect.mica,
-        dark: dark,
-      );
+      await acrylic.Window.setEffect(effect: acrylic.WindowEffect.mica, dark: dark);
       micaEnabled = _supportsMica();
     } catch (_) {
       micaEnabled = false;
@@ -82,9 +69,7 @@ class EchoWindow {
   static bool _supportsMica() {
     // Windows 11 is build 22000+; OperatingSystem.operatingSystemVersion
     // contains e.g. "Windows 10 Pro" 10.0 (Build 26300).
-    final m = RegExp(
-      r'Build (\d+)',
-    ).firstMatch(Platform.operatingSystemVersion);
+    final m = RegExp(r'Build (\d+)').firstMatch(Platform.operatingSystemVersion);
     return m != null && int.parse(m.group(1)!) >= 22000;
   }
 
@@ -93,12 +78,7 @@ class EchoWindow {
   static Future<bool> _isOnScreen(Rect r) async {
     try {
       final displays = await screenRetriever.getAllDisplays();
-      final grip = Rect.fromLTWH(
-        r.left + 40,
-        r.top,
-        (r.width - 80).clamp(1, 400),
-        Layout.titleBarHeight,
-      );
+      final grip = Rect.fromLTWH(r.left + 40, r.top, (r.width - 80).clamp(1, 400), Layout.titleBarHeight);
       for (final d in displays) {
         final origin = d.visiblePosition ?? Offset.zero;
         final area = origin & (d.visibleSize ?? d.size);

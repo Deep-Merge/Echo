@@ -111,23 +111,24 @@ class _TranscriptState extends State<_Transcript> {
     final c = widget.state.conversation!;
     final current = c.lines[c.at.clamp(0, c.lines.length - 1)];
     final rows = <Widget>[];
-    for (var i = 0; i <= c.shownUpTo && i < lesson.sentences.length; i++) {
+    // One bubble a turn, however many sentences it has.
+    for (var i = 0; i <= c.shownUpTo && i < lesson.sentences.length; i = turnSpan(lesson, i).$2 + 1) {
       final s = lesson.sentences[i];
       if (!s.mine) {
-        final speaking = widget.state.playing && (c.step == ConversationStep.theySpeak || c.step == ConversationStep.closing) && i == c.shownUpTo;
+        final speaking = widget.state.playing && (c.step == ConversationStep.theySpeak || c.step == ConversationStep.closing) && turnSpan(lesson, i).$2 == c.shownUpTo;
         rows.add(
           _Bubble(
             who: s.turn?.name.isNotEmpty == true ? s.turn!.name : 'They',
             mine: false,
             active: speaking,
-            child: Text(s.words.map((w) => w.text).join(' '), style: echo.text.body),
+            child: Text(turnText(lesson, i), style: echo.text.body),
           ),
         );
         continue;
       }
       final a = c.answers[i];
       final answering = c.step == ConversationStep.yourTurn && i == current && a == null;
-      final line = s.words.map((w) => w.text).join(' ');
+      final line = turnText(lesson, i);
       final shown = widget.state.showMyLines;
       final body = answering
           ? Column(
@@ -542,7 +543,7 @@ class _LineCard extends StatelessWidget {
                       const SizedBox(height: Space.x2),
                       Text('YOUR LINE', style: echo.text.overline.copyWith(color: p.textTertiary)),
                       const SizedBox(height: 2),
-                      Text(text(line.sentence), style: echo.text.bodySecondary),
+                      Text(turnText(lesson, line.sentence), style: echo.text.bodySecondary),
                     ],
                   ),
                 ),

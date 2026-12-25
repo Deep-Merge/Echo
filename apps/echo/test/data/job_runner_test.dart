@@ -41,23 +41,29 @@ void main() {
 
   ProviderContainer app({String? hangOn, String? crashOn, int crashes = 1}) {
     var crashed = 0;
-    final c = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      appPathsProvider.overrideWithValue(AppPaths(Directory(p.join(root.path, 'data')))),
-      workerClientProvider.overrideWith((ref) {
-        final client = WorkerClient(() async {
-          final crash = crashOn != null && crashed < crashes;
-          if (crash) crashed++;
-          return ScriptedWorker(hangOn: hangOn, crashOn: crash ? crashOn : null);
-        });
-        ref.onDispose(client.dispose);
-        return client;
-      }),
-      jobRunnerProvider.overrideWith(() => JobRunner(analyzeFeatures: (input, output) async {
-            File(output).writeAsBytesSync(sampleFeatureBytes());
-            return 450;
-          })),
-    ]);
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(AppPaths(Directory(p.join(root.path, 'data')))),
+        workerClientProvider.overrideWith((ref) {
+          final client = WorkerClient(() async {
+            final crash = crashOn != null && crashed < crashes;
+            if (crash) crashed++;
+            return ScriptedWorker(hangOn: hangOn, crashOn: crash ? crashOn : null);
+          });
+          ref.onDispose(client.dispose);
+          return client;
+        }),
+        jobRunnerProvider.overrideWith(
+          () => JobRunner(
+            analyzeFeatures: (input, output) async {
+              File(output).writeAsBytesSync(sampleFeatureBytes());
+              return 450;
+            },
+          ),
+        ),
+      ],
+    );
     addTearDown(c.dispose);
     return c;
   }
@@ -114,10 +120,15 @@ void main() {
 
   test('an idiom set is voiced, then becomes a lesson whose sentences know their idiom', () async {
     final c = app();
-    const set = IdiomSet(title: ' Interview: greetings ', voice: 'am_michael', speed: 0.9, idioms: [
-      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.', '']),
-      Idiom(phrase: ''),
-    ]);
+    const set = IdiomSet(
+      title: ' Interview: greetings ',
+      voice: 'am_michael',
+      speed: 0.9,
+      idioms: [
+        Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.', '']),
+        Idiom(phrase: ''),
+      ],
+    );
     final lessonId = await c.read(jobRunnerProvider.notifier).startScript(set);
     final view = await settle(c, lessonId);
     expect(view.state, JobState.done);
@@ -128,7 +139,11 @@ void main() {
       'voice': 'am_michael',
       'speed': 0.9,
       'idioms': [
-        {'phrase': 'good morning', 'meaning': 'a greeting', 'examples': ['Good morning, everyone.']},
+        {
+          'phrase': 'good morning',
+          'meaning': 'a greeting',
+          'examples': ['Good morning, everyone.'],
+        },
       ],
     }, reason: 'tidied: no empty cards or blank lines');
 
@@ -153,19 +168,19 @@ void main() {
 
   test('an idiom lesson edited: voiced again in its own job, earlier practice kept', () async {
     final c = app();
-    const first = IdiomSet(title: 'Greetings', idioms: [Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.'])]);
+    const first = IdiomSet(
+      title: 'Greetings',
+      idioms: [
+        Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
+      ],
+    );
     final lessonId = await c.read(jobRunnerProvider.notifier).startScript(first);
     await settle(c, lessonId);
     final before = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
     final firstSentence = await (db.select(db.segments)..where((s) => s.revisionId.equals(before.activeRevisionId!))).get();
-    await db.into(db.attempts).insert(AttemptsCompanion.insert(
-          id: 'take-1',
-          segmentId: firstSentence.first.id,
-          revisionId: before.activeRevisionId!,
-          mode: 'echo',
-          status: 'ok',
-          createdAt: DateTime.utc(2026, 12, 20),
-        ));
+    await db
+        .into(db.attempts)
+        .insert(AttemptsCompanion.insert(id: 'take-1', segmentId: firstSentence.first.id, revisionId: before.activeRevisionId!, mode: 'echo', status: 'ok', createdAt: DateTime.utc(2026, 12, 20)));
 
     // What the editor opens with.
     final read = await idiomSetOf(db, lessonId);
@@ -173,10 +188,14 @@ void main() {
     expect(read?.idioms.single.phrase, 'good morning');
 
     ScriptedWorker.calls.clear();
-    const second = IdiomSet(title: 'Greetings, again', voice: 'am_puck', idioms: [
-      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
-      Idiom(phrase: 'shall we', meaning: 'let us start', examples: ['Shall we begin?']),
-    ]);
+    const second = IdiomSet(
+      title: 'Greetings, again',
+      voice: 'am_puck',
+      idioms: [
+        Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
+        Idiom(phrase: 'shall we', meaning: 'let us start', examples: ['Shall we begin?']),
+      ],
+    );
     expect(await c.read(jobRunnerProvider.notifier).revoice(lessonId, second), lessonId);
     final view = await settle(c, lessonId);
     expect(view.state, JobState.done);
@@ -200,10 +219,13 @@ void main() {
 
   test('an idiom lesson saved in the Editor stays an idiom lesson', () async {
     final c = app();
-    const set = IdiomSet(title: 'Greetings', idioms: [
-      Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
-      Idiom(phrase: 'shall we', meaning: 'suggests doing something together', examples: ['Shall we start?']),
-    ]);
+    const set = IdiomSet(
+      title: 'Greetings',
+      idioms: [
+        Idiom(phrase: 'good morning', meaning: 'a greeting', examples: ['Good morning, everyone.']),
+        Idiom(phrase: 'shall we', meaning: 'suggests doing something together', examples: ['Shall we start?']),
+      ],
+    );
     final lessonId = await c.read(jobRunnerProvider.notifier).startScript(set);
     await settle(c, lessonId);
     final paths = AppPaths(Directory(p.join(root.path, 'data')));
@@ -231,8 +253,14 @@ void main() {
         ConversationSpeaker(name: 'Interviewer', voice: 'af_heart'),
         ConversationSpeaker(name: 'You', voice: 'am_michael', me: true),
       ],
-      turns: [ConversationTurn(speaker: 0, text: 'Good morning, everyone.'), ConversationTurn(speaker: 1, text: 'Shall we start?')],
-      idioms: [Idiom(phrase: 'shall we', meaning: 'let us begin'), Idiom(phrase: 'touch base', meaning: 'check in briefly')],
+      turns: [
+        ConversationTurn(speaker: 0, text: 'Good morning, everyone.'),
+        ConversationTurn(speaker: 1, text: 'Shall we start?'),
+      ],
+      idioms: [
+        Idiom(phrase: 'shall we', meaning: 'let us begin'),
+        Idiom(phrase: 'touch base', meaning: 'check in briefly'),
+      ],
     );
     final lessonId = await c.read(jobRunnerProvider.notifier).startScript(talk);
     await settle(c, lessonId);
@@ -289,8 +317,11 @@ void main() {
     expect(media.relativePath, endsWith('.mka'));
     final stored = File(p.join(root.path, 'data', media.relativePath));
     expect(stored.lengthSync(), 2048, reason: 'the audio track, not the 8 KB video');
-    expect(Directory(p.join(root.path, 'data')).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('source-audio.mka')), isEmpty,
-        reason: 'the extracted file is moved into storage, not left in the job folder');
+    expect(
+      Directory(p.join(root.path, 'data')).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('source-audio.mka')),
+      isEmpty,
+      reason: 'the extracted file is moved into storage, not left in the job folder',
+    );
   });
 
   test('if the audio track cannot be copied out, the whole video is stored', () async {

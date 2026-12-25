@@ -24,15 +24,17 @@ Future<void> pumpPhone(WidgetTester tester, String location, {String theme = 'da
   addTearDown(tester.view.reset);
   final data = TestData();
   if (seed != null) await seed(data);
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      ...await appOverrides(data, theme: theme),
-      isPhoneProvider.overrideWithValue(true),
-      pcDiscoveryProvider.overrideWithValue(() async => const [FoundPc('DESK-PC', '192.168.1.20', 47821)]),
-      coverContourProvider.overrideWith((ref, path) async => sampleContour(path.hashCode)),
-    ],
-    child: EchoApp(initialLocation: location),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...await appOverrides(data, theme: theme),
+        isPhoneProvider.overrideWithValue(true),
+        pcDiscoveryProvider.overrideWithValue(() async => const [FoundPc('DESK-PC', '192.168.1.20', 47821)]),
+        coverContourProvider.overrideWith((ref, path) async => sampleContour(path.hashCode)),
+      ],
+      child: EchoApp(initialLocation: location),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

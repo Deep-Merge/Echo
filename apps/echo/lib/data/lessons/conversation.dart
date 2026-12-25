@@ -14,11 +14,7 @@ import 'lesson_script.dart';
 class ConversationSpeaker {
   const ConversationSpeaker({required this.name, required this.voice, this.me = false});
 
-  factory ConversationSpeaker.fromJson(Map<String, dynamic> j) => ConversationSpeaker(
-        name: j['name'] as String? ?? '',
-        voice: voiceById(j['voice'] as String?).id,
-        me: j['me'] == true,
-      );
+  factory ConversationSpeaker.fromJson(Map<String, dynamic> j) => ConversationSpeaker(name: j['name'] as String? ?? '', voice: voiceById(j['voice'] as String?).id, me: j['me'] == true);
 
   final String name;
   final String voice;
@@ -28,8 +24,7 @@ class ConversationSpeaker {
 
   Map<String, dynamic> toJson() => {'name': name, 'voice': voice, 'me': me};
 
-  ConversationSpeaker copyWith({String? name, String? voice, bool? me}) =>
-      ConversationSpeaker(name: name ?? this.name, voice: voice ?? this.voice, me: me ?? this.me);
+  ConversationSpeaker copyWith({String? name, String? voice, bool? me}) => ConversationSpeaker(name: name ?? this.name, voice: voice ?? this.voice, me: me ?? this.me);
 
   @override
   bool operator ==(Object other) => other is ConversationSpeaker && other.name == name && other.voice == voice && other.me == me;
@@ -66,15 +61,12 @@ class Conversation implements LessonScript {
   const Conversation({required this.title, required this.speakers, required this.turns, this.idioms = const [], this.speed = 1.0});
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
-        title: j['title'] as String? ?? '',
-        speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
-        speakers: [for (final s in (j['speakers'] as List? ?? const [])) ConversationSpeaker.fromJson((s as Map).cast<String, dynamic>())],
-        turns: [
-          for (final t in (j['turns'] as List? ?? const []))
-            ConversationTurn(speaker: ((t as Map)['speaker'] as num?)?.toInt() ?? 0, text: t['text'] as String? ?? ''),
-        ],
-        idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
-      );
+    title: j['title'] as String? ?? '',
+    speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
+    speakers: [for (final s in (j['speakers'] as List? ?? const [])) ConversationSpeaker.fromJson((s as Map).cast<String, dynamic>())],
+    turns: [for (final t in (j['turns'] as List? ?? const [])) ConversationTurn(speaker: ((t as Map)['speaker'] as num?)?.toInt() ?? 0, text: t['text'] as String? ?? '')],
+    idioms: [for (final i in (j['idioms'] as List? ?? const [])) Idiom.fromJson((i as Map).cast<String, dynamic>())],
+  );
 
   @override
   final String title;
@@ -97,15 +89,17 @@ class Conversation implements LessonScript {
 
   @override
   Map<String, dynamic> toJson() => {
-        'kind': 'conversation',
-        'title': title,
-        'speed': speed,
-        // The voice the learner imitates: the lesson's own.
-        'voice': speakers.isEmpty ? ttsVoices.first.id : speakers[me ?? 0].voice,
-        'speakers': [for (final s in speakers) s.toJson()],
-        'turns': [for (final t in turns) t.toJson()],
-        'idioms': [for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning}],
-      };
+    'kind': 'conversation',
+    'title': title,
+    'speed': speed,
+    // The voice the learner imitates: the lesson's own.
+    'voice': speakers.isEmpty ? ttsVoices.first.id : speakers[me ?? 0].voice,
+    'speakers': [for (final s in speakers) s.toJson()],
+    'turns': [for (final t in turns) t.toJson()],
+    'idioms': [
+      for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
+    ],
+  };
 
   /// Tidied: blank lines and people with no lines dropped, idioms each once.
   @override
@@ -114,7 +108,10 @@ class Conversation implements LessonScript {
       for (final t in turns)
         if (_clean(t.text).isNotEmpty && t.speaker >= 0 && t.speaker < speakers.length) ConversationTurn(speaker: t.speaker, text: _clean(t.text)),
     ];
-    final used = [for (var i = 0; i < speakers.length; i++) if (kept.any((t) => t.speaker == i)) i];
+    final used = [
+      for (var i = 0; i < speakers.length; i++)
+        if (kept.any((t) => t.speaker == i)) i,
+    ];
     final seen = <String>{};
     return Conversation(
       title: _clean(title),
@@ -129,7 +126,10 @@ class Conversation implements LessonScript {
   }
 
   /// Lines the learner says.
-  List<ConversationTurn> get myTurns => [for (final t in turns) if (speakers[t.speaker].me) t];
+  List<ConversationTurn> get myTurns => [
+    for (final t in turns)
+      if (speakers[t.speaker].me) t,
+  ];
 
   @override
   int get lineCount => turns.length;
@@ -151,27 +151,28 @@ class Conversation implements LessonScript {
   /// The idioms [text] uses (a verb may change form).
   List<Idiom> idiomsIn(String text) {
     final words = text.split(RegExp(r'\s+'));
-    return [for (final i in idioms) if (phraseSpan(words, i.phrase).isNotEmpty) i];
+    return [
+      for (final i in idioms)
+        if (phraseSpan(words, i.phrase).isNotEmpty) i,
+    ];
   }
 
   /// Idioms none of the learner's lines use.
-  List<Idiom> get unused => [for (final i in idioms) if (!myTurns.any((t) => idiomsIn(t.text).contains(i))) i];
+  List<Idiom> get unused => [
+    for (final i in idioms)
+      if (!myTurns.any((t) => idiomsIn(t.text).contains(i))) i,
+  ];
 
   /// The conversation in the paste format ([parseConversation] reads it back).
   @override
   String toText() => [
-        for (final t in turns) '${speakers[t.speaker].name}: ${t.text}',
-        if (idioms.isNotEmpty) ...['', 'Idioms:', for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'],
-      ].join('\n');
+    for (final t in turns) '${speakers[t.speaker].name}: ${t.text}',
+    if (idioms.isNotEmpty) ...['', 'Idioms:', for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'],
+  ].join('\n');
 
   @override
   bool operator ==(Object other) =>
-      other is Conversation &&
-      other.title == title &&
-      other.speed == speed &&
-      listEquals(other.speakers, speakers) &&
-      listEquals(other.turns, turns) &&
-      listEquals(other.idioms, idioms);
+      other is Conversation && other.title == title && other.speed == speed && listEquals(other.speakers, speakers) && listEquals(other.turns, turns) && listEquals(other.idioms, idioms);
   @override
   int get hashCode => Object.hash(title, speed, Object.hashAll(speakers), Object.hashAll(turns), Object.hashAll(idioms));
 }
@@ -284,30 +285,24 @@ Conversation conversationFrom(PastedConversation pasted, {Conversation? previous
   for (final (who, _) in pasted.turns) {
     if (!names.any((n) => n.toLowerCase() == who.toLowerCase())) names.add(who);
   }
-  ConversationSpeaker? before(String name) =>
-      previous?.speakers.where((s) => s.name.toLowerCase() == name.toLowerCase()).firstOrNull;
+  ConversationSpeaker? before(String name) => previous?.speakers.where((s) => s.name.toLowerCase() == name.toLowerCase()).firstOrNull;
   var meAt = names.indexWhere((n) => before(n)?.me ?? false);
   if (meAt < 0) meAt = names.indexWhere((n) => _meNames.contains(n.toLowerCase()));
   if (meAt < 0) meAt = names.length >= 2 ? 1 : 0;
   final mine = names.isEmpty ? myVoice : (before(names[meAt])?.voice ?? myVoice);
-  final others = [for (final v in _otherVoices) if (v != mine) v];
+  final others = [
+    for (final v in _otherVoices)
+      if (v != mine) v,
+  ];
   var next = 0;
   final speakers = <ConversationSpeaker>[
-    for (var i = 0; i < names.length; i++)
-      ConversationSpeaker(
-        name: names[i],
-        me: i == meAt,
-        voice: i == meAt ? mine : (before(names[i])?.voice ?? others[next++ % others.length]),
-      ),
+    for (var i = 0; i < names.length; i++) ConversationSpeaker(name: names[i], me: i == meAt, voice: i == meAt ? mine : (before(names[i])?.voice ?? others[next++ % others.length])),
   ];
   return Conversation(
     title: title,
     speed: speed,
     speakers: speakers,
-    turns: [
-      for (final (who, said) in pasted.turns)
-        ConversationTurn(speaker: names.indexWhere((n) => n.toLowerCase() == who.toLowerCase()), text: said),
-    ],
+    turns: [for (final (who, said) in pasted.turns) ConversationTurn(speaker: names.indexWhere((n) => n.toLowerCase() == who.toLowerCase()), text: said)],
     idioms: pasted.idioms,
   );
 }
@@ -316,7 +311,7 @@ Conversation conversationFrom(PastedConversation pasted, {Conversation? previous
 /// the idioms it uses (lesson.json's sentence `note`, kind "turn").
 @immutable
 class TurnNote {
-  const TurnNote({required this.turn, required this.speaker, required this.name, required this.me, this.idioms = const []});
+  const TurnNote({required this.turn, required this.speaker, required this.name, required this.me, this.idioms = const [], this.part = 0, this.parts = 1});
 
   static TurnNote? fromJson(Object? j) {
     if (j is! Map || j['kind'] != 'turn') return null;
@@ -325,6 +320,8 @@ class TurnNote {
       speaker: (j['speaker'] as num?)?.toInt() ?? 0,
       name: j['name'] as String? ?? '',
       me: j['me'] == true,
+      part: (j['part'] as num?)?.toInt() ?? 0,
+      parts: (j['parts'] as num?)?.toInt() ?? 1,
       idioms: [
         for (final i in (j['idioms'] as List? ?? const []))
           if (i is Map) Idiom(phrase: i['phrase'] as String? ?? '', meaning: i['meaning'] as String? ?? ''),
@@ -338,12 +335,20 @@ class TurnNote {
   final bool me;
   final List<Idiom> idioms;
 
+  /// A turn of several sentences is voiced as one sentence of the lesson
+  /// each: this is sentence [part] of [parts].
+  final int part;
+  final int parts;
+
   Map<String, dynamic> toJson() => {
-        'kind': 'turn',
-        'turn': turn,
-        'speaker': speaker,
-        'name': name,
-        'me': me,
-        'idioms': [for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning}],
-      };
+    'kind': 'turn',
+    'turn': turn,
+    'speaker': speaker,
+    'name': name,
+    'me': me,
+    if (parts > 1) ...{'part': part, 'parts': parts},
+    'idioms': [
+      for (final i in idioms) {'phrase': i.phrase, 'meaning': i.meaning},
+    ],
+  };
 }

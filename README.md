@@ -124,20 +124,23 @@ Interviewer: So, how do you usually approach a new project?
 You: Well, I like to touch base with the team first, just to make sure we're all on the same page.
 ```
 
+An answer can have several sentences on its one line (`You: Sure. I led the redesign at my last job. We shipped it in March.`).
+
 The names say who speaks; they are never read aloud. Every person gets their own voice (the voice picker under **People**), and one of them is you: the person called "You" or "Me", otherwise the second to speak. **This is me** changes it. Up to four people. Under **Idioms to practise**, list the idioms the conversation is for, one per line (`touch base = check in briefly`); Echo warns about any your lines don't use.
 
-**Write with AI** asks ChatGPT or Claude for a conversation: the situation (the title, or what you type), how many lines are yours (3, 4 or 6), your idioms (or "choose 3–5"), and the line about you shared with idiom sets. The answer comes back as the lines, then `Idioms:` and `phrase = meaning` lines; pasting it replaces the conversation on the page and adds its idioms. As with idioms, the reader ignores code fences, bold names, bullets, quotation marks, wrapped lines and the chat app's notes.
+**Write with AI** asks ChatGPT or Claude for a conversation: the situation (the title, or what you type), how many lines are yours (3, 4 or 6), how long your answers are (**1 sentence**, **2–3 sentences**, the default, or **3–5 sentences**, like a full interview answer; remembered), your idioms (or "choose 3–5"), and the line about you shared with idiom sets. The answer comes back as the lines, then `Idioms:` and `phrase = meaning` lines; pasting it replaces the conversation on the page and adds its idioms. As with idioms, the reader ignores code fences, bold names, bullets, quotation marks, wrapped lines and the chat app's notes.
 
-The PC voices each line in its speaker's voice, with a short pause between turns. The lesson is labelled *Conversation · Synthetic voices*, and its people show by name.
+The PC voices each line in its speaker's voice, with a short pause between turns. A turn of several sentences becomes one lesson sentence per sentence, with a shorter pause between them; a piece under three words (`Sure.`) stays with the next one, and `Dr.`, `Mr.`, `e.g.` or initials don't end a sentence. The lesson is labelled *Conversation · Synthetic voices*, and its people show by name.
 
 In the Studio, a conversation is practised from your side:
 - **Previous / Next** (and ← →) go through your lines only; the lesson opens on one of them. The header says "Your line 2 of 4".
 - Above your line is the line it answers, with a button to hear it. In **Listen**, **Echo** and **Blind recall**, a round starts with that line, then your line plays (Echo) or you answer from memory (Blind recall). Build up, a selected group or a loop practise your line alone.
+- A long answer is practised sentence by sentence: the header says "Your answer 2 of 4 · sentence 1 of 3", and every sentence of it shows the line it answers. A round plays that line before the answer's first sentence only.
 - The idioms your line uses are listed with their meanings and highlighted in it.
 - The sentence list shows the whole conversation; the other people's lines are muted. You can still open and practise them.
 - The Library card counts only your lines ("5 of 5 practised"), since the other people's lines aren't yours to say.
 
-**Mock conversation** (the button beside Hints, or `C`; on the phone, under your line) runs the whole conversation as a role-play once you know your lines: the other person's line plays, then you answer with no script on screen, from memory or in your own words. A pause of about a second ends your answer (or press Enter / **That's my answer**), and the next line follows straight away; Esc ends it. **Show my lines** (or `H`) puts your line on screen while you answer, and **Hide my lines** takes it away again, at any moment; the choice is remembered. The report marks an answer given with your line on screen, so you can tell reading from recalling. The button turns orange once every line of yours has been practised.
+**Mock conversation** (the button beside Hints, or `C`; on the phone, under your line) runs the whole conversation as a role-play once you know your lines: the other person's line plays, then you answer with no script on screen (a long answer is one answer, all its sentences at once), from memory or in your own words. A pause of about a second ends your answer (or press Enter / **That's my answer**), and the next line follows straight away; Esc ends it. **Show my lines** (or `H`) puts your line on screen while you answer, and **Hide my lines** takes it away again, at any moment; the choice is remembered. The report marks an answer given with your line on screen, so you can tell reading from recalling. The button turns orange once every line of yours has been practised.
 
 Your answers are checked while the conversation goes on, and at the end a report covers the whole conversation:
 
@@ -150,7 +153,7 @@ Your answers are checked while the conversation goes on, and at the end a report
 
 An answer in your own words is judged on how clearly and readily you said it: its melody can't be laid over the original's. **Copy for AI feedback** copies the conversation as it went, with what you said under each prepared line, as a prompt for ChatGPT or Claude to judge the words. Every answer is kept as a take of its line (mode `role_play`), so it comes back in the Studio like any other.
 
-**Edit conversation** (lesson card menu, the speech-bubbles button in the Studio, or Practice settings on the phone) reopens the page; **Save and re-voice** voices it again in the same lesson, keeping your earlier practice in its history. On the phone, the PC voices it.
+**Edit conversation** (lesson card menu, the **Edit conversation** button in the Studio, or Practice settings on the phone) reopens the page: change any line, add lines or answers, or add sentences to an answer; **Save and re-voice** voices it again in the same lesson, keeping your earlier practice in its history. A lesson made before answers were split keeps one sentence per turn until it is re-voiced; takes of a turn that is split afterwards stay in its history but don't count for its new sentences. On the phone, the PC voices it.
 
 Saving a script lesson in the Editor keeps each line's idiom or speaker; an idiom lesson saved there before this version gets its idiom labels back when it opens.
 
@@ -275,7 +278,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 340 Flutter tests and 113 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 342 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

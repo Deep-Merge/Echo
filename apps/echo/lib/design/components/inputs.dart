@@ -6,13 +6,7 @@ import 'pressable.dart';
 
 /// Segmented control with a sliding selection indicator.
 class SegmentedControl<T> extends StatelessWidget {
-  const SegmentedControl({
-    super.key,
-    required this.segments,
-    required this.value,
-    required this.onChanged,
-    this.labelBuilder,
-  });
+  const SegmentedControl({super.key, required this.segments, required this.value, required this.onChanged, this.labelBuilder});
 
   final List<T> segments;
   final T value;
@@ -35,12 +29,7 @@ class SegmentedControl<T> extends StatelessWidget {
             AnimatedAlign(
               duration: echo.motion(Motion.medium),
               curve: Motion.standard,
-              alignment: Alignment(
-                segments.length == 1
-                    ? 0
-                    : -1 + 2 * index / (segments.length - 1),
-                0,
-              ),
+              alignment: Alignment(segments.length == 1 ? 0 : -1 + 2 * index / (segments.length - 1), 0),
               child: FractionallySizedBox(
                 widthFactor: 1 / segments.length,
                 heightFactor: 1,
@@ -69,12 +58,7 @@ class SegmentedControl<T> extends StatelessWidget {
                           labelBuilder?.call(s) ?? s.toString(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: echo.text.caption.copyWith(
-                            color: s == value || st.hovered
-                                ? p.textPrimary
-                                : p.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: echo.text.caption.copyWith(color: s == value || st.hovered ? p.textPrimary : p.textSecondary, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -90,12 +74,7 @@ class SegmentedControl<T> extends StatelessWidget {
 
 /// Compact switch drawn in Echo colors.
 class EchoSwitch extends StatelessWidget {
-  const EchoSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    required this.label,
-  });
+  const EchoSwitch({super.key, required this.value, required this.onChanged, required this.label});
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -117,10 +96,7 @@ class EchoSwitch extends StatelessWidget {
         width: 34,
         height: 20,
         padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: value ? p.reference : (s.hovered ? p.lineStrong : p.surface3),
-          borderRadius: Radii.pill,
-        ),
+        decoration: BoxDecoration(color: value ? p.reference : (s.hovered ? p.lineStrong : p.surface3), borderRadius: Radii.pill),
         child: AnimatedAlign(
           duration: echo.motion(Motion.medium),
           curve: Motion.standard,
@@ -128,10 +104,7 @@ class EchoSwitch extends StatelessWidget {
           child: Container(
             width: 14,
             height: 14,
-            decoration: BoxDecoration(
-              color: value ? p.onAccent : p.textPrimary,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: value ? p.onAccent : p.textPrimary, shape: BoxShape.circle),
           ),
         ),
       ),
@@ -141,18 +114,7 @@ class EchoSwitch extends StatelessWidget {
 
 /// Text field with Echo styling, optional leading icon and trailing widget.
 class EchoTextField extends StatelessWidget {
-  const EchoTextField({
-    super.key,
-    this.controller,
-    this.hint,
-    this.icon,
-    this.trailing,
-    this.onChanged,
-    this.onSubmitted,
-    this.autofocus = false,
-    this.focusNode,
-    this.obscure = false,
-  });
+  const EchoTextField({super.key, this.controller, this.hint, this.icon, this.trailing, this.onChanged, this.onSubmitted, this.autofocus = false, this.focusNode, this.obscure = false});
 
   final TextEditingController? controller;
 
@@ -191,16 +153,9 @@ class EchoTextField extends StatelessWidget {
         hintStyle: echo.text.body.copyWith(color: p.textTertiary),
         filled: true,
         fillColor: p.surface2,
-        prefixIcon: icon == null
-            ? null
-            : Icon(icon, size: 17, color: p.textTertiary),
+        prefixIcon: icon == null ? null : Icon(icon, size: 17, color: p.textTertiary),
         prefixIconConstraints: const BoxConstraints(minWidth: 36),
-        suffixIcon: trailing == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: trailing,
-              ),
+        suffixIcon: trailing == null ? null : Padding(padding: const EdgeInsets.only(right: 8), child: trailing),
         suffixIconConstraints: const BoxConstraints(minHeight: 18),
         constraints: BoxConstraints.tightFor(height: context.scaled(36)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

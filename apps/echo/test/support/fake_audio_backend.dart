@@ -4,16 +4,8 @@ import 'package:echo_native/echo_native.dart';
 /// In-memory stand-in for the native engine's device layer.
 class FakeAudioBackend implements AudioBackend {
   FakeAudioBackend({List<AudioDevice>? outputs, List<AudioDevice>? inputs})
-    : outputs = outputs ??
-          const [
-            AudioDevice(id: 'out-studio', name: 'Studio Monitors (USB Audio)', isDefault: true),
-            AudioDevice(id: 'out-bt', name: 'Headphones (Wireless)', isDefault: false),
-          ],
-      inputs = inputs ??
-          const [
-            AudioDevice(id: 'in-usb', name: 'Microphone (USB Audio)', isDefault: true),
-            AudioDevice(id: 'in-bt', name: 'Headset (Wireless)', isDefault: false),
-          ];
+    : outputs = outputs ?? const [AudioDevice(id: 'out-studio', name: 'Studio Monitors (USB Audio)', isDefault: true), AudioDevice(id: 'out-bt', name: 'Headphones (Wireless)', isDefault: false)],
+      inputs = inputs ?? const [AudioDevice(id: 'in-usb', name: 'Microphone (USB Audio)', isDefault: true), AudioDevice(id: 'in-bt', name: 'Headset (Wireless)', isDefault: false)];
 
   List<AudioDevice> outputs;
   List<AudioDevice> inputs;

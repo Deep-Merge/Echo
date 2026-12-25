@@ -16,13 +16,7 @@ class GalleryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PageScaffold(
-      overline: 'Lab',
-      title: 'Design gallery',
-      subtitle: 'Quiet Studio components, tokens and type.',
-      scrollable: true,
-      child: GalleryContent(),
-    );
+    return const PageScaffold(overline: 'Lab', title: 'Design gallery', subtitle: 'Quiet Studio components, tokens and type.', scrollable: true, child: GalleryContent());
   }
 }
 
@@ -38,10 +32,7 @@ class GalleryContent extends StatelessWidget {
     final p = echo.palette;
     Widget section(String title, Widget child) => Padding(
       padding: const EdgeInsets.only(bottom: Space.x6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [SectionHeader(title), child],
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SectionHeader(title), child]),
     );
     Widget swatch(String name, Color c) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,10 +82,7 @@ class GalleryContent extends StatelessWidget {
               children: [
                 Text('Hear it. See it. Say it.', style: echo.text.display),
                 const SizedBox(height: Space.x2),
-                Text(
-                  'Display small · Fraunces 28',
-                  style: echo.text.displaySmall,
-                ),
+                Text('Display small · Fraunces 28', style: echo.text.displaySmall),
                 const SizedBox(height: Space.x3),
                 Text.rich(
                   TextSpan(
@@ -103,10 +91,7 @@ class GalleryContent extends StatelessWidget {
                       const TextSpan(text: "I've got a quick "),
                       TextSpan(
                         text: 'UP',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: p.reference,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: p.reference),
                       ),
                       const TextSpan(text: 'date'),
                     ],
@@ -115,10 +100,7 @@ class GalleryContent extends StatelessWidget {
                 const SizedBox(height: Space.x3),
                 Text('Title · Inter 20', style: echo.text.title),
                 Text('Heading · Inter 15', style: echo.text.heading),
-                Text(
-                  'Body · Inter 14 — Keep your voice up through "update."',
-                  style: echo.text.body,
-                ),
+                Text('Body · Inter 14 — Keep your voice up through "update."', style: echo.text.body),
                 Text('Secondary body', style: echo.text.bodySecondary),
                 Text('Caption · Inter 12', style: echo.text.caption),
                 Text('OVERLINE', style: echo.text.overline),
@@ -138,36 +120,11 @@ class GalleryContent extends StatelessWidget {
                   runSpacing: Space.x2,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    EchoButton(
-                      label: 'Hear original',
-                      icon: LucideIcons.play,
-                      variant: EchoButtonVariant.primary,
-                      onPressed: () {},
-                    ),
-                    EchoButton(
-                      label: 'Hear mine',
-                      icon: LucideIcons.play,
-                      variant: EchoButtonVariant.learner,
-                      onPressed: () {},
-                    ),
-                    EchoButton(
-                      label: 'Try again',
-                      icon: LucideIcons.rotateCcw,
-                      shortcut: 'Enter',
-                      onPressed: () {},
-                    ),
-                    EchoButton(
-                      label: 'Ghost',
-                      variant: EchoButtonVariant.ghost,
-                      onPressed: () {},
-                    ),
-                    EchoButton(
-                      label: 'Stop',
-                      icon: LucideIcons600.circleStop,
-                      variant: EchoButtonVariant.record,
-                      shortcut: 'R',
-                      onPressed: () {},
-                    ),
+                    EchoButton(label: 'Hear original', icon: LucideIcons.play, variant: EchoButtonVariant.primary, onPressed: () {}),
+                    EchoButton(label: 'Hear mine', icon: LucideIcons.play, variant: EchoButtonVariant.learner, onPressed: () {}),
+                    EchoButton(label: 'Try again', icon: LucideIcons.rotateCcw, shortcut: 'Enter', onPressed: () {}),
+                    EchoButton(label: 'Ghost', variant: EchoButtonVariant.ghost, onPressed: () {}),
+                    EchoButton(label: 'Stop', icon: LucideIcons600.circleStop, variant: EchoButtonVariant.record, shortcut: 'R', onPressed: () {}),
                     const EchoButton(label: 'Disabled', onPressed: null),
                   ],
                 ),
@@ -177,34 +134,12 @@ class GalleryContent extends StatelessWidget {
                   runSpacing: Space.x2,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    EchoButton(
-                      label: 'Small',
-                      size: EchoButtonSize.small,
-                      onPressed: () {},
-                    ),
+                    EchoButton(label: 'Small', size: EchoButtonSize.small, onPressed: () {}),
                     EchoButton(label: 'Medium', onPressed: () {}),
-                    EchoButton(
-                      label: 'Large',
-                      size: EchoButtonSize.large,
-                      variant: EchoButtonVariant.primary,
-                      onPressed: () {},
-                    ),
-                    EchoIconButton(
-                      icon: LucideIcons.repeat,
-                      tooltip: 'Repeat',
-                      onPressed: () {},
-                    ),
-                    EchoIconButton(
-                      icon: LucideIcons.eyeOff,
-                      tooltip: 'Hide hints',
-                      selected: true,
-                      onPressed: () {},
-                    ),
-                    EchoIconButton(
-                      icon: LucideIcons.star,
-                      tooltip: 'Favorite',
-                      onPressed: () {},
-                    ),
+                    EchoButton(label: 'Large', size: EchoButtonSize.large, variant: EchoButtonVariant.primary, onPressed: () {}),
+                    EchoIconButton(icon: LucideIcons.repeat, tooltip: 'Repeat', onPressed: () {}),
+                    EchoIconButton(icon: LucideIcons.eyeOff, tooltip: 'Hide hints', selected: true, onPressed: () {}),
+                    EchoIconButton(icon: LucideIcons.star, tooltip: 'Favorite', onPressed: () {}),
                   ],
                 ),
               ],
@@ -224,11 +159,7 @@ class GalleryContent extends StatelessWidget {
                     Pill('New'),
                     Pill('Reference', tone: Tone.reference, dot: true),
                     Pill('Mine', tone: Tone.learner, dot: true),
-                    Pill(
-                      'Recalled',
-                      tone: Tone.success,
-                      icon: LucideIcons.check,
-                    ),
+                    Pill('Recalled', tone: Tone.success, icon: LucideIcons.check),
                     Pill('Limited evidence', tone: Tone.caution),
                     Pill('Recording', tone: Tone.record, dot: true),
                   ],
@@ -250,12 +181,7 @@ class GalleryContent extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Space.x4),
-                SizedBox(
-                  width: 320,
-                  child: animate
-                      ? const _LiveMeter()
-                      : const LevelMeter(level: 0.62),
-                ),
+                SizedBox(width: 320, child: animate ? const _LiveMeter() : const LevelMeter(level: 0.62)),
               ],
             ),
           ),
@@ -266,12 +192,7 @@ class GalleryContent extends StatelessWidget {
           const Panel(
             child: SizedBox(
               height: 300,
-              child: EmptyState(
-                icon: LucideIcons.audioWaveform,
-                title: 'Open a lesson to practice',
-                message:
-                    'Each phrase appears with its pitch curve directly under the words.',
-              ),
+              child: EmptyState(icon: LucideIcons.audioWaveform, title: 'Open a lesson to practice', message: 'Each phrase appears with its pitch curve directly under the words.'),
             ),
           ),
         ),
@@ -301,35 +222,19 @@ class _InputsDemoState extends State<_InputsDemo> {
         runSpacing: Space.x4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SegmentedControl<String>(
-            segments: const ['Shape', 'Timing'],
-            value: _view,
-            onChanged: (v) => setState(() => _view = v),
-          ),
-          SegmentedControl<double>(
-            segments: const [0.75, 0.85, 1.0],
-            value: _speed,
-            onChanged: (v) => setState(() => _speed = v),
-            labelBuilder: (v) => '$v×',
-          ),
+          SegmentedControl<String>(segments: const ['Shape', 'Timing'], value: _view, onChanged: (v) => setState(() => _view = v)),
+          SegmentedControl<double>(segments: const [0.75, 0.85, 1.0], value: _speed, onChanged: (v) => setState(() => _speed = v), labelBuilder: (v) => '$v×'),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              EchoSwitch(
-                value: _hints,
-                onChanged: (v) => setState(() => _hints = v),
-                label: 'Show hints',
-              ),
+              EchoSwitch(value: _hints, onChanged: (v) => setState(() => _hints = v), label: 'Show hints'),
               const SizedBox(width: Space.x2),
               Text('Show hints', style: echo.text.label),
             ],
           ),
           const SizedBox(
             width: 280,
-            child: EchoTextField(
-              hint: 'Search lessons',
-              icon: LucideIcons.search,
-            ),
+            child: EchoTextField(hint: 'Search lessons', icon: LucideIcons.search),
           ),
         ],
       ),

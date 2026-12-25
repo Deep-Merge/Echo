@@ -24,9 +24,7 @@ class _ModelsSection extends ConsumerWidget {
     final models = ref.watch(modelsProvider);
     final downloads = ref.watch(modelDownloadsProvider);
     final rows = models.when(
-      loading: () => const [
-        _Row(icon: LucideIcons.package, label: 'Checking models…', description: 'Asking the speech worker what is installed.'),
-      ],
+      loading: () => const [_Row(icon: LucideIcons.package, label: 'Checking models…', description: 'Asking the speech worker what is installed.')],
       error: (e, _) => [
         _Row(
           icon: LucideIcons.package,
@@ -41,7 +39,8 @@ class _ModelsSection extends ConsumerWidget {
               _Row(
                 icon: LucideIcons.package,
                 label: 'Speech worker not installed',
-                description: 'Lesson import needs Echo\'s speech worker. Reinstall Echo, or for development create '
+                description:
+                    'Lesson import needs Echo\'s speech worker. Reinstall Echo, or for development create '
                     'workers/echo_worker/.venv (see README).',
               ),
             ]
@@ -70,9 +69,7 @@ class _ModelsSection extends ConsumerWidget {
       final ok = await showConfirm(
         context,
         title: 'Remove ${_names[m.id] ?? m.id}?',
-        message: m.required
-            ? 'Lesson import needs this model; you would have to download it again ($size).'
-            : 'Frees $size. You can download it again at any time.',
+        message: m.required ? 'Lesson import needs this model; you would have to download it again ($size).' : 'Frees $size. You can download it again at any time.',
         action: 'Remove',
       );
       if (ok == true) await notifier.remove(m.id);
@@ -82,11 +79,14 @@ class _ModelsSection extends ConsumerWidget {
     if (downloading) {
       trailing = EchoButton(label: 'Cancel', size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: () => notifier.cancel(m.id));
     } else if (m.installed) {
-      trailing = Row(mainAxisSize: MainAxisSize.min, children: [
-        const Pill('Installed', tone: Tone.success, icon: LucideIcons.check),
-        const SizedBox(width: Space.x2),
-        EchoIconButton(icon: LucideIcons.trash2, tooltip: 'Remove', onPressed: remove),
-      ]);
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Pill('Installed', tone: Tone.success, icon: LucideIcons.check),
+          const SizedBox(width: Space.x2),
+          EchoIconButton(icon: LucideIcons.trash2, tooltip: 'Remove', onPressed: remove),
+        ],
+      );
     } else {
       trailing = EchoButton(
         label: m.state == 'partial' ? 'Resume' : 'Download',
@@ -102,27 +102,22 @@ class _ModelsSection extends ConsumerWidget {
       icon: _icons[m.id] ?? LucideIcons.package,
       label: _names[m.id] ?? m.id,
       description: '${m.purpose} · $size · ${m.license}',
-      note: !m.installed && !downloading
-          ? (m.required ? 'Needed to import lessons.' : 'Optional.')
-          : null,
+      note: !m.installed && !downloading ? (m.required ? 'Needed to import lessons.' : 'Optional.') : null,
       noteTone: m.required ? Tone.caution : Tone.neutral,
       trailing: trailing,
       below: downloading
-          ? Row(children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: Radii.pill,
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 4,
-                    backgroundColor: echo.palette.surface3,
-                    valueColor: AlwaysStoppedAnimation(echo.palette.reference),
+          ? Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: Radii.pill,
+                    child: LinearProgressIndicator(value: progress, minHeight: 4, backgroundColor: echo.palette.surface3, valueColor: AlwaysStoppedAnimation(echo.palette.reference)),
                   ),
                 ),
-              ),
-              const SizedBox(width: Space.x3),
-              Text('${(progress * 100).floor()}% of $size', style: echo.text.mono.copyWith(fontSize: 11, color: echo.palette.textTertiary)),
-            ])
+                const SizedBox(width: Space.x3),
+                Text('${(progress * 100).floor()}% of $size', style: echo.text.mono.copyWith(fontSize: 11, color: echo.palette.textTertiary)),
+              ],
+            )
           : null,
     );
   }

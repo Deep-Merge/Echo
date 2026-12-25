@@ -20,16 +20,7 @@ const _phonesKey = 'link.phones';
 const _addressKey = 'link.pcAddress';
 
 class PcLinkState {
-  const PcLinkState({
-    this.enabled = false,
-    this.running = false,
-    this.code = '',
-    this.addresses = const [],
-    this.address,
-    this.phones = const [],
-    this.activity = const [],
-    this.error,
-  });
+  const PcLinkState({this.enabled = false, this.running = false, this.code = '', this.addresses = const [], this.address, this.phones = const [], this.activity = const [], this.error});
 
   final bool enabled;
   final bool running;
@@ -55,17 +46,16 @@ class PcLinkState {
     List<PairedPhone>? phones,
     List<(DateTime, String, String)>? activity,
     Object? error = _keep,
-  }) =>
-      PcLinkState(
-        enabled: enabled ?? this.enabled,
-        running: running ?? this.running,
-        code: code ?? this.code,
-        addresses: addresses ?? this.addresses,
-        address: identical(address, _keep) ? this.address : address as String?,
-        phones: phones ?? this.phones,
-        activity: activity ?? this.activity,
-        error: identical(error, _keep) ? this.error : error as String?,
-      );
+  }) => PcLinkState(
+    enabled: enabled ?? this.enabled,
+    running: running ?? this.running,
+    code: code ?? this.code,
+    addresses: addresses ?? this.addresses,
+    address: identical(address, _keep) ? this.address : address as String?,
+    phones: phones ?? this.phones,
+    activity: activity ?? this.activity,
+    error: identical(error, _keep) ? this.error : error as String?,
+  );
 }
 
 const _keep = Object();
@@ -145,9 +135,7 @@ class PcLink extends Notifier<PcLinkState> {
         return worker.call('take.analyze', {'path': path, 'text': text});
       },
       startImport: (path, title, type) => ref.read(jobRunnerProvider.notifier).startImport(path, title: title, sourceType: type),
-      startScript: (set, {lessonId}) => lessonId == null
-          ? ref.read(jobRunnerProvider.notifier).startScript(set)
-          : ref.read(jobRunnerProvider.notifier).revoice(lessonId, set),
+      startScript: (set, {lessonId}) => lessonId == null ? ref.read(jobRunnerProvider.notifier).startScript(set) : ref.read(jobRunnerProvider.notifier).revoice(lessonId, set),
       onActivity: (phone, what) {
         if (!ref.mounted) return;
         _changed(); // keeps "last seen"
@@ -171,20 +159,12 @@ class PcLink extends Notifier<PcLinkState> {
       final found = lanAddress(interfaces);
       final saved = ref.read(sharedPreferencesProvider).getString(_addressKey);
       if (ref.mounted) {
-        state = state.copyWith(
-          running: true,
-          addresses: [?found],
-          address: saved ?? found,
-          error: null,
-        );
+        state = state.copyWith(running: true, addresses: [?found], address: saved ?? found, error: null);
       }
     } on SocketException catch (e) {
       await _close();
       if (ref.mounted) {
-        state = state.copyWith(
-          running: false,
-          error: 'Port $linkPort is busy, so phones can’t connect. Is another Echo open? (${e.osError?.message ?? e.message})',
-        );
+        state = state.copyWith(running: false, error: 'Port $linkPort is busy, so phones can’t connect. Is another Echo open? (${e.osError?.message ?? e.message})');
       }
     }
   }

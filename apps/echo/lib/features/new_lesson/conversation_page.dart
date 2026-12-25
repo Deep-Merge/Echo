@@ -69,12 +69,14 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     if (!_editing) {
       _fill(draft);
     } else {
-      unawaited(conversationOf(ref.read(databaseProvider), widget.lessonId!).then((c) {
-        if (!mounted) return;
-        if (c == null) return setState(() => _loadError = 'This lesson was not made from a conversation.');
-        setState(() => _original = c);
-        _fill(draft ?? c);
-      }));
+      unawaited(
+        conversationOf(ref.read(databaseProvider), widget.lessonId!).then((c) {
+          if (!mounted) return;
+          if (c == null) return setState(() => _loadError = 'This lesson was not made from a conversation.');
+          setState(() => _original = c);
+          _fill(draft ?? c);
+        }),
+      );
     }
   }
 
@@ -98,8 +100,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     if (mounted) setState(() {});
   }
 
-  static String _idiomText(List<Idiom> idioms) =>
-      [for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'].join('\n');
+  static String _idiomText(List<Idiom> idioms) => [for (final i in idioms) i.meaning.isEmpty ? i.phrase : '${i.phrase} = ${i.meaning}'].join('\n');
 
   @override
   void dispose() {
@@ -125,12 +126,10 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
 
   /// "phrase = meaning" per line; a bare phrase is fine.
   static List<Idiom> _listedIdioms(String text) => [
-        for (final raw in text.split('\n'))
-          if (tidyPastedLine(raw) case final l? when !l.endsWith(':'))
-            l.contains('=')
-                ? Idiom(phrase: l.substring(0, l.indexOf('=')).trim(), meaning: l.substring(l.indexOf('=') + 1).trim())
-                : Idiom(phrase: l),
-      ];
+    for (final raw in text.split('\n'))
+      if (tidyPastedLine(raw) case final l? when !l.endsWith(':'))
+        l.contains('=') ? Idiom(phrase: l.substring(0, l.indexOf('=')).trim(), meaning: l.substring(l.indexOf('=') + 1).trim()) : Idiom(phrase: l),
+  ];
 
   bool get _changedFromLesson => !_editing || jsonEncode(_conversation.tidy().toJson()) != jsonEncode(_original?.tidy().toJson());
 
@@ -178,7 +177,11 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     _script.text = [for (final (who, said) in pasted.turns) '$who: $said'].join('\n');
     final have = _listedIdioms(_idioms.text);
     final keys = {for (final i in have) idiomKey(i.phrase)};
-    _idioms.text = _idiomText([...have, for (final i in pasted.idioms) if (keys.add(idiomKey(i.phrase))) i]);
+    _idioms.text = _idiomText([
+      ...have,
+      for (final i in pasted.idioms)
+        if (keys.add(idiomKey(i.phrase))) i,
+    ]);
     final c = _conversation;
     EchoToast.show(context, '${c.turns.length} lines, ${c.myTurns.length} of them yours', icon: LucideIcons.clipboardCheck);
   }
@@ -207,8 +210,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     await ref.read(sharedPreferencesProvider).remove(_draftKey);
     if (!mounted) return;
     final name = c.tidy().title.isEmpty ? 'your conversation' : c.tidy().title;
-    EchoToast.show(context, _editing ? 'Voicing “$name” again. Your earlier practice is kept.' : 'Voicing “$name”. It appears in the Library.',
-        icon: LucideIcons.audioLines);
+    EchoToast.show(context, _editing ? 'Voicing “$name” again. Your earlier practice is kept.' : 'Voicing “$name”. It appears in the Library.', icon: LucideIcons.audioLines);
     router.go(Destination.library.path);
   }
 
@@ -223,7 +225,10 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     final linked = !phone || ref.watch(phoneLinkProvider).pc != null;
     final canMake = problem == null && linked && !_starting && !_loading && _changedFromLesson;
     if (_loadError != null) {
-      return PageScaffold(title: 'Edit conversation', child: EmptyState(icon: LucideIcons.circleAlert, title: _loadError!, message: 'Open it in the Editor instead.'));
+      return PageScaffold(
+        title: 'Edit conversation',
+        child: EmptyState(icon: LucideIcons.circleAlert, title: _loadError!, message: 'Open it in the Editor instead.'),
+      );
     }
     if (_loading) return const PageScaffold(title: 'Edit conversation', child: SizedBox.shrink());
     final make = EchoButton(
@@ -241,98 +246,101 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
         overline: _editing ? 'CONVERSATION LESSON' : 'NEW LESSON',
         title: _editing ? 'Edit conversation' : 'Conversation',
         subtitle: _editing
-            ? 'Change the lines, the people or the idioms. Echo voices the lesson again; your earlier practice stays in its history.'
+            ? 'Change any line, add lines anywhere, or change the people or the idioms. Echo voices the lesson again; your earlier practice stays in its history.'
             : 'A conversation to role-play, each line starting with who says it. Echo voices every person in their own voice; '
-                'in the Studio you hear the other person, then say your line.',
+                  'in the Studio you hear the other person, then say your line. An answer can have several sentences: you practise them one by one.',
         scrollable: true,
         maxContentWidth: 860,
         actions: [
           EchoButton(label: 'Write with AI', icon: LucideIcons.sparkles, onPressed: _write),
           if (!context.compact) make,
         ],
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          EchoTextField(controller: _title, hint: 'Title, e.g. Interview: first questions', icon: LucideIcons.type),
-          const SizedBox(height: Space.x5),
-          Row(children: [
-            const ScriptLabel('CONVERSATION'),
-            const Spacer(),
-            Text(
-              tidy.turns.isEmpty ? 'One line per turn' : '${tidy.turns.length} lines · ${tidy.myTurns.length} yours',
-              style: echo.text.caption.copyWith(color: p.textSecondary),
-            ),
-          ]),
-          const SizedBox(height: Space.x2),
-          ScriptField(
-            controller: _script,
-            hint: 'Interviewer: So, how do you usually approach a new project?\nYou: Well, I like to touch base with the team first.',
-            label: 'Conversation, one line per turn',
-            lines: 8,
-          ),
-          if (c.speakers.isNotEmpty) ...[
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            EchoTextField(controller: _title, hint: 'Title, e.g. Interview: first questions', icon: LucideIcons.type),
             const SizedBox(height: Space.x5),
-            const ScriptLabel('PEOPLE'),
+            Row(
+              children: [
+                const ScriptLabel('CONVERSATION'),
+                const Spacer(),
+                Text(tidy.turns.isEmpty ? 'One line per turn' : '${tidy.turns.length} lines · ${tidy.myTurns.length} yours', style: echo.text.caption.copyWith(color: p.textSecondary)),
+              ],
+            ),
             const SizedBox(height: Space.x2),
-            for (final s in c.speakers) ...[
-              _Person(
-                speaker: s,
-                lines: c.turns.where((t) => c.speakers[t.speaker].name == s.name).length,
-                onVoice: (v) => _choose(s, voice: v),
-                onMe: () => _choose(s, me: true),
-              ),
+            ScriptField(
+              controller: _script,
+              hint: "Interviewer: So, how do you usually approach a new project?\nYou: Well, I like to touch base with the team first. That way we're all on the same page.",
+              label: 'Conversation, one line per turn (an answer can have several sentences)',
+              lines: 8,
+            ),
+            if (c.speakers.isNotEmpty) ...[
+              const SizedBox(height: Space.x5),
+              const ScriptLabel('PEOPLE'),
               const SizedBox(height: Space.x2),
+              for (final s in c.speakers) ...[
+                _Person(
+                  speaker: s,
+                  lines: c.turns.where((t) => c.speakers[t.speaker].name == s.name).length,
+                  onVoice: (v) => _choose(s, voice: v),
+                  onMe: () => _choose(s, me: true),
+                ),
+                const SizedBox(height: Space.x2),
+              ],
             ],
-          ],
-          const SizedBox(height: Space.x4),
-          Wrap(spacing: Space.x3, runSpacing: Space.x2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            const ScriptLabel('SPEED'),
-            SegmentedControl<double>(
-              segments: [for (final (_, s) in ttsSpeeds) s],
-              value: _speed,
-              onChanged: (s) {
-                setState(() => _speed = s);
-                _changed();
-              },
-              labelBuilder: (s) => ttsSpeeds.firstWhere((e) => e.$2 == s).$1,
-            ),
-          ]),
-          const SizedBox(height: Space.x5),
-          Row(children: [
-            const ScriptLabel('IDIOMS TO PRACTISE'),
-            const Spacer(),
-            Text(
-              tidy.idioms.isEmpty ? 'Highlighted in your lines' : '${tidy.idioms.length} ${tidy.idioms.length == 1 ? 'idiom' : 'idioms'}',
-              style: echo.text.caption.copyWith(color: p.textSecondary),
-            ),
-          ]),
-          const SizedBox(height: Space.x2),
-          ScriptField(controller: _idioms, hint: 'One per line, e.g.\ntouch base = check in briefly', label: 'Idioms, one per line', lines: 3),
-          if (unused.isNotEmpty) ...[
-            const SizedBox(height: Space.x2),
-            ScriptNote(
-              icon: LucideIcons.circleAlert,
-              text: 'Not in any of your lines: ${unused.map((i) => '“${i.phrase}”').join(', ')}.',
-              tone: p.caution,
-            ),
-          ],
-          const SizedBox(height: Space.x5),
-          const ScriptNote(
-            icon: LucideIcons.info,
-            text: 'Synthetic voices: natural, but a model’s reading, not a person’s. Each line gets one neutral delivery. '
-                'Lessons made from them are labelled as such.',
-          ),
-          if (!linked) ...[
-            const SizedBox(height: Space.x3),
-            ScriptNote(icon: LucideIcons.monitorSmartphone, text: 'The voices run on your PC. Pair with Echo on your PC in Phone & PC first.', tone: p.caution),
-          ] else if (problem != null && _script.text.trim().isNotEmpty) ...[
-            const SizedBox(height: Space.x3),
-            ScriptNote(icon: LucideIcons.circleAlert, text: problem, tone: p.caution),
-          ],
-          if (context.compact) ...[
             const SizedBox(height: Space.x4),
-            SizedBox(height: 48, child: make),
+            Wrap(
+              spacing: Space.x3,
+              runSpacing: Space.x2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const ScriptLabel('SPEED'),
+                SegmentedControl<double>(
+                  segments: [for (final (_, s) in ttsSpeeds) s],
+                  value: _speed,
+                  onChanged: (s) {
+                    setState(() => _speed = s);
+                    _changed();
+                  },
+                  labelBuilder: (s) => ttsSpeeds.firstWhere((e) => e.$2 == s).$1,
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.x5),
+            Row(
+              children: [
+                const ScriptLabel('IDIOMS TO PRACTISE'),
+                const Spacer(),
+                Text(
+                  tidy.idioms.isEmpty ? 'Highlighted in your lines' : '${tidy.idioms.length} ${tidy.idioms.length == 1 ? 'idiom' : 'idioms'}',
+                  style: echo.text.caption.copyWith(color: p.textSecondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.x2),
+            ScriptField(controller: _idioms, hint: 'One per line, e.g.\ntouch base = check in briefly', label: 'Idioms, one per line', lines: 3),
+            if (unused.isNotEmpty) ...[
+              const SizedBox(height: Space.x2),
+              ScriptNote(icon: LucideIcons.circleAlert, text: 'Not in any of your lines: ${unused.map((i) => '“${i.phrase}”').join(', ')}.', tone: p.caution),
+            ],
+            const SizedBox(height: Space.x5),
+            const ScriptNote(
+              icon: LucideIcons.info,
+              text:
+                  'Synthetic voices: natural, but a model’s reading, not a person’s. Each line gets one neutral delivery. '
+                  'Lessons made from them are labelled as such.',
+            ),
+            if (!linked) ...[
+              const SizedBox(height: Space.x3),
+              ScriptNote(icon: LucideIcons.monitorSmartphone, text: 'The voices run on your PC. Pair with Echo on your PC in Phone & PC first.', tone: p.caution),
+            ] else if (problem != null && _script.text.trim().isNotEmpty) ...[
+              const SizedBox(height: Space.x3),
+              ScriptNote(icon: LucideIcons.circleAlert, text: problem, tone: p.caution),
+            ],
+            if (context.compact) ...[const SizedBox(height: Space.x4), SizedBox(height: 48, child: make)],
+            const SizedBox(height: Space.x6),
           ],
-          const SizedBox(height: Space.x6),
-        ]),
+        ),
       ),
     );
   }
@@ -358,28 +366,35 @@ class _Person extends StatelessWidget {
         borderRadius: Radii.card,
         border: Border.all(color: me ? p.reference : p.lineSubtle, width: me ? 1.5 : 1),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(me ? LucideIcons.userRoundCheck : LucideIcons.userRound, size: 16, color: me ? p.reference : p.textTertiary),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Row(children: [
-              Flexible(child: Text(speaker.name, style: echo.text.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(me ? LucideIcons.userRoundCheck : LucideIcons.userRound, size: 16, color: me ? p.reference : p.textTertiary),
               const SizedBox(width: Space.x2),
-              Text('$lines ${lines == 1 ? 'line' : 'lines'}', style: echo.text.caption.copyWith(color: p.textTertiary)),
-            ]),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(speaker.name, style: echo.text.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    const SizedBox(width: Space.x2),
+                    Text('$lines ${lines == 1 ? 'line' : 'lines'}', style: echo.text.caption.copyWith(color: p.textTertiary)),
+                  ],
+                ),
+              ),
+              if (me) Pill('You practise these', dot: true) else EchoButton(label: 'This is me', size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: onMe),
+            ],
           ),
-          if (me)
-            Pill('You practise these', dot: true)
-          else
-            EchoButton(label: 'This is me', size: EchoButtonSize.small, variant: EchoButtonVariant.ghost, onPressed: onMe),
-        ]),
-        const SizedBox(height: Space.x2),
-        Wrap(spacing: Space.x1, runSpacing: Space.x1, children: [
-          for (final v in ttsVoices)
-            _VoiceTag(voice: v, selected: v.id == speaker.voice, onPressed: () => onVoice(v.id), owner: speaker.name),
-        ]),
-      ]),
+          const SizedBox(height: Space.x2),
+          Wrap(
+            spacing: Space.x1,
+            runSpacing: Space.x1,
+            children: [for (final v in ttsVoices) _VoiceTag(voice: v, selected: v.id == speaker.voice, onPressed: () => onVoice(v.id), owner: speaker.name)],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -409,7 +424,10 @@ class _VoiceTag extends StatelessWidget {
             borderRadius: Radii.input,
             border: Border.all(color: selected ? p.reference : p.lineSubtle),
           ),
-          child: Text(voice.name, style: echo.text.caption.copyWith(color: selected ? p.reference : p.textSecondary, fontWeight: selected ? FontWeight.w600 : null)),
+          child: Text(
+            voice.name,
+            style: echo.text.caption.copyWith(color: selected ? p.reference : p.textSecondary, fontWeight: selected ? FontWeight.w600 : null),
+          ),
         ),
       ),
     );
@@ -418,6 +436,7 @@ class _VoiceTag extends StatelessWidget {
 
 const _aboutKey = 'idioms.about';
 const _situationKey = 'conversation.situation';
+const _answersKey = 'conversation.answerLength';
 
 /// The prompt for ChatGPT or Claude, then a box for its answer.
 class _WriteSheet extends ConsumerStatefulWidget {
@@ -434,6 +453,7 @@ class _WriteSheetState extends ConsumerState<_WriteSheet> {
   final _situation = TextEditingController();
   int _lines = 4;
   int _idioms = 4;
+  AnswerLength _answers = AnswerLength.medium;
   bool _copied = false;
   Timer? _copiedTimer;
 
@@ -444,6 +464,7 @@ class _WriteSheetState extends ConsumerState<_WriteSheet> {
     _about.text = prefs.getString(_aboutKey) ?? '';
     final title = widget.current.title.trim();
     _situation.text = title.isNotEmpty ? title : (prefs.getString(_situationKey) ?? '');
+    _answers = AnswerLength.values.asNameMap()[prefs.getString(_answersKey)] ?? AnswerLength.medium;
     _text.addListener(() => setState(() {}));
     _about.addListener(() {
       setState(() => _copied = false);
@@ -464,7 +485,7 @@ class _WriteSheetState extends ConsumerState<_WriteSheet> {
     super.dispose();
   }
 
-  String get _prompt => conversationPrompt(widget.current, situation: _situation.text, myLines: _lines, idioms: _idioms, about: _about.text);
+  String get _prompt => conversationPrompt(widget.current, situation: _situation.text, myLines: _lines, idioms: _idioms, about: _about.text, answers: _answers);
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _prompt));
@@ -488,123 +509,169 @@ class _WriteSheetState extends ConsumerState<_WriteSheet> {
     final found = conversationFrom(parseConversation(_text.text), previous: widget.current);
     final listed = widget.current.tidy().idioms;
 
-    Widget step(int n, String title, String hint) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: p.referenceSoft, shape: BoxShape.circle),
-            child: Text('$n', style: echo.text.caption.copyWith(color: p.reference, fontWeight: FontWeight.w700)),
+    Widget step(int n, String title, String hint) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.referenceSoft, shape: BoxShape.circle),
+          child: Text(
+            '$n',
+            style: echo.text.caption.copyWith(color: p.reference, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ),
+        const SizedBox(width: Space.x3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(title, style: echo.text.label),
               const SizedBox(height: 2),
               Text(hint, style: echo.text.caption.copyWith(color: p.textSecondary)),
-            ]),
+            ],
           ),
-        ]);
-    Widget option(String label, Widget control) => Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x2, runSpacing: Space.x1, children: [
-          Text(label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary)),
-          control,
-        ]);
+        ),
+      ],
+    );
+    Widget option(String label, Widget control) => Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.x2,
+      runSpacing: Space.x1,
+      children: [
+        Text(label.toUpperCase(), style: echo.text.overline.copyWith(color: p.textTertiary)),
+        control,
+      ],
+    );
     const indent = 22 + Space.x3;
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      step(
-        1,
-        'Copy the prompt',
-        listed.isEmpty
-            ? 'The AI chooses the idioms. Paste the prompt into ChatGPT or Claude.'
-            : 'It asks for a conversation using your ${listed.length == 1 ? 'idiom' : '${listed.length} idioms'}. Paste it into ChatGPT or Claude.',
-      ),
-      const SizedBox(height: Space.x3),
-      Padding(
-        padding: const EdgeInsets.only(left: indent),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          EchoTextField(controller: _situation, icon: LucideIcons.messagesSquare, hint: 'Situation, e.g. a job interview for a designer role'),
-          const SizedBox(height: Space.x2),
-          EchoTextField(controller: _about, icon: LucideIcons.user, hint: 'About you, e.g. senior designer'),
-          const SizedBox(height: Space.x3),
-          Wrap(spacing: Space.x5, runSpacing: Space.x2, children: [
-            option(
-              'Your lines',
-              SegmentedControl<int>(
-                segments: promptTurnChoices,
-                value: _lines,
-                onChanged: (v) => setState(() {
-                  _lines = v;
-                  _copied = false;
-                }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        step(
+          1,
+          'Copy the prompt',
+          listed.isEmpty
+              ? 'The AI chooses the idioms. Paste the prompt into ChatGPT or Claude.'
+              : 'It asks for a conversation using your ${listed.length == 1 ? 'idiom' : '${listed.length} idioms'}. Paste it into ChatGPT or Claude.',
+        ),
+        const SizedBox(height: Space.x3),
+        Padding(
+          padding: const EdgeInsets.only(left: indent),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EchoTextField(controller: _situation, icon: LucideIcons.messagesSquare, hint: 'Situation, e.g. a job interview for a designer role'),
+              const SizedBox(height: Space.x2),
+              EchoTextField(controller: _about, icon: LucideIcons.user, hint: 'About you, e.g. senior designer'),
+              const SizedBox(height: Space.x3),
+              Wrap(
+                spacing: Space.x5,
+                runSpacing: Space.x2,
+                children: [
+                  option(
+                    'Your lines',
+                    SegmentedControl<int>(
+                      segments: promptTurnChoices,
+                      value: _lines,
+                      onChanged: (v) => setState(() {
+                        _lines = v;
+                        _copied = false;
+                      }),
+                    ),
+                  ),
+                  option(
+                    'Your answers',
+                    SegmentedControl<AnswerLength>(
+                      segments: AnswerLength.values,
+                      value: _answers,
+                      labelBuilder: (a) => a.label,
+                      onChanged: (v) => setState(() {
+                        _answers = v;
+                        _copied = false;
+                        ref.read(sharedPreferencesProvider).setString(_answersKey, v.name);
+                      }),
+                    ),
+                  ),
+                  if (listed.isEmpty)
+                    option(
+                      'Idioms',
+                      SegmentedControl<int>(
+                        segments: const [3, 4, 5],
+                        value: _idioms,
+                        onChanged: (v) => setState(() {
+                          _idioms = v;
+                          _copied = false;
+                        }),
+                      ),
+                    ),
+                ],
               ),
-            ),
-            if (listed.isEmpty)
-              option(
-                'Idioms',
-                SegmentedControl<int>(
-                  segments: const [3, 4, 5],
-                  value: _idioms,
-                  onChanged: (v) => setState(() {
-                    _idioms = v;
-                    _copied = false;
-                  }),
+              const SizedBox(height: Space.x3),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 150),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: Radii.input,
+                  border: Border.all(color: p.lineSubtle),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(Space.x3),
+                  child: Text(_prompt, style: echo.text.mono.copyWith(color: p.textSecondary, fontSize: 11.5, height: 1.45)),
                 ),
               ),
-          ]),
-          const SizedBox(height: Space.x3),
-          Container(
-            constraints: const BoxConstraints(maxHeight: 150),
-            decoration: BoxDecoration(color: p.surface2, borderRadius: Radii.input, border: Border.all(color: p.lineSubtle)),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Space.x3),
-              child: Text(_prompt, style: echo.text.mono.copyWith(color: p.textSecondary, fontSize: 11.5, height: 1.45)),
-            ),
-          ),
-          const SizedBox(height: Space.x3),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: EchoButton(
-              label: _copied ? 'Copied' : 'Copy prompt',
-              icon: _copied ? LucideIcons.check : LucideIcons.copy,
-              variant: EchoButtonVariant.secondary,
-              onPressed: _copy,
-            ),
-          ),
-        ]),
-      ),
-      const SizedBox(height: Space.x5),
-      step(2, 'Paste the answer', 'Copy the whole answer (in ChatGPT, Copy code) and paste it below. It replaces the conversation on the page.'),
-      const SizedBox(height: Space.x3),
-      Padding(
-        padding: const EdgeInsets.only(left: indent),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ScriptField(controller: _text, hint: 'Paste here', label: 'Conversation as text', lines: 6),
-          const SizedBox(height: Space.x3),
-          Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.x2, runSpacing: Space.x2, children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 200),
-              child: Text(
-                _text.text.trim().isEmpty
-                    ? 'Nothing pasted yet.'
-                    : found.turns.isEmpty
-                        ? 'No lines found. Each needs to start with who says it, like “You:”.'
-                        : '${found.turns.length} lines, ${found.myTurns.length} yours'
-                            '${found.idioms.isEmpty ? '' : ' · ${found.idioms.length} ${found.idioms.length == 1 ? 'idiom' : 'idioms'}'}',
-                style: echo.text.caption.copyWith(color: found.turns.isEmpty && _text.text.trim().isNotEmpty ? p.caution : p.textSecondary),
+              const SizedBox(height: Space.x3),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: EchoButton(label: _copied ? 'Copied' : 'Copy prompt', icon: _copied ? LucideIcons.check : LucideIcons.copy, variant: EchoButtonVariant.secondary, onPressed: _copy),
               ),
-            ),
-            if (_text.text.trim().isEmpty) EchoButton(label: 'Paste', icon: LucideIcons.clipboardPaste, variant: EchoButtonVariant.ghost, onPressed: _pasteClipboard),
-            EchoButton(label: 'Cancel', variant: EchoButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
-            EchoButton(
-              label: 'Use this conversation',
-              icon: LucideIcons.check,
-              variant: EchoButtonVariant.primary,
-              onPressed: found.turns.isEmpty ? null : () => Navigator.of(context).pop(_text.text),
-            ),
-          ]),
-        ]),
-      ),
-    ]);
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.x5),
+        step(2, 'Paste the answer', 'Copy the whole answer (in ChatGPT, Copy code) and paste it below. It replaces the conversation on the page.'),
+        const SizedBox(height: Space.x3),
+        Padding(
+          padding: const EdgeInsets.only(left: indent),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScriptField(controller: _text, hint: 'Paste here', label: 'Conversation as text', lines: 6),
+              const SizedBox(height: Space.x3),
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.x2,
+                runSpacing: Space.x2,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 200),
+                    child: Text(
+                      _text.text.trim().isEmpty
+                          ? 'Nothing pasted yet.'
+                          : found.turns.isEmpty
+                          ? 'No lines found. Each needs to start with who says it, like “You:”.'
+                          : '${found.turns.length} lines, ${found.myTurns.length} yours'
+                                '${found.idioms.isEmpty ? '' : ' · ${found.idioms.length} ${found.idioms.length == 1 ? 'idiom' : 'idioms'}'}',
+                      style: echo.text.caption.copyWith(color: found.turns.isEmpty && _text.text.trim().isNotEmpty ? p.caution : p.textSecondary),
+                    ),
+                  ),
+                  if (_text.text.trim().isEmpty) EchoButton(label: 'Paste', icon: LucideIcons.clipboardPaste, variant: EchoButtonVariant.ghost, onPressed: _pasteClipboard),
+                  EchoButton(label: 'Cancel', variant: EchoButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
+                  EchoButton(
+                    label: 'Use this conversation',
+                    icon: LucideIcons.check,
+                    variant: EchoButtonVariant.primary,
+                    onPressed: found.turns.isEmpty ? null : () => Navigator.of(context).pop(_text.text),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -19,14 +19,7 @@ class SelectOption<T> {
 /// raised surface, check mark on the current value. Keyboard: Enter/Space
 /// opens, arrows move, Enter picks, Esc closes.
 class EchoSelect<T> extends StatefulWidget {
-  const EchoSelect({
-    super.key,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-    required this.semanticLabel,
-    this.width = 280,
-  });
+  const EchoSelect({super.key, required this.options, required this.value, required this.onChanged, required this.semanticLabel, this.width = 280});
 
   final List<SelectOption<T>> options;
   final T value;
@@ -59,7 +52,10 @@ class _EchoSelectState<T> extends State<EchoSelect<T>> {
         padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
         minimumSize: WidgetStatePropertyAll(Size(widget.width, 0)),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: Radii.card, side: BorderSide(color: p.lineSubtle)),
+          RoundedRectangleBorder(
+            borderRadius: Radii.card,
+            side: BorderSide(color: p.lineSubtle),
+          ),
         ),
       ),
       menuChildren: [
@@ -71,24 +67,18 @@ class _EchoSelectState<T> extends State<EchoSelect<T>> {
               maximumSize: WidgetStatePropertyAll(Size(widget.width + 160, double.infinity)),
               padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
               shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: Radii.input)),
-              backgroundColor: WidgetStateProperty.resolveWith(
-                (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? p.surface2 : Colors.transparent,
-              ),
+              backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? p.surface2 : Colors.transparent),
               overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               foregroundColor: WidgetStatePropertyAll(p.textPrimary),
             ),
-            leadingIcon: SizedBox(
-              width: 16,
-              child: o.value == widget.value ? Icon(LucideIcons.check, size: 15, color: p.reference) : null,
-            ),
+            leadingIcon: SizedBox(width: 16, child: o.value == widget.value ? Icon(LucideIcons.check, size: 15, color: p.reference) : null),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: widget.width + 100),
               child: Text.rich(
                 TextSpan(
                   children: [
                     TextSpan(text: o.label, style: echo.text.body),
-                    if (o.detail != null)
-                      TextSpan(text: '  ${o.detail}', style: echo.text.caption),
+                    if (o.detail != null) TextSpan(text: '  ${o.detail}', style: echo.text.caption),
                   ],
                 ),
                 maxLines: 1,
@@ -113,10 +103,7 @@ class _EchoSelectState<T> extends State<EchoSelect<T>> {
           ),
           child: Row(
             children: [
-              if (current?.icon != null) ...[
-                Icon(current!.icon, size: 16, color: p.textSecondary),
-                const SizedBox(width: Space.x2),
-              ],
+              if (current?.icon != null) ...[Icon(current!.icon, size: 16, color: p.textSecondary), const SizedBox(width: Space.x2)],
               Expanded(
                 child: Text(
                   current?.label ?? '—',

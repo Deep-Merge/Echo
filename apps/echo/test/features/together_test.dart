@@ -12,8 +12,7 @@ import 'package:path/path.dart' as p;
 import '../support/golden_support.dart';
 import 'studio_test.dart' show fallingMorning, key, pumpStudio, settleRound;
 
-StudioState studio(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
+StudioState studio(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
 
 /// Waits for the mix to be written (real files).
 Future<void> untilPlaying(WidgetTester tester) async {

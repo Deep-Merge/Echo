@@ -29,19 +29,19 @@ enum Aspect {
   final String about;
 
   Set<Dimension> get dimensions => switch (this) {
-        Aspect.clarity => {Dimension.content},
-        Aspect.intonation => {Dimension.melody, Dimension.range},
-        Aspect.stress => {Dimension.emphasis},
-        Aspect.rhythm => {Dimension.rhythm, Dimension.pauses, Dimension.pace},
-      };
+    Aspect.clarity => {Dimension.content},
+    Aspect.intonation => {Dimension.melody, Dimension.range},
+    Aspect.stress => {Dimension.emphasis},
+    Aspect.rhythm => {Dimension.rhythm, Dimension.pauses, Dimension.pace},
+  };
 
   /// Share of the overall match.
   double get weight => switch (this) {
-        Aspect.clarity => 0.3,
-        Aspect.intonation => 0.3,
-        Aspect.stress => 0.2,
-        Aspect.rhythm => 0.2,
-      };
+    Aspect.clarity => 0.3,
+    Aspect.intonation => 0.3,
+    Aspect.stress => 0.2,
+    Aspect.rhythm => 0.2,
+  };
 
   static Aspect? of(Dimension d) => Aspect.values.where((a) => a.dimensions.contains(d)).firstOrNull;
 }
@@ -73,16 +73,19 @@ class TakeScore {
 
   /// A word or two for the overall match.
   String get band => switch (percent) {
-        null => 'Not compared',
-        >= 90 => 'Very close to the speaker',
-        >= 75 => 'Close: a detail or two',
-        >= 60 => 'Getting there',
-        _ => 'Keep at it',
-      };
+    null => 'Not compared',
+    >= 90 => 'Very close to the speaker',
+    >= 75 => 'Close: a detail or two',
+    >= 60 => 'Getting there',
+    _ => 'Keep at it',
+  };
 
   /// The best and the weakest scored aspects (null when fewer than two).
   (Aspect, Aspect)? get extremes {
-    final scored = [for (final a in aspects) if (a.score != null) a]..sort((x, y) => y.score!.compareTo(x.score!));
+    final scored = [
+      for (final a in aspects)
+        if (a.score != null) a,
+    ]..sort((x, y) => y.score!.compareTo(x.score!));
     if (scored.length < 2 || scored.first.score == scored.last.score) return null;
     return (scored.first.aspect, scored.last.aspect);
   }
@@ -93,8 +96,14 @@ TakeScore scoreTake(Comparison c, Coaching coaching, {TakeAnalysis? content}) {
   final aspects = [
     for (final a in Aspect.values)
       () {
-        final issues = [for (final q in cues) if (!q.positive && a.dimensions.contains(q.category)) q];
-        final good = [for (final q in [coaching.primary, ...coaching.matched]) if (q.positive && a.dimensions.contains(q.category)) q];
+        final issues = [
+          for (final q in cues)
+            if (!q.positive && a.dimensions.contains(q.category)) q,
+        ];
+        final good = [
+          for (final q in [coaching.primary, ...coaching.matched])
+            if (q.positive && a.dimensions.contains(q.category)) q,
+        ];
         if (c.verdict == Verdict.insufficientEvidence) return AspectScore(a, null, issues: issues, good: good);
         var s = _raw(a, c, content);
         if (s != null && issues.isNotEmpty) {

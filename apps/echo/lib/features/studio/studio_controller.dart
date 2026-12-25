@@ -505,7 +505,9 @@ class StudioController extends Notifier<StudioState> {
   /// The other person's lines before the learner's line [sentenceIndex], as
   /// a span of the lesson audio; null when there are none.
   (int, int)? cueSpan([int? sentenceIndex]) {
-    final c = lesson.cueOf(sentenceIndex ?? state.sentence);
+    final i = sentenceIndex ?? state.sentence;
+    // A later sentence of a long answer: the line the whole answer answers.
+    final c = lesson.cueOf(lesson.turnOf(i)?.$1 ?? i);
     if (c == null) return null;
     final a = lesson.sentences[c.$1], b = lesson.sentences[c.$2];
     return (math.max(0, a.startUs - unitLeadUs), b.endUs + unitTailUs);
@@ -513,7 +515,9 @@ class StudioController extends Notifier<StudioState> {
 
   /// Whether a round starts with the other person's line: the whole line is
   /// practised (not a group, a loop or a build-up step).
-  (int, int)? get _roundCue => state.group != null || state.loop != null || state.mode == PracticeMode.buildUp ? null : cueSpan();
+  /// Not for a later sentence of a long answer: it follows my own sentence.
+  (int, int)? get _roundCue =>
+      state.group != null || state.loop != null || state.mode == PracticeMode.buildUp || (lesson.turnOf(state.sentence)?.$1 ?? state.sentence) != state.sentence ? null : cueSpan();
 
   /// Plays the other person's line before this one.
   void hearCue() {
@@ -528,7 +532,7 @@ class StudioController extends Notifier<StudioState> {
     final cue = _roundCue;
     if (cue == null) return true;
     final a = _audio!;
-    final who = lesson.sentences[lesson.cueOf(state.sentence)!.$2].turn?.name ?? 'They';
+    final who = lesson.sentences[lesson.cueOf(lesson.turnOf(state.sentence)?.$1 ?? state.sentence)!.$2].turn?.name ?? 'They';
     state = state.copyWith(phase: Phase.preview, notice: '$who speaks');
     try {
       await _ready;
@@ -1036,9 +1040,34 @@ class StudioController extends Notifier<StudioState> {
   }
 
   /// How [content] and [track] (a take of [target]) compare with the original.
-  Comparison _judge(PracticeUnit target, ProsodyTrack? track, TakeAnalysis? content) {
+  /// The words of sentences [first]..[last] (one answer of several
+  /// sentences), and its thought groups in those words.
+  (List<SpokenWord>, List<(int, int)>) answerWords(int first, int last) {
+    final words = <SpokenWord>[];
+    final groups = <(int, int)>[];
+    for (var k = first; k <= last; k++) {
+      final s = lesson.sentences[k];
+      final at = words.length;
+      for (final g in s.groups) {
+        groups.add((g.first + at, g.end + at));
+      }
+      words.addAll(s.words);
+    }
+    return (words, groups);
+  }
+
+  /// With [last], [target] is a whole answer: sentences target.sentence..last.
+  Comparison _judge(PracticeUnit target, ProsodyTrack? track, TakeAnalysis? content, {int? last}) {
     if (content == null || track == null) return const Comparison(verdict: Verdict.insufficientEvidence, reason: 'no_speech', coverage: 0);
     final s = lesson.sentences[target.sentence];
+    if (last != null && last > target.sentence) {
+      final (words, groups) = answerWords(target.sentence, last);
+      return compare(
+        reference: Utterance(words: words, track: lesson.track(s.speakerId), groups: groups),
+        take: track,
+        content: content,
+      );
+    }
     return compare(
       reference: Utterance(
         words: wordsOf(target),
@@ -1161,10 +1190,15 @@ class StudioController extends Notifier<StudioState> {
   /// original, coached and saved. Needs the speech worker, not the take
   /// slot: a conversation goes on while this runs. Null when the learner
   /// moved on meanwhile.
-  Future<TakeResult?> _judgeTake(int token, CapturedTake c, PracticeUnit target, {required PracticeMode mode, String? dbMode, required int variant}) async {
+  ///
+  /// With [last], [target] is a whole answer of several sentences
+  /// (target.sentence..last): judged as one, and kept without a sentence of
+  /// its own (it is none of them alone).
+  Future<TakeResult?> _judgeTake(int token, CapturedTake c, PracticeUnit target, {required PracticeMode mode, String? dbMode, required int variant, int? last}) async {
     final db = ref.read(databaseProvider);
     final paths = ref.read(appPathsProvider);
-    final words = wordsOf(target);
+    final whole = last != null && last > target.sentence;
+    final words = whole ? answerWords(target.sentence, last).$1 : wordsOf(target);
     final texts = [for (final w in words) w.text];
     ProsodyTrack? track;
     TakeAnalysis? content;
@@ -1189,7 +1223,7 @@ class StudioController extends Notifier<StudioState> {
         content = s0 == null || s1 == null || s1 <= s0 ? null : TakeAnalysis.approximate(words, s0, s1);
       }
       if (token != _token || !ref.mounted) return null;
-      comparison = _judge(target, track, content);
+      comparison = _judge(target, track, content, last: last);
     }
 
     final coaching = coach(comparison, words: texts, goal: _profile!.goal, recurring: _recurring!, variant: variant, approximate: content?.approximate ?? false);
@@ -1208,9 +1242,9 @@ class StudioController extends Notifier<StudioState> {
         comparison: comparison,
         coaching: coaching,
         now: ref.read(clockProvider)(),
-        sentenceKey: lesson.keyOf(target.sentence),
-        wordFirst: target.first,
-        wordEnd: target.end,
+        sentenceKey: whole ? null : lesson.keyOf(target.sentence),
+        wordFirst: whole ? null : target.first,
+        wordEnd: whole ? null : target.end,
         analysisJson: takeAnalysisJson(content, track),
       );
     } catch (e) {
@@ -1263,7 +1297,8 @@ class StudioController extends Notifier<StudioState> {
         final end = r == null || d == null ? null : r - answerLeadUs + d + 250000;
         pieces.add((t.path, start, end));
       }
-      i++;
+      // One answer for all the sentences of a long turn.
+      i = (l.turnOf(i)?.$2 ?? i) + 1;
     }
     if (pieces.isEmpty) return;
     final key = [for (final (path, s, e) in pieces) '$path/$s/$e'].join('|');
@@ -1315,7 +1350,7 @@ class StudioController extends Notifier<StudioState> {
     MockConversation c() => state.conversation!;
     bool alive() => token == _token && ref.mounted && state.conversation != null;
     state = state.copyWith(
-      conversation: MockConversation(lines: l.myLines),
+      conversation: MockConversation(lines: [for (final t in l.myTurns) t.$1]),
       group: null,
       loop: null,
       buildStep: 0,
@@ -1344,7 +1379,7 @@ class StudioController extends Notifier<StudioState> {
     }
 
     final pending = <Future<void>>[];
-    for (final (k, i) in l.myLines.indexed) {
+    for (final (k, (i, last)) in l.myTurns.indexed) {
       state = state.copyWith(conversation: c().copyWith(at: k));
       final cue = l.cueOf(i);
       if (cue != null) {
@@ -1356,8 +1391,9 @@ class StudioController extends Notifier<StudioState> {
       const lead = Duration(microseconds: answerLeadUs);
       if (!await _delay(token, lead) || !alive()) return;
 
+      // The whole answer, however many sentences it has.
       final target = PracticeUnit(i, 0, l.sentences[i].words.length);
-      final words = l.sentences[i].words;
+      final words = answerWords(i, last).$1;
       final lineUs = words.last.endUs - words.first.startUs;
       final speechUs = words.fold<int>(0, (sum, w) => sum + (w.endUs - w.startUs));
       final maxUs = math.max(lineUs * 3 + 6000000, 15000000);
@@ -1373,7 +1409,7 @@ class StudioController extends Notifier<StudioState> {
       state = state.copyWith(
         sentence: i,
         phase: Phase.capture,
-        conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: i),
+        conversation: c().copyWith(step: ConversationStep.yourTurn, shownUpTo: last),
       );
       final finished = await _waitUntil(token, () => !a.isCapturing || a.captureElapsedUs > maxUs);
       try {
@@ -1406,7 +1442,7 @@ class StudioController extends Notifier<StudioState> {
       pending.add(() async {
         TakeResult? r;
         try {
-          r = await _judgeTake(token, captured, target, mode: PracticeMode.blindRecall, dbMode: 'role_play', variant: 0);
+          r = await _judgeTake(token, captured, target, mode: PracticeMode.blindRecall, dbMode: 'role_play', variant: 0, last: last);
         } catch (e) {
           debugPrint('Echo: checking an answer failed: $e');
         }
@@ -1414,7 +1450,8 @@ class StudioController extends Notifier<StudioState> {
         final prev = c().answers[i]!;
         state = state.copyWith(
           conversation: c().withAnswer(prev.copyWith(take: r, checking: false)),
-          takes: r == null ? null : [...state.takes, r],
+          // A one-sentence answer is a take of that sentence, there in the Studio.
+          takes: r == null || last > i ? null : [...state.takes, r],
         );
       }());
     }

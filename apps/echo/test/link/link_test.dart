@@ -77,8 +77,7 @@ void main() {
   test('pairing: the code on the PC gives a token; a wrong code gives nothing', () async {
     final pc = await _Pc.start();
     expect((await helloPc('127.0.0.1', port: pc.server.port)).name, 'Desk');
-    await expectLater(pairPc(pc.found, '000000' == pc.pairing.code ? '111111' : '000000', 'Pixel'),
-        throwsA(isA<LinkException>().having((e) => e.code, 'code', 'wrong_code')));
+    await expectLater(pairPc(pc.found, '000000' == pc.pairing.code ? '111111' : '000000', 'Pixel'), throwsA(isA<LinkException>().having((e) => e.code, 'code', 'wrong_code')));
     final code = pc.pairing.code;
     final linked = await pairPc(pc.found, code, 'Pixel');
     expect(linked.name, 'Desk');
@@ -130,8 +129,7 @@ void main() {
     final there = await loadStudioLesson(phone.db, phone.paths, 'L1');
     final here = await loadStudioLesson(pc.data.db, pc.data.paths, 'L1');
     expect(there.sentences.length, here.sentences.length);
-    expect([for (final s in there.sentences) s.words.map((w) => w.text).join(' ')],
-        [for (final s in here.sentences) s.words.map((w) => w.text).join(' ')]);
+    expect([for (final s in there.sentences) s.words.map((w) => w.text).join(' ')], [for (final s in here.sentences) s.words.map((w) => w.text).join(' ')]);
     expect(File(there.audioPath).lengthSync(), File(here.audioPath).lengthSync());
     expect(p.isWithin(phone.paths.root.path, there.audioPath), isTrue);
   });
@@ -142,8 +140,7 @@ void main() {
     addTearDown(client.close);
     final phone = _phone();
     await client.download('L1', phone.db, phone.paths);
-    await (phone.db.update(phone.db.lessons)..where((l) => l.id.equals('L1')))
-        .write(const LessonsCompanion(favorite: Value(true), lastPositionJson: Value('{"sentence":1}')));
+    await (phone.db.update(phone.db.lessons)..where((l) => l.id.equals('L1'))).write(const LessonsCompanion(favorite: Value(true), lastPositionJson: Value('{"sentence":1}')));
     await (pc.data.db.update(pc.data.db.lessons)..where((l) => l.id.equals('L1'))).write(const LessonsCompanion(title: Value('Stand-up')));
 
     await client.download('L1', phone.db, phone.paths);
@@ -174,14 +171,23 @@ void main() {
     final pc = await _Pc.start();
     final client = LinkClient(await pairPc(pc.found, pc.pairing.code, 'Pixel'));
     addTearDown(client.close);
-    const set = IdiomSet(title: 'Teamwork', voice: 'am_puck', idioms: [
-      Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
-    ]);
+    const set = IdiomSet(
+      title: 'Teamwork',
+      voice: 'am_puck',
+      idioms: [
+        Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['Let’s touch base next week.']),
+      ],
+    );
     expect(await client.sendScript(set.toJson()), 'L-idioms');
     expect(pc.scripts.single.toJson(), set.toJson());
 
     await expectLater(
-      client.sendScript(const IdiomSet(title: 'Empty', idioms: [Idiom(phrase: '', meaning: 'x')]).toJson()),
+      client.sendScript(
+        const IdiomSet(
+          title: 'Empty',
+          idioms: [Idiom(phrase: '', meaning: 'x')],
+        ).toJson(),
+      ),
       throwsA(isA<LinkException>().having((e) => e.message, 'message', 'Idiom 1 has no phrase.')),
     );
     expect(pc.scripts, hasLength(1));
@@ -192,7 +198,12 @@ void main() {
     final pc = await _Pc.start();
     final client = LinkClient(await pairPc(pc.found, pc.pairing.code, 'Pixel'));
     addTearDown(client.close);
-    const set = IdiomSet(title: 'Teamwork', idioms: [Idiom(phrase: 'touch base', examples: ['Let’s touch base.'])]);
+    const set = IdiomSet(
+      title: 'Teamwork',
+      idioms: [
+        Idiom(phrase: 'touch base', examples: ['Let’s touch base.']),
+      ],
+    );
     expect(await client.sendScript(set.toJson(), lessonId: 'L9'), 'L9');
     expect(_Pc.editing, ['L9']);
   });

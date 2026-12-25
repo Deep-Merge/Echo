@@ -42,15 +42,7 @@ final sentenceGroupsProvider = StreamProvider.autoDispose<List<GroupSummary>>((r
         readsFrom: {db.sentenceGroups, db.savedSentences, db.lessons},
       )
       .watch()
-      .map((rows) => [
-            for (final r in rows)
-              GroupSummary(
-                id: r.read<String>('id'),
-                name: r.read<String>('name'),
-                count: r.read<int>('n'),
-                practisedAt: r.readNullable<DateTime>('practised'),
-              ),
-          ]);
+      .map((rows) => [for (final r in rows) GroupSummary(id: r.read<String>('id'), name: r.read<String>('name'), count: r.read<int>('n'), practisedAt: r.readNullable<DateTime>('practised'))]);
 });
 
 /// A sentence saved in a group, with the lesson it came from.
@@ -73,15 +65,11 @@ final groupSentencesProvider = StreamProvider.autoDispose.family<List<SavedSente
         readsFrom: {db.savedSentences, db.lessons},
       )
       .watch()
-      .map((rows) => [
-            for (final r in rows)
-              SavedSentenceView(
-                id: r.read<String>('id'),
-                text: r.read<String>('sentence_text'),
-                lessonId: r.read<String>('lesson_id'),
-                lessonTitle: r.read<String>('title'),
-              ),
-          ]);
+      .map(
+        (rows) => [
+          for (final r in rows) SavedSentenceView(id: r.read<String>('id'), text: r.read<String>('sentence_text'), lessonId: r.read<String>('lesson_id'), lessonTitle: r.read<String>('title')),
+        ],
+      );
 });
 
 /// What lesson [lessonId] has saved: each saved row's group, sentence id and
@@ -101,16 +89,12 @@ Set<String> groupsHolding(List<SavedSentence> saves, String segmentId, String te
   };
 }
 
-
 Future<String> createGroup(EchoDatabase db, String name, {DateTime? now}) async {
   final id = _uuid.v4();
   final last = await (db.selectOnly(db.sentenceGroups)..addColumns([db.sentenceGroups.ordinal.max()])).getSingle();
-  await db.into(db.sentenceGroups).insert(SentenceGroupsCompanion.insert(
-        id: id,
-        name: name.trim(),
-        ordinal: Value((last.read(db.sentenceGroups.ordinal.max()) ?? -1) + 1),
-        createdAt: (now ?? DateTime.now()).toUtc(),
-      ));
+  await db
+      .into(db.sentenceGroups)
+      .insert(SentenceGroupsCompanion.insert(id: id, name: name.trim(), ordinal: Value((last.read(db.sentenceGroups.ordinal.max()) ?? -1) + 1), createdAt: (now ?? DateTime.now()).toUtc()));
   return id;
 }
 
@@ -136,31 +120,22 @@ Future<void> deleteGroup(EchoDatabase db, AppPaths paths, String groupId) async 
 
 /// Saves sentence [segmentId] of lesson [lessonId] into group [groupId];
 /// nothing happens when it is already there.
-Future<void> saveSentence(
-  EchoDatabase db, {
-  required String groupId,
-  required String lessonId,
-  required String segmentId,
-  required String text,
-  DateTime? now,
-}) async {
+Future<void> saveSentence(EchoDatabase db, {required String groupId, required String lessonId, required String segmentId, required String text, DateTime? now}) async {
   final saves = await (db.select(db.savedSentences)..where((s) => s.groupId.equals(groupId) & s.lessonId.equals(lessonId))).get();
   if (groupsHolding(saves, segmentId, text).isNotEmpty) return;
-  await db.into(db.savedSentences).insert(SavedSentencesCompanion.insert(
-        id: _uuid.v4(),
-        groupId: groupId,
-        lessonId: lessonId,
-        segmentId: segmentId,
-        sentenceText: text,
-        createdAt: (now ?? DateTime.now()).toUtc(),
-      ));
+  await db
+      .into(db.savedSentences)
+      .insert(SavedSentencesCompanion.insert(id: _uuid.v4(), groupId: groupId, lessonId: lessonId, segmentId: segmentId, sentenceText: text, createdAt: (now ?? DateTime.now()).toUtc()));
 }
 
 /// Takes sentence [segmentId] (or the same words) of lesson [lessonId] out of group [groupId].
 Future<void> unsaveSentence(EchoDatabase db, {required String groupId, required String lessonId, required String segmentId, required String text}) async {
   final saves = await (db.select(db.savedSentences)..where((s) => s.groupId.equals(groupId) & s.lessonId.equals(lessonId))).get();
   final key = sentenceKey(text);
-  final ids = [for (final s in saves) if (s.segmentId == segmentId || sentenceKey(s.sentenceText) == key) s.id];
+  final ids = [
+    for (final s in saves)
+      if (s.segmentId == segmentId || sentenceKey(s.sentenceText) == key) s.id,
+  ];
   await (db.delete(db.savedSentences)..where((s) => s.id.isIn(ids))).go();
 }
 

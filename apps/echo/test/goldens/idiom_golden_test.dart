@@ -11,14 +11,17 @@ import '../features/studio_test.dart' show pumpStudio;
 import '../support/golden_support.dart';
 
 /// A set being written: two idioms filled in, a third just started.
-final _draft = jsonEncode(const IdiomSet(title: 'Interview: teamwork', voice: 'af_heart', idioms: [
-  Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: [
-    'I just wanted to touch base and see if you had a chance to review the latest version.',
-    'Let’s touch base next week.',
-  ]),
-  Idiom(phrase: 'hit the ground running', meaning: 'start fast and well', examples: ['I’m ready to hit the ground running on day one.']),
-  Idiom(phrase: 'on the same page'),
-]).toJson());
+final _draft = jsonEncode(
+  const IdiomSet(
+    title: 'Interview: teamwork',
+    voice: 'af_heart',
+    idioms: [
+      Idiom(phrase: 'touch base', meaning: 'make brief contact', examples: ['I just wanted to touch base and see if you had a chance to review the latest version.', 'Let’s touch base next week.']),
+      Idiom(phrase: 'hit the ground running', meaning: 'start fast and well', examples: ['I’m ready to hit the ground running on day one.']),
+      Idiom(phrase: 'on the same page'),
+    ],
+  ).toJson(),
+);
 
 void main() {
   setUpAll(loadGoldenFonts);

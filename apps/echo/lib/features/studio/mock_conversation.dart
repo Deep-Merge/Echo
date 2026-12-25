@@ -11,6 +11,31 @@ import '../../practice/score.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
 
+/// The sentences of the turn holding sentence [i] (first, last): a turn of
+/// several sentences is voiced as one sentence of the lesson each.
+(int, int) turnSpan(StudioLesson lesson, int i) {
+  final s = lesson.sentences;
+  bool same(int a, int b) {
+    final x = s[a].turn, y = s[b].turn;
+    return x != null && y != null && x.turn == y.turn && (x.parts > 1 || y.parts > 1);
+  }
+
+  var a = i, b = i;
+  while (a > 0 && same(a - 1, i)) {
+    a--;
+  }
+  while (b + 1 < s.length && same(b + 1, i)) {
+    b++;
+  }
+  return (a, b);
+}
+
+/// What the turn holding sentence [i] says, all its sentences.
+String turnText(StudioLesson lesson, int i) {
+  final (a, b) = turnSpan(lesson, i);
+  return [for (var k = a; k <= b; k++) lesson.sentences[k].words.map((w) => w.text).join(' ')].join(' ');
+}
+
 /// Where a mock conversation is.
 enum ConversationStep {
   /// The other person is speaking.
@@ -144,7 +169,8 @@ class ConversationReport {
         share = content.matches.length / content.expected.length;
       }
       double? pace;
-      final words = lesson.sentences[i].words;
+      final (ta, tb) = turnSpan(lesson, i);
+      final words = [for (var k = ta; k <= tb; k++) ...lesson.sentences[k].words];
       final refUs = words.last.endUs - words.first.startUs;
       final heard = content == null || content.approximate ? words.length : content.heard.length;
       final spoke = a!.speechUs;
@@ -288,7 +314,6 @@ String _pct(double v) => '${(v * 100).round()}%';
 /// A prompt for any AI chat: the conversation as it went, for feedback on
 /// the words (Echo judges the sound, not the language).
 String mockConversationPrompt(StudioLesson lesson, MockConversation c) {
-  String text(int i) => lesson.sentences[i].words.map((w) => w.text).join(' ');
   final b = StringBuffer()
     ..writeln(
       'I am practising spoken American English. I just did a mock conversation ("${lesson.title}") as a role-play: '
@@ -304,16 +329,16 @@ String mockConversationPrompt(StudioLesson lesson, MockConversation c) {
     ..writeln()
     ..writeln('---');
   final last = c.lines.isEmpty ? -1 : c.lines.last;
-  for (var i = 0; i < lesson.sentences.length; i++) {
+  for (var i = 0; i < lesson.sentences.length; i = turnSpan(lesson, i).$2 + 1) {
     final s = lesson.sentences[i];
     if (!s.mine) {
       if (i > last && c.answers.isEmpty) continue;
-      b.writeln('${s.turn?.name.isNotEmpty == true ? s.turn!.name : 'Them'}: ${text(i)}');
+      b.writeln('${s.turn?.name.isNotEmpty == true ? s.turn!.name : 'Them'}: ${turnText(lesson, i)}');
       continue;
     }
     final a = c.answers[i];
     b
-      ..writeln('Me (prepared): ${text(i)}')
+      ..writeln('Me (prepared): ${turnText(lesson, i)}')
       ..writeln('Me (said): ${a == null || a.missed ? '(no answer)' : a.heardText ?? '(not transcribed)'}');
   }
   b.writeln('---');

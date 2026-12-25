@@ -36,55 +36,79 @@ class TurnHeading extends StatelessWidget {
       );
     }
 
-    final cue = lesson.cueOf(state.sentence);
+    // A later sentence of a long answer: still under the line it answers.
+    final turnRange = lesson.turnOf(state.sentence) ?? (state.sentence, state.sentence);
+    final cue = lesson.cueOf(turnRange.$1);
     final mine = lesson.myLines.indexOf(state.sentence);
+    final where = !lesson.longAnswers
+        ? 'YOUR LINE ${mine + 1} OF ${lesson.myLines.length}'
+        : [
+            'YOUR ANSWER ${lesson.myTurns.indexOf(turnRange) + 1} OF ${lesson.myTurns.length}',
+            if (turnRange.$2 > turnRange.$1) 'SENTENCE ${state.sentence - turnRange.$1 + 1} OF ${turnRange.$2 - turnRange.$1 + 1}',
+          ].join('  ·  ');
     final asked = cue == null ? null : [for (var k = cue.$1; k <= cue.$2; k++) lesson.sentences[k].text].join(' ');
     final who = cue == null ? null : lesson.sentences[cue.$2].turn?.name;
     return Padding(
       padding: EdgeInsets.only(bottom: gap),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (asked != null) ...[
-          Semantics(
-            container: true,
-            label: '$who says: $asked',
-            child: Container(
-              padding: EdgeInsets.fromLTRB(compact ? Space.x3 : Space.x4, Space.x2, Space.x2, Space.x2),
-              decoration: BoxDecoration(
-                color: p.surface1,
-                borderRadius: Radii.card,
-                border: Border(left: BorderSide(color: p.lineStrong, width: 3)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (asked != null) ...[
+            Semantics(
+              container: true,
+              label: '$who says: $asked',
+              child: Container(
+                padding: EdgeInsets.fromLTRB(compact ? Space.x3 : Space.x4, Space.x2, Space.x2, Space.x2),
+                decoration: BoxDecoration(
+                  color: p.surface1,
+                  borderRadius: Radii.card,
+                  border: Border(left: BorderSide(color: p.lineStrong, width: 3)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(who!.toUpperCase(), style: eyebrow),
+                          const SizedBox(height: 2),
+                          Text(asked, style: (compact ? echo.text.caption.copyWith(fontSize: 13) : echo.text.body).copyWith(color: p.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    EchoIconButton(icon: LucideIcons.volume2, tooltip: 'Hear $who', size: compact ? 36 : 32, iconSize: 16, onPressed: state.busy ? null : controller.hearCue),
+                  ],
+                ),
               ),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(who!.toUpperCase(), style: eyebrow),
-                    const SizedBox(height: 2),
-                    Text(asked, style: (compact ? echo.text.caption.copyWith(fontSize: 13) : echo.text.body).copyWith(color: p.textSecondary)),
-                  ]),
-                ),
-                EchoIconButton(
-                  icon: LucideIcons.volume2,
-                  tooltip: 'Hear $who',
-                  size: compact ? 36 : 32,
-                  iconSize: 16,
-                  onPressed: state.busy ? null : controller.hearCue,
-                ),
-              ]),
             ),
+            SizedBox(height: gap),
+          ],
+          Wrap(
+            spacing: Space.x3,
+            runSpacing: Space.x1,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(where, style: eyebrow),
+              for (final i in turn.idioms)
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: i.phrase,
+                        style: echo.text.label.copyWith(color: p.reference, fontSize: compact ? 13 : null),
+                      ),
+                      if (i.meaning.isNotEmpty)
+                        TextSpan(
+                          text: '  ${i.meaning}',
+                          style: echo.text.caption.copyWith(color: p.textSecondary),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-          SizedBox(height: gap),
         ],
-        Wrap(spacing: Space.x3, runSpacing: Space.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('YOUR LINE ${mine + 1} OF ${lesson.myLines.length}', style: eyebrow),
-          for (final i in turn.idioms)
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(text: i.phrase, style: echo.text.label.copyWith(color: p.reference, fontSize: compact ? 13 : null)),
-                if (i.meaning.isNotEmpty) TextSpan(text: '  ${i.meaning}', style: echo.text.caption.copyWith(color: p.textSecondary)),
-              ]),
-            ),
-        ]),
-      ]),
+      ),
     );
   }
 }

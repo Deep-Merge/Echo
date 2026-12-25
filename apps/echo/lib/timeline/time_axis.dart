@@ -5,12 +5,7 @@
 /// used for words, curves, loops, selections and the playback cursor so they
 /// can never drift apart.
 class TimeAxis {
-  const TimeAxis({
-    required this.startUs,
-    required this.endUs,
-    required this.left,
-    required this.width,
-  }) : assert(endUs > startUs, 'A row must span a positive interval.');
+  const TimeAxis({required this.startUs, required this.endUs, required this.left, required this.width}) : assert(endUs > startUs, 'A row must span a positive interval.');
 
   final int startUs;
   final int endUs;

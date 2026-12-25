@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import wave
 from pathlib import Path
 from typing import Any, Callable
@@ -40,9 +41,13 @@ LINE_GAP_S = 0.75
 GROUP_GAP_S = 1.3
 # Between the turns of a conversation: a reply, not a new topic.
 TURN_GAP_S = 0.8
+# Between the sentences of one turn: the same person going on.
+PART_GAP_S = 0.4
+# A sentence shorter than this ("Sure.", "Absolutely!") joins the next one.
+MIN_PART_WORDS = 3
 MAX_SPEAKERS = 4
 
-MAX_LINES = 80
+MAX_LINES = 120
 MAX_LINE_CHARS = 300
 # Speaking level of every line (RMS of its louder half), so lines match.
 TARGET_RMS = 0.08
@@ -61,6 +66,43 @@ def script_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
         if not any(c.isalpha() for c in line["text"]):
             raise WorkerError(ErrorCode.BAD_REQUEST, f"“{line['text']}” has no words to speak.")
     return lines
+
+
+_ABBREVIATIONS = {"mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "e.g", "i.e", "inc", "ltd", "co", "no", "approx"}
+_SENTENCE_END = re.compile(r"[.!?]+[\"”’)]*(?=\s+[\"“‘(]?[A-Z0-9])")
+
+
+def split_turn(text: str) -> list[str]:
+    """A turn's sentences, each practised on its own. A very short one
+    ("Sure.") stays with the sentence after it; abbreviations and initials
+    ("Dr. Lee", "J. Smith") don't end a sentence."""
+    text = " ".join(text.split())
+    cuts: list[int] = []
+    for m in _SENTENCE_END.finditer(text):
+        before = text[: m.start()].split()
+        last = before[-1].lower().rstrip(".") if before else ""
+        if text[m.start()] == "." and (last in _ABBREVIATIONS or (len(last) == 1 and last.isalpha())):
+            continue
+        cuts.append(m.end())
+    pieces = [p.strip() for p in (text[a:b] for a, b in zip([0, *cuts], [*cuts, len(text)])) if p.strip()]
+    merged: list[str] = []
+    carry = ""
+    for p in pieces:
+        p = f"{carry} {p}".strip() if carry else p
+        if len(p.split()) < MIN_PART_WORDS and p is not pieces[-1]:
+            carry = p
+            continue
+        carry = ""
+        merged.append(p)
+    if carry:
+        if merged:
+            merged[-1] = f"{merged[-1]} {carry}"
+        else:
+            merged.append(carry)
+    # A short last sentence joins the one before it.
+    if len(merged) > 1 and len(merged[-1].split()) < MIN_PART_WORDS:
+        merged[-2:] = [f"{merged[-2]} {merged[-1]}"]
+    return merged or [text]
 
 
 def _conversation_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
@@ -87,16 +129,23 @@ def _conversation_lines(script: dict[str, Any]) -> list[dict[str, Any]]:
             raise WorkerError(ErrorCode.BAD_REQUEST, f"Line {k + 1} is empty.", "Write what is said, or remove the line.")
         who = speakers[i]
         name = " ".join(str(who.get("name") or f"Speaker {i + 1}").split())
-        lines.append(
-            {
-                "text": text,
-                "voice": who["voice"],
-                "speaker": i,
-                "group": k,
-                "gap": TURN_GAP_S,
-                "note": {"kind": "turn", "turn": k, "speaker": i, "name": name, "me": bool(who.get("me"))},
-            }
-        )
+        # A turn of several sentences: each its own sentence of the lesson,
+        # all of them this turn.
+        parts = split_turn(text)
+        for j, part in enumerate(parts):
+            note = {"kind": "turn", "turn": k, "speaker": i, "name": name, "me": bool(who.get("me"))}
+            if len(parts) > 1:
+                note |= {"part": j, "parts": len(parts)}
+            lines.append(
+                {
+                    "text": part,
+                    "voice": who["voice"],
+                    "speaker": i,
+                    "group": k,
+                    "gap": TURN_GAP_S if j == 0 else PART_GAP_S,
+                    "note": note,
+                }
+            )
     return lines
 
 

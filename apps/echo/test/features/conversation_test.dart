@@ -38,8 +38,8 @@ Interviewer: And what would you say is your biggest strength?
 You: I'd say I'm someone who's always willing to go the extra mile, especially when it comes to solving problems for clients.''';
 
 /// A conversation being written, as its draft is kept.
-final conversationDraft = jsonEncode(conversationFrom(
-  (
+final conversationDraft = jsonEncode(
+  conversationFrom((
     turns: parseConversation(userScript).turns,
     idioms: const [
       Idiom(phrase: 'touch base', meaning: 'check in briefly'),
@@ -48,29 +48,24 @@ final conversationDraft = jsonEncode(conversationFrom(
       Idiom(phrase: 'play it by ear', meaning: 'decide as things happen'),
       Idiom(phrase: 'go the extra mile', meaning: 'do more than expected'),
     ],
-  ),
-  title: 'Interview: how I work',
-).toJson());
+  ), title: 'Interview: how I work').toJson(),
+);
 
-Future<void> pumpConversation(
-  WidgetTester tester, {
-  Size size = const Size(1440, 900),
-  String theme = 'dark',
-  Map<String, Object> prefs = const {},
-  List<Override> extra = const [],
-}) async {
+Future<void> pumpConversation(WidgetTester tester, {Size size = const Size(1440, 900), String theme = 'dark', Map<String, Object> prefs = const {}, List<Override> extra = const []}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = TestData();
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      ...await appOverrides(data, theme: theme, prefs: prefs),
-      jobRunnerProvider.overrideWith(_Runner.new),
-      ...extra,
-    ],
-    child: const EchoApp(initialLocation: conversationPath),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...await appOverrides(data, theme: theme, prefs: prefs),
+        jobRunnerProvider.overrideWith(_Runner.new),
+        ...extra,
+      ],
+      child: const EchoApp(initialLocation: conversationPath),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -82,7 +77,7 @@ void main() {
 
   testWidgets('paste a conversation: the names become people, You is the learner', (tester) async {
     await pumpConversation(tester);
-    await tester.enterText(_field('Conversation, one line per turn'), userScript);
+    await tester.enterText(_field('Conversation, one line per turn (an answer can have several sentences)'), userScript);
     await tester.enterText(_field('Idioms, one per line'), 'touch base = check in briefly\nbreak the ice = start talking');
     await tester.pumpAndSettle();
     expect(find.text('8 lines · 4 yours'), findsOneWidget);

@@ -21,16 +21,7 @@ class TimedPart {
 
 @immutable
 class EditWord {
-  const EditWord({
-    required this.text,
-    required this.startUs,
-    required this.endUs,
-    this.confidence,
-    this.uncertain = false,
-    this.detail = const {},
-    this.syllables = const [],
-    this.phones = const [],
-  });
+  const EditWord({required this.text, required this.startUs, required this.endUs, this.confidence, this.uncertain = false, this.detail = const {}, this.syllables = const [], this.phones = const []});
 
   final String text;
   final int startUs;
@@ -44,9 +35,9 @@ class EditWord {
   EditWord copyWith({int? startUs, int? endUs, bool? uncertain}) {
     final a = startUs ?? this.startUs, b = endUs ?? this.endUs;
     List<TimedPart> clip(List<TimedPart> parts) => [
-          for (final p in parts)
-            if (p.endUs > a && p.startUs < b) TimedPart(p.text, math.max(a, p.startUs), math.min(b, p.endUs), stress: p.stress),
-        ];
+      for (final p in parts)
+        if (p.endUs > a && p.startUs < b) TimedPart(p.text, math.max(a, p.startUs), math.min(b, p.endUs), stress: p.stress),
+    ];
     final retimed = startUs != null || endUs != null;
     return EditWord(
       text: text,
@@ -69,19 +60,9 @@ class EditWord {
       endUs: math.max(us(w['end']), us(w['start']) + 1000),
       confidence: (w['asr_probability'] as num?)?.toDouble(),
       uncertain: w['uncertain'] == true,
-      detail: {
-        'asr': w['asr_probability'],
-        'align': w['align_score'],
-        'known': w['known'],
-        'aligned': w['aligned'],
-      },
-      syllables: [
-        for (final s in (w['syllables'] as List? ?? const []).cast<Map<String, dynamic>>())
-          TimedPart(s['phones'] as String, us(s['start']), us(s['end']), stress: s['stress'] as int?),
-      ],
-      phones: [
-        for (final p in (w['phones'] as List? ?? const []).cast<Map<String, dynamic>>()) TimedPart(p['phone'] as String, us(p['start']), us(p['end'])),
-      ],
+      detail: {'asr': w['asr_probability'], 'align': w['align_score'], 'known': w['known'], 'aligned': w['aligned']},
+      syllables: [for (final s in (w['syllables'] as List? ?? const []).cast<Map<String, dynamic>>()) TimedPart(s['phones'] as String, us(s['start']), us(s['end']), stress: s['stress'] as int?)],
+      phones: [for (final p in (w['phones'] as List? ?? const []).cast<Map<String, dynamic>>()) TimedPart(p['phone'] as String, us(p['start']), us(p['end']))],
     );
   }
 }
@@ -89,8 +70,7 @@ class EditWord {
 /// A sentence: thought groups of words, spoken by one speaker.
 @immutable
 class EditSentence {
-  EditSentence({required this.groups, this.speakerId, this.speakerConfidence, this.pendingText, this.detailJson})
-      : assert(groups.isNotEmpty && groups.every((g) => g.isNotEmpty));
+  EditSentence({required this.groups, this.speakerId, this.speakerConfidence, this.pendingText, this.detailJson}) : assert(groups.isNotEmpty && groups.every((g) => g.isNotEmpty));
 
   final List<List<EditWord>> groups;
   final String? speakerId;
@@ -112,12 +92,12 @@ class EditSentence {
   bool get uncertain => pendingText == null && words.any((w) => w.uncertain);
 
   EditSentence copyWith({List<List<EditWord>>? groups, String? speakerId, Object? pendingText = _keep}) => EditSentence(
-        groups: groups ?? this.groups,
-        speakerId: speakerId ?? this.speakerId,
-        speakerConfidence: speakerConfidence,
-        pendingText: identical(pendingText, _keep) ? this.pendingText : pendingText as String?,
-        detailJson: detailJson,
-      );
+    groups: groups ?? this.groups,
+    speakerId: speakerId ?? this.speakerId,
+    speakerConfidence: speakerConfidence,
+    pendingText: identical(pendingText, _keep) ? this.pendingText : pendingText as String?,
+    detailJson: detailJson,
+  );
 }
 
 const _keep = Object();
@@ -137,8 +117,7 @@ class LessonDocument {
   bool get hasPendingText => sentences.any((s) => s.pendingText != null);
   String get spokenText => sentences.map((s) => s.text).join(' ');
 
-  LessonDocument _with(List<EditSentence> sentences, {Map<String, String>? labels}) =>
-      LessonDocument(sentences: List.unmodifiable(sentences), speakerLabels: labels ?? speakerLabels);
+  LessonDocument _with(List<EditSentence> sentences, {Map<String, String>? labels}) => LessonDocument(sentences: List.unmodifiable(sentences), speakerLabels: labels ?? speakerLabels);
 
   LessonDocument _replace(int s, EditSentence sentence) => _with([...sentences]..[s] = sentence);
 
@@ -155,12 +134,19 @@ class LessonDocument {
   LessonDocument mergeWithNext(int s, int g) {
     final sent = sentences[s];
     if (g + 1 < sent.groups.length) {
-      final groups = [...sent.groups]..replaceRange(g, g + 2, [[...sent.groups[g], ...sent.groups[g + 1]]]);
+      final groups = [...sent.groups]
+        ..replaceRange(g, g + 2, [
+          [...sent.groups[g], ...sent.groups[g + 1]],
+        ]);
       return _replace(s, sent.copyWith(groups: groups));
     }
     if (s + 1 >= sentences.length || sent.pendingText != null || sentences[s + 1].pendingText != null) return this;
     final next = sentences[s + 1];
-    final groups = [...sent.groups.take(sent.groups.length - 1), [...sent.groups.last, ...next.groups.first], ...next.groups.skip(1)];
+    final groups = [
+      ...sent.groups.take(sent.groups.length - 1),
+      [...sent.groups.last, ...next.groups.first],
+      ...next.groups.skip(1),
+    ];
     return _with([...sentences]..replaceRange(s, s + 2, [sent.copyWith(groups: groups)]));
   }
 
@@ -178,11 +164,7 @@ class LessonDocument {
   LessonDocument splitSentence(int s, int g) {
     final sent = sentences[s];
     if (g <= 0 || g >= sent.groups.length || sent.pendingText != null) return this;
-    return _with([...sentences]
-      ..replaceRange(s, s + 1, [
-        sent.copyWith(groups: sent.groups.sublist(0, g)),
-        sent.copyWith(groups: sent.groups.sublist(g)),
-      ]));
+    return _with([...sentences]..replaceRange(s, s + 1, [sent.copyWith(groups: sent.groups.sublist(0, g)), sent.copyWith(groups: sent.groups.sublist(g))]));
   }
 
   /// Appends sentence [s]+1 to [s], keeping its groups.
@@ -190,7 +172,11 @@ class LessonDocument {
     if (s + 1 >= sentences.length) return this;
     final a = sentences[s], b = sentences[s + 1];
     if (a.pendingText != null || b.pendingText != null) return this;
-    return _with([...sentences]..replaceRange(s, s + 2, [a.copyWith(groups: [...a.groups, ...b.groups])]));
+    return _with(
+      [...sentences]..replaceRange(s, s + 2, [
+        a.copyWith(groups: [...a.groups, ...b.groups]),
+      ]),
+    );
   }
 
   /// Moves the start of sentence [s] to [tUs]: words that end before it are
@@ -210,7 +196,12 @@ class LessonDocument {
       if (words.isNotEmpty) keep.add(words);
     }
     if (keep.isEmpty) return this;
-    final extended = t < sent.startUs ? [[keep.first.first.copyWith(startUs: t), ...keep.first.skip(1)], ...keep.skip(1)] : keep;
+    final extended = t < sent.startUs
+        ? [
+            [keep.first.first.copyWith(startUs: t), ...keep.first.skip(1)],
+            ...keep.skip(1),
+          ]
+        : keep;
     return _replace(s, sent.copyWith(groups: extended));
   }
 
@@ -230,7 +221,12 @@ class LessonDocument {
     }
     if (keep.isEmpty) return this;
     final last = keep.last;
-    final extended = t > sent.endUs ? [...keep.take(keep.length - 1), [...last.take(last.length - 1), last.last.copyWith(endUs: t)]] : keep;
+    final extended = t > sent.endUs
+        ? [
+            ...keep.take(keep.length - 1),
+            [...last.take(last.length - 1), last.last.copyWith(endUs: t)],
+          ]
+        : keep;
     return _replace(s, sent.copyWith(groups: extended));
   }
 
@@ -238,7 +234,9 @@ class LessonDocument {
   LessonDocument removeWord(int s, int g, int w) {
     final sent = sentences[s];
     if (sent.pendingText != null) return this;
-    final groups = [for (final x in sent.groups) [...x]];
+    final groups = [
+      for (final x in sent.groups) [...x],
+    ];
     groups[g].removeAt(w);
     groups.removeWhere((x) => x.isEmpty);
     if (groups.isEmpty) return removeSentence(s);
@@ -262,14 +260,21 @@ class LessonDocument {
   /// The learner confirmed a flagged word.
   LessonDocument markChecked(int s, int g, int w) {
     final sent = sentences[s];
-    final groups = [for (final x in sent.groups) [...x]];
+    final groups = [
+      for (final x in sent.groups) [...x],
+    ];
     groups[g][w] = groups[g][w].copyWith(uncertain: false);
     return _replace(s, sent.copyWith(groups: groups));
   }
 
   LessonDocument markAllChecked() => _with([
-        for (final s in sentences) s.copyWith(groups: [for (final g in s.groups) [for (final w in g) w.uncertain ? w.copyWith(uncertain: false) : w]]),
-      ]);
+    for (final s in sentences)
+      s.copyWith(
+        groups: [
+          for (final g in s.groups) [for (final w in g) w.uncertain ? w.copyWith(uncertain: false) : w],
+        ],
+      ),
+  ]);
 
   /// Replaces sentence [s]'s words with freshly aligned ones (from the
   /// worker), keeping the old thought-group boundaries where they fall.
@@ -318,7 +323,10 @@ Future<LessonDocument> loadLessonDocument(EchoDatabase db, String revisionId) as
   for (final list in children.values) {
     list.sort((a, b) => a.ordinal.compareTo(b.ordinal));
   }
-  List<Segment> kids(String id, String type) => [for (final c in children[id] ?? const <Segment>[]) if (c.type == type) c];
+  List<Segment> kids(String id, String type) => [
+    for (final c in children[id] ?? const <Segment>[])
+      if (c.type == type) c,
+  ];
 
   EditWord word(Segment w) {
     final detail = w.detailJson == null ? <String, dynamic>{} : (jsonDecode(w.detailJson!) as Map).cast<String, dynamic>();
@@ -334,7 +342,10 @@ Future<LessonDocument> loadLessonDocument(EchoDatabase db, String revisionId) as
     );
   }
 
-  final sentenceRows = [for (final r in children[null] ?? const <Segment>[]) if (r.type == 'sentence') r];
+  final sentenceRows = [
+    for (final r in children[null] ?? const <Segment>[])
+      if (r.type == 'sentence') r,
+  ];
   final sentences = <EditSentence>[];
   for (final s in sentenceRows) {
     final groups = [
@@ -347,20 +358,17 @@ Future<LessonDocument> loadLessonDocument(EchoDatabase db, String revisionId) as
   final used = sentences.map((s) => s.speakerId).toSet();
   return LessonDocument(
     sentences: List.unmodifiable(sentences),
-    speakerLabels: {for (final sp in speakers) if (used.contains(sp.id)) sp.id: sp.label},
+    speakerLabels: {
+      for (final sp in speakers)
+        if (used.contains(sp.id)) sp.id: sp.label,
+    },
   );
 }
 
 /// Saves [doc] as a new revision of [lessonId], based on [baseRevisionId]
 /// (same media), and makes it active. Earlier revisions stay for history.
 /// Sentences with pending text must be re-timed before saving.
-Future<String> saveLessonDocument(
-  EchoDatabase db, {
-  required String lessonId,
-  required String baseRevisionId,
-  required LessonDocument doc,
-  DateTime? now,
-}) async {
+Future<String> saveLessonDocument(EchoDatabase db, {required String lessonId, required String baseRevisionId, required LessonDocument doc, DateTime? now}) async {
   if (doc.hasPendingText) throw StateError('Re-time retyped sentences before saving.');
   final base = await (db.select(db.revisions)..where((r) => r.id.equals(baseRevisionId))).getSingle();
   final revisionId = _uuid.v4();
@@ -368,21 +376,22 @@ Future<String> saveLessonDocument(
     for (final e in doc.speakerLabels.entries) {
       await (db.update(db.speakers)..where((s) => s.id.equals(e.key))).write(SpeakersCompanion(label: Value(e.value)));
     }
-    await db.into(db.revisions).insert(RevisionsCompanion.insert(
-          id: revisionId,
-          lessonId: lessonId,
-          originalText: Value(base.originalText),
-          spokenText: Value(doc.spokenText),
-          mediaId: Value(base.mediaId),
-          voice: Value(base.voice),
-          pipelineVersion: base.pipelineVersion.endsWith('+edit') ? base.pipelineVersion : '${base.pipelineVersion}+edit',
-          createdAt: (now ?? DateTime.now()).toUtc(),
-        ));
+    await db
+        .into(db.revisions)
+        .insert(
+          RevisionsCompanion.insert(
+            id: revisionId,
+            lessonId: lessonId,
+            originalText: Value(base.originalText),
+            spokenText: Value(doc.spokenText),
+            mediaId: Value(base.mediaId),
+            voice: Value(base.voice),
+            pipelineVersion: base.pipelineVersion.endsWith('+edit') ? base.pipelineVersion : '${base.pipelineVersion}+edit',
+            createdAt: (now ?? DateTime.now()).toUtc(),
+          ),
+        );
     await db.batch((b) => b.insertAll(db.segments, documentRows(doc, revisionId)));
-    await (db.update(db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(
-      activeRevisionId: Value(revisionId),
-      status: Value(doc.uncertainCount > 0 ? 'needs_review' : 'ready'),
-    ));
+    await (db.update(db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(activeRevisionId: Value(revisionId), status: Value(doc.uncertainCount > 0 ? 'needs_review' : 'ready')));
   });
   return revisionId;
 }
@@ -395,73 +404,83 @@ List<SegmentsCompanion> documentRows(LessonDocument doc, String revisionId) {
   for (var k = 0; k < doc.sentences.length; k++) {
     final s = doc.sentences[k];
     final sentenceId = _uuid.v4();
-    rows.add(SegmentsCompanion.insert(
-      id: sentenceId,
-      revisionId: revisionId,
-      type: 'sentence',
-      speakerId: Value(s.speakerId),
-      ordinal: k,
-      startUs: s.startUs,
-      endUs: math.max(s.endUs, s.startUs + 1000),
-      segmentText: Value(s.text),
-      confidence: Value(s.speakerConfidence),
-      uncertain: Value(s.uncertain),
-      detailJson: Value(s.detailJson),
-    ));
+    rows.add(
+      SegmentsCompanion.insert(
+        id: sentenceId,
+        revisionId: revisionId,
+        type: 'sentence',
+        speakerId: Value(s.speakerId),
+        ordinal: k,
+        startUs: s.startUs,
+        endUs: math.max(s.endUs, s.startUs + 1000),
+        segmentText: Value(s.text),
+        confidence: Value(s.speakerConfidence),
+        uncertain: Value(s.uncertain),
+        detailJson: Value(s.detailJson),
+      ),
+    );
     for (final g in s.groups) {
       final groupId = _uuid.v4();
-      rows.add(SegmentsCompanion.insert(
-        id: groupId,
-        revisionId: revisionId,
-        parentId: Value(sentenceId),
-        type: 'group',
-        speakerId: Value(s.speakerId),
-        ordinal: groupOrdinal++,
-        startUs: g.first.startUs,
-        endUs: math.max(g.last.endUs, g.first.startUs + 1000),
-        segmentText: Value(g.map((w) => w.text).join(' ')),
-        uncertain: Value(g.any((w) => w.uncertain)),
-      ));
+      rows.add(
+        SegmentsCompanion.insert(
+          id: groupId,
+          revisionId: revisionId,
+          parentId: Value(sentenceId),
+          type: 'group',
+          speakerId: Value(s.speakerId),
+          ordinal: groupOrdinal++,
+          startUs: g.first.startUs,
+          endUs: math.max(g.last.endUs, g.first.startUs + 1000),
+          segmentText: Value(g.map((w) => w.text).join(' ')),
+          uncertain: Value(g.any((w) => w.uncertain)),
+        ),
+      );
       for (final w in g) {
         final wordId = _uuid.v4();
-        rows.add(SegmentsCompanion.insert(
-          id: wordId,
-          revisionId: revisionId,
-          parentId: Value(groupId),
-          type: 'word',
-          speakerId: Value(s.speakerId),
-          ordinal: wordOrdinal++,
-          startUs: w.startUs,
-          endUs: math.max(w.endUs, w.startUs + 1000),
-          segmentText: Value(w.text),
-          confidence: Value(w.confidence),
-          uncertain: Value(w.uncertain),
-          detailJson: Value(jsonEncode(w.detail)),
-        ));
-        for (final (j, y) in w.syllables.indexed) {
-          rows.add(SegmentsCompanion.insert(
-            id: _uuid.v4(),
+        rows.add(
+          SegmentsCompanion.insert(
+            id: wordId,
             revisionId: revisionId,
-            parentId: Value(wordId),
-            type: 'syllable',
-            ordinal: j,
-            startUs: y.startUs,
-            endUs: math.max(y.endUs, y.startUs + 1000),
-            segmentText: Value(y.text),
-            dictStress: Value(y.stress),
-          ));
+            parentId: Value(groupId),
+            type: 'word',
+            speakerId: Value(s.speakerId),
+            ordinal: wordOrdinal++,
+            startUs: w.startUs,
+            endUs: math.max(w.endUs, w.startUs + 1000),
+            segmentText: Value(w.text),
+            confidence: Value(w.confidence),
+            uncertain: Value(w.uncertain),
+            detailJson: Value(jsonEncode(w.detail)),
+          ),
+        );
+        for (final (j, y) in w.syllables.indexed) {
+          rows.add(
+            SegmentsCompanion.insert(
+              id: _uuid.v4(),
+              revisionId: revisionId,
+              parentId: Value(wordId),
+              type: 'syllable',
+              ordinal: j,
+              startUs: y.startUs,
+              endUs: math.max(y.endUs, y.startUs + 1000),
+              segmentText: Value(y.text),
+              dictStress: Value(y.stress),
+            ),
+          );
         }
         for (final (j, p) in w.phones.indexed) {
-          rows.add(SegmentsCompanion.insert(
-            id: _uuid.v4(),
-            revisionId: revisionId,
-            parentId: Value(wordId),
-            type: 'phone',
-            ordinal: j,
-            startUs: p.startUs,
-            endUs: math.max(p.endUs, p.startUs + 1000),
-            segmentText: Value(p.text),
-          ));
+          rows.add(
+            SegmentsCompanion.insert(
+              id: _uuid.v4(),
+              revisionId: revisionId,
+              parentId: Value(wordId),
+              type: 'phone',
+              ordinal: j,
+              startUs: p.startUs,
+              endUs: math.max(p.endUs, p.startUs + 1000),
+              segmentText: Value(p.text),
+            ),
+          );
         }
       }
     }
@@ -482,15 +501,17 @@ class RevisionInfo {
 
 Future<List<RevisionInfo>> listRevisions(EchoDatabase db, String lessonId) async {
   final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingle();
-  final rows = await db.customSelect(
-    '''
+  final rows = await db
+      .customSelect(
+        '''
     SELECT r.id, r.created_at, r.pipeline_version,
            (SELECT COUNT(*) FROM segments s WHERE s.revision_id = r.id AND s.type = 'sentence') AS n
     FROM revisions r WHERE r.lesson_id = ? ORDER BY r.created_at DESC
     ''',
-    variables: [Variable.withString(lessonId)],
-    readsFrom: {db.revisions, db.segments},
-  ).get();
+        variables: [Variable.withString(lessonId)],
+        readsFrom: {db.revisions, db.segments},
+      )
+      .get();
   return [
     for (final r in rows)
       RevisionInfo(
@@ -506,8 +527,5 @@ Future<List<RevisionInfo>> listRevisions(EchoDatabase db, String lessonId) async
 /// Makes an older revision the active one again. Nothing is deleted.
 Future<void> restoreRevision(EchoDatabase db, String lessonId, String revisionId) async {
   final doc = await loadLessonDocument(db, revisionId);
-  await (db.update(db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(
-    activeRevisionId: Value(revisionId),
-    status: Value(doc.uncertainCount > 0 ? 'needs_review' : 'ready'),
-  ));
+  await (db.update(db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(activeRevisionId: Value(revisionId), status: Value(doc.uncertainCount > 0 ? 'needs_review' : 'ready')));
 }

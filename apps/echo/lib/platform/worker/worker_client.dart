@@ -8,8 +8,7 @@ import 'package:flutter/foundation.dart';
 class WorkerException implements Exception {
   const WorkerException(this.code, this.message, [this.hint]);
 
-  factory WorkerException.fromJson(Map<String, dynamic> j) =>
-      WorkerException(j['code'] as String? ?? 'internal', j['message'] as String? ?? 'Unknown error.', j['hint'] as String?);
+  factory WorkerException.fromJson(Map<String, dynamic> j) => WorkerException(j['code'] as String? ?? 'internal', j['message'] as String? ?? 'Unknown error.', j['hint'] as String?);
 
   /// Worker codes (protocol.py ErrorCode) plus client-side ones:
   /// worker_unavailable, worker_crashed.
@@ -141,15 +140,18 @@ class WorkerClient {
     final call = WorkerCall._('c${_nextId++}', this);
     _calls[call.id] = call;
     _idle?.cancel();
-    _ensureRunning().then((t) {
-      if (_calls.containsKey(call.id)) {
-        t.send(jsonEncode({'id': call.id, 'method': method, 'params': params}));
-      }
-    }, onError: (Object e) {
-      _calls.remove(call.id);
-      call._finish(error: e is WorkerException ? e : WorkerException('worker_unavailable', '$e'));
-      _scheduleIdle();
-    });
+    _ensureRunning().then(
+      (t) {
+        if (_calls.containsKey(call.id)) {
+          t.send(jsonEncode({'id': call.id, 'method': method, 'params': params}));
+        }
+      },
+      onError: (Object e) {
+        _calls.remove(call.id);
+        call._finish(error: e is WorkerException ? e : WorkerException('worker_unavailable', '$e'));
+        _scheduleIdle();
+      },
+    );
     return call;
   }
 
@@ -175,14 +177,10 @@ class WorkerClient {
     try {
       t = await _spawn();
     } catch (e) {
-      throw WorkerException('worker_unavailable', 'Echo couldn\'t start its speech worker: $e',
-          'Reinstall Echo, or check that the worker files are present.');
+      throw WorkerException('worker_unavailable', 'Echo couldn\'t start its speech worker: $e', 'Reinstall Echo, or check that the worker files are present.');
     }
     final ready = Completer<void>();
-    _sub = t.lines.listen(
-      (line) => _onLine(line, ready),
-      onDone: () => _onExit(t, ready),
-    );
+    _sub = t.lines.listen((line) => _onLine(line, ready), onDone: () => _onExit(t, ready));
     unawaited(t.exitCode.then((_) => _onExit(t, ready)));
     try {
       await ready.future.timeout(readyTimeout);
@@ -242,9 +240,7 @@ class WorkerClient {
     _calls.clear();
     for (final c in pending) {
       c._finish(
-        error: expected
-            ? const WorkerException('cancelled', 'Cancelled.')
-            : const WorkerException('worker_crashed', 'The speech worker stopped unexpectedly.', 'Echo will restart it; try again.'),
+        error: expected ? const WorkerException('cancelled', 'Cancelled.') : const WorkerException('worker_crashed', 'The speech worker stopped unexpectedly.', 'Echo will restart it; try again.'),
       );
     }
     _stopping = false;
@@ -255,7 +251,12 @@ class WorkerClient {
   void _cancel(String id) {
     final t = _transport;
     if (t != null && _calls.containsKey(id)) {
-      t.send(jsonEncode({'method': 'cancel', 'params': {'id': id}}));
+      t.send(
+        jsonEncode({
+          'method': 'cancel',
+          'params': {'id': id},
+        }),
+      );
     }
   }
 
@@ -275,10 +276,13 @@ class WorkerClient {
     try {
       t.send(jsonEncode({'method': 'shutdown'}));
     } catch (_) {}
-    await t.exitCode.timeout(const Duration(seconds: 5), onTimeout: () {
-      t.kill();
-      return -1;
-    });
+    await t.exitCode.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        t.kill();
+        return -1;
+      },
+    );
   }
 
   Future<void> dispose() async {

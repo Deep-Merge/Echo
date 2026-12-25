@@ -20,14 +20,13 @@ final shallWeStart = FakeTake(
   (t) => t >= 0.6 && t < 0.9
       ? 130
       : t >= 0.9 && t < 1.05
-          ? 125
-          : t >= 1.05 && t < 1.5
-              ? 120 + 30 * (t - 1.05) / 0.45
-              : 0,
+      ? 125
+      : t >= 1.05 && t < 1.5
+      ? 120 + 30 * (t - 1.05) / 0.45
+      : 0,
 );
 
-StudioState studio(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
+StudioState studio(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(EchoApp))).read(studioControllerProvider('L1'));
 
 void main() {
   setUpAll(loadGoldenFonts);
@@ -174,6 +173,48 @@ void main() {
     await settleRound(tester);
     expect(studio(tester).conversation!.done, isTrue);
     expect(find.text('THE WHOLE CONVERSATION'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a long answer: practised sentence by sentence, under the line it answers', (tester) async {
+    final (_, audio, _) = await pumpStudio(tester, longAnswer: true, take: shallWeStart);
+    expect(find.textContaining('Your answer 1 of 1 · sentence 1 of 2', findRichText: true), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(studio(tester).sentence, 2);
+    expect(find.textContaining('Your answer 1 of 1 · sentence 2 of 2', findRichText: true), findsOneWidget);
+    expect(find.text('YOUR ANSWER 1 OF 1  ·  SENTENCE 2 OF 2'), findsOneWidget);
+    expect(find.text('Good morning, everyone.'), findsOneWidget, reason: 'still under the line it answers');
+
+    await key(tester, LogicalKeyboardKey.enter);
+    await settleRound(tester);
+    expect(audio.plans.first.$1.single.startUs, greaterThan(3800000), reason: 'the second sentence follows my first, not their line');
+    await unmountApp(tester);
+  });
+
+  testWidgets('a long answer is one answer in the mock conversation', (tester) async {
+    final (data, audio, analyzed) = await pumpStudio(
+      tester,
+      longAnswer: true,
+      take: FakeTake(
+        [('Shall', 0.6, 0.9), ('we', 0.9, 1.05), ('start?', 1.05, 1.5), ('Let', 1.9, 2.0), ('us', 2.0, 2.1), ('begin', 2.1, 2.3), ('now.', 2.3, 2.5)],
+        (t) => t >= 0.6 && t < 2.5 ? 130 : 0,
+        durationUs: 3000000,
+      ),
+    );
+    await tester.tap(find.text('Mock conversation'));
+    await settleRound(tester);
+    expect(audio.captures, 1, reason: 'both sentences in one answer');
+    expect(analyzed.single.$2, 'Shall we start? Let us begin now.');
+    final c = studio(tester).conversation!;
+    expect(c.lines, [1]);
+    expect(c.answers[1]!.heardText, 'Shall we start? Let us begin now.');
+    expect(find.text('1 of 1 lines answered'), findsOneWidget);
+    expect(find.text('Shall we start? Let us begin now.'), findsNWidgets(2), reason: 'what I said, and my line');
+
+    final rows = await data.db.customSelect('SELECT mode, sentence_key FROM attempts').get();
+    expect(rows.single.read<String>('mode'), 'role_play');
+    expect(rows.single.readNullable<String>('sentence_key'), isNull, reason: 'the whole answer is no one sentence');
+    expect(studio(tester).takes, isEmpty);
     await unmountApp(tester);
   });
 

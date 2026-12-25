@@ -10,7 +10,9 @@ You: Well, I like to touch base with the team first, just to make sure we're all
 Interviewer: And how quickly do you adapt to new technologies?
 You: Pretty quickly, actually. It usually takes me a few days to get the hang of things.''';
 
-List<List<String>> _turns(PastedConversation c) => [for (final (who, said) in c.turns) [who, said]];
+List<List<String>> _turns(PastedConversation c) => [
+  for (final (who, said) in c.turns) [who, said],
+];
 
 void main() {
   group('a pasted conversation', () {
@@ -48,10 +50,15 @@ Let me know if you'd like another version!''';
         ['Interviewer', 'What brings you here?'],
         ['You', 'I want to hit the ground running on a bigger team.'],
       ], reason: 'the closing words after a blank line are not part of the last line');
-      expect([for (final i in c.idioms) [i.phrase, i.meaning]], [
-        ['hit the ground running', 'start fast and well'],
-        ['on the same page', 'agreeing on the plan'],
-      ]);
+      expect(
+        [
+          for (final i in c.idioms) [i.phrase, i.meaning],
+        ],
+        [
+          ['hit the ground running', 'start fast and well'],
+          ['on the same page', 'agreeing on the plan'],
+        ],
+      );
     });
 
     test('names in any case are one person; notes are not people', () {
@@ -75,10 +82,14 @@ Let me know if you'd like another version!''';
     test('without a "You", the second to speak is the learner; earlier choices are kept by name', () {
       final c = conversationFrom(parseConversation('Manager: Ready?\nAlex: Ready.'));
       expect(c.speakers.map((s) => s.me), [false, true]);
-      final chosen = Conversation(title: '', turns: const [], speakers: const [
-        ConversationSpeaker(name: 'manager', voice: 'am_fenrir', me: true),
-        ConversationSpeaker(name: 'Alex', voice: 'af_bella'),
-      ]);
+      final chosen = Conversation(
+        title: '',
+        turns: const [],
+        speakers: const [
+          ConversationSpeaker(name: 'manager', voice: 'am_fenrir', me: true),
+          ConversationSpeaker(name: 'Alex', voice: 'af_bella'),
+        ],
+      );
       final again = conversationFrom(parseConversation('Manager: Ready?\nAlex: Ready.'), previous: chosen);
       expect(again.speakers.map((s) => (s.voice, s.me)), [('am_fenrir', true), ('af_bella', false)]);
     });
@@ -97,7 +108,11 @@ Let me know if you'd like another version!''';
         ConversationTurn(speaker: 2, text: '  I touched base   with the team. '),
         ConversationTurn(speaker: 2, text: ' '),
       ],
-      idioms: const [Idiom(phrase: 'touch base', meaning: 'check in briefly'), Idiom(phrase: 'Touch base'), Idiom(phrase: 'go the extra mile')],
+      idioms: const [
+        Idiom(phrase: 'touch base', meaning: 'check in briefly'),
+        Idiom(phrase: 'Touch base'),
+        Idiom(phrase: 'go the extra mile'),
+      ],
     );
 
     test('tidied: blank lines and silent people dropped, idioms once', () {
@@ -115,8 +130,14 @@ Let me know if you'd like another version!''';
       expect(
         const Conversation(
           title: '',
-          speakers: [ConversationSpeaker(name: 'A', voice: 'af_heart'), ConversationSpeaker(name: 'B', voice: 'am_puck')],
-          turns: [ConversationTurn(speaker: 0, text: 'Hi.'), ConversationTurn(speaker: 1, text: 'Hello.')],
+          speakers: [
+            ConversationSpeaker(name: 'A', voice: 'af_heart'),
+            ConversationSpeaker(name: 'B', voice: 'am_puck'),
+          ],
+          turns: [
+            ConversationTurn(speaker: 0, text: 'Hi.'),
+            ConversationTurn(speaker: 1, text: 'Hello.'),
+          ],
         ).problem,
         'Choose which person is you.',
       );
@@ -131,14 +152,27 @@ Let me know if you'd like another version!''';
       final read = conversationFrom(parseConversation(t.toText()), previous: t, title: t.title);
       expect(read.turns, t.turns);
       expect(read.idioms, t.idioms);
-      expect(lessonScriptFromJson(const IdiomSet(title: 'x', idioms: [Idiom(phrase: 'a')]).toJson()), isA<IdiomSet>());
+      expect(
+        lessonScriptFromJson(
+          const IdiomSet(
+            title: 'x',
+            idioms: [Idiom(phrase: 'a')],
+          ).toJson(),
+        ),
+        isA<IdiomSet>(),
+      );
     });
   });
 
   test('the prompt names the people, asks for the idioms and shows the format', () {
     final c = conversationFrom(parseConversation(_typed));
     final withIdioms = conversationPrompt(
-      Conversation(title: '', speakers: c.speakers, turns: c.turns, idioms: const [Idiom(phrase: 'touch base', meaning: 'check in briefly')]),
+      Conversation(
+        title: '',
+        speakers: c.speakers,
+        turns: c.turns,
+        idioms: const [Idiom(phrase: 'touch base', meaning: 'check in briefly')],
+      ),
       situation: 'a design job interview',
       myLines: 6,
       about: 'senior designer',
@@ -154,6 +188,21 @@ Let me know if you'd like another version!''';
     final read = parseConversation(example);
     expect(read.turns, hasLength(4));
     expect(read.idioms, hasLength(3));
+
+    expect(withIdioms, contains('each answer 2 or 3 sentences'), reason: 'answers of a few sentences by default');
+    final long = conversationPrompt(
+      const Conversation(title: '', speakers: [], turns: []),
+      answers: AnswerLength.long,
+    );
+    expect(long, contains('each answer 3 to 5 sentences'));
+    expect(long, contains('all the sentences of an answer on its one line'));
+    expect(
+      conversationPrompt(
+        const Conversation(title: '', speakers: [], turns: []),
+        answers: AnswerLength.short,
+      ),
+      contains('each answer one sentence'),
+    );
 
     final choose = conversationPrompt(const Conversation(title: '', speakers: [], turns: []), idioms: 5);
     expect(choose, contains('Choose 5 common American English idioms'));

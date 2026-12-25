@@ -133,9 +133,7 @@ void main() {
     await createGroup(d.db, 'Idioms');
     await save(a, 'L1', 0);
     await d.db.into(d.db.lessons).insert(LessonsCompanion.insert(id: 'x', title: 'x', sourceType: 'audio', createdAt: DateTime.utc(2026), status: const Value('ready')));
-    final rows = await d.db
-        .customSelect('SELECT g.name, (SELECT COUNT(*) FROM saved_sentences s WHERE s.group_id = g.id) AS n FROM sentence_groups g ORDER BY g.ordinal')
-        .get();
+    final rows = await d.db.customSelect('SELECT g.name, (SELECT COUNT(*) FROM saved_sentences s WHERE s.group_id = g.id) AS n FROM sentence_groups g ORDER BY g.ordinal').get();
     expect(rows.map((r) => (r.read<String>('name'), r.read<int>('n'))), [('Sentences', 1), ('Idioms', 0)]);
   });
 }

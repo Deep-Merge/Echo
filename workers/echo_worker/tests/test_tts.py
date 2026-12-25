@@ -158,6 +158,48 @@ def test_a_conversation_speaks_each_turn_in_its_speakers_voice_without_the_names
 
 
 @pytest.mark.parametrize(
+    ("text", "sentences"),
+    [
+        ("Pretty quickly, actually. It usually takes me a few days to get the hang of things.",
+         ["Pretty quickly, actually.", "It usually takes me a few days to get the hang of things."]),
+        ("Sure. I led the redesign at my last job. We shipped it in March!",
+         ["Sure. I led the redesign at my last job.", "We shipped it in March!"]),
+        ("I worked with Dr. Lee and J. Smith on that. It went well.", ["I worked with Dr. Lee and J. Smith on that.", "It went well."]),
+        ("It cost $3.50 a user. That was fine by everyone.", ["It cost $3.50 a user.", "That was fine by everyone."]),
+        ("Really? Wow, that's great news.", ["Really? Wow, that's great news."]),
+        ("Yes.", ["Yes."]),
+    ],
+)
+def test_a_turn_is_split_into_its_sentences(text, sentences):
+    assert tts.split_turn(text) == sentences
+
+
+def test_an_answer_of_several_sentences_is_practised_sentence_by_sentence():
+    conversation = {
+        **CONVERSATION,
+        "turns": [
+            {"speaker": 0, "text": "Tell me about yourself."},
+            {"speaker": 1, "text": "I'm a product designer. I've worked in fintech for six years. Lately I've led a small team."},
+            {"speaker": 0, "text": "Great."},
+        ],
+    }
+    lines = tts.script_lines(conversation)
+    assert [l["text"] for l in lines] == [
+        "Tell me about yourself.",
+        "I'm a product designer.",
+        "I've worked in fintech for six years.",
+        "Lately I've led a small team.",
+        "Great.",
+    ]
+    assert [l["note"].get("part") for l in lines] == [None, 0, 1, 2, None]
+    assert {l["note"]["turn"] for l in lines[1:4]} == {1}, "one turn, three sentences"
+    assert lines[2]["note"]["parts"] == 3
+    _, spans = tts.render(lines, "af_heart", 1.0, say=_tone)
+    gaps = [b[0] - a[1] for a, b in zip(spans, spans[1:])]
+    assert gaps == pytest.approx([tts.TURN_GAP_S, tts.PART_GAP_S, tts.PART_GAP_S, tts.TURN_GAP_S], abs=1e-3)
+
+
+@pytest.mark.parametrize(
     "change",
     [
         {"speakers": []},

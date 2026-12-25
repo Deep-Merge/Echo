@@ -71,11 +71,7 @@ class EchoButton extends StatelessWidget {
             p.onAccent,
             null,
           ),
-          EchoButtonVariant.record => (
-            s.hovered ? Color.lerp(p.record, p.textPrimary, 0.12)! : p.record,
-            p.isDark ? p.bgBase : p.onAccent,
-            null,
-          ),
+          EchoButtonVariant.record => (s.hovered ? Color.lerp(p.record, p.textPrimary, 0.12)! : p.record, p.isDark ? p.bgBase : p.onAccent, null),
           EchoButtonVariant.secondary => (
             s.pressed
                 ? p.surface3
@@ -109,30 +105,13 @@ class EchoButton extends StatelessWidget {
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: iconSize, color: fg),
-                const SizedBox(width: Space.x2),
-              ],
+              if (icon != null) ...[Icon(icon, size: iconSize, color: fg), const SizedBox(width: Space.x2)],
               Text(
                 label,
-                style: textStyle.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: textStyle.copyWith(color: fg, fontWeight: FontWeight.w600),
               ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: Space.x2),
-                Icon(trailingIcon, size: iconSize, color: fg),
-              ],
-              if (shortcut != null && !context.compact) ...[
-                const SizedBox(width: Space.x2),
-                Keycap(
-                  shortcut!,
-                  onAccent:
-                      variant != EchoButtonVariant.secondary &&
-                      variant != EchoButtonVariant.ghost,
-                ),
-              ],
+              if (trailingIcon != null) ...[const SizedBox(width: Space.x2), Icon(trailingIcon, size: iconSize, color: fg)],
+              if (shortcut != null && !context.compact) ...[const SizedBox(width: Space.x2), Keycap(shortcut!, onAccent: variant != EchoButtonVariant.secondary && variant != EchoButtonVariant.ghost)],
             ],
           ),
         );
@@ -143,16 +122,7 @@ class EchoButton extends StatelessWidget {
 
 /// Square icon-only button with a required tooltip for accessibility.
 class EchoIconButton extends StatelessWidget {
-  const EchoIconButton({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-    this.size = 32,
-    this.iconSize = 18,
-    this.selected = false,
-    this.color,
-  });
+  const EchoIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed, this.size = 32, this.iconSize = 18, this.selected = false, this.color});
 
   final IconData icon;
   final String tooltip;
@@ -186,15 +156,7 @@ class EchoIconButton extends StatelessWidget {
               : Colors.transparent,
           borderRadius: Radii.input,
         ),
-        child: Icon(
-          icon,
-          size: iconSize,
-          color:
-              color ??
-              (selected
-                  ? p.reference
-                  : (s.hovered ? p.textPrimary : p.textSecondary)),
-        ),
+        child: Icon(icon, size: iconSize, color: color ?? (selected ? p.reference : (s.hovered ? p.textPrimary : p.textSecondary))),
       ),
     );
   }

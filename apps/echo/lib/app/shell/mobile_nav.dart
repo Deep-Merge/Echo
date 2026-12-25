@@ -84,10 +84,14 @@ class _MobileShellState extends State<MobileShell> {
         type: MaterialType.transparency,
         child: ColoredBox(
           color: p.bgRaised,
-          child: Column(children: [
-            Expanded(child: SafeArea(bottom: immersive, child: widget.child)),
-            if (!immersive) MobileNavBar(current: widget.current, onSelect: widget.onSelect),
-          ]),
+          child: Column(
+            children: [
+              Expanded(
+                child: SafeArea(bottom: immersive, child: widget.child),
+              ),
+              if (!immersive) MobileNavBar(current: widget.current, onSelect: widget.onSelect),
+            ],
+          ),
         ),
       ),
     );
@@ -118,32 +122,39 @@ class MobileNavBar extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: Layout.mobileNavHeight,
-          child: Row(children: [
-            for (final d in tabs)
-              Expanded(child: _Tab(label: d.label, icon: d.icon, activeIcon: d.activeIcon, selected: d == current, onTap: () => onSelect(d))),
-            Expanded(
-              child: _Tab(
-                label: 'More',
-                icon: LucideIcons.ellipsis,
-                activeIcon: LucideIcons.ellipsis,
-                selected: inMore,
-                onTap: () => showEchoSheet<void>(
-                  context,
-                  builder: (sheet) => Column(mainAxisSize: MainAxisSize.min, children: [
-                    for (final d in more)
-                      _MoreRow(
-                        destination: d,
-                        selected: d == current,
-                        onTap: () {
-                          Navigator.of(sheet).pop();
-                          onSelect(d);
-                        },
-                      ),
-                  ]),
+          child: Row(
+            children: [
+              for (final d in tabs)
+                Expanded(
+                  child: _Tab(label: d.label, icon: d.icon, activeIcon: d.activeIcon, selected: d == current, onTap: () => onSelect(d)),
+                ),
+              Expanded(
+                child: _Tab(
+                  label: 'More',
+                  icon: LucideIcons.ellipsis,
+                  activeIcon: LucideIcons.ellipsis,
+                  selected: inMore,
+                  onTap: () => showEchoSheet<void>(
+                    context,
+                    builder: (sheet) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final d in more)
+                          _MoreRow(
+                            destination: d,
+                            selected: d == current,
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onSelect(d);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -167,27 +178,26 @@ class _Tab extends StatelessWidget {
       semanticLabel: label,
       isToggled: selected,
       pressScale: 0.94,
-      builder: (context, s) => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        AnimatedContainer(
-          duration: echo.motion(Motion.fast),
-          curve: Motion.standard,
-          width: 56,
-          height: 30,
-          decoration: BoxDecoration(color: selected ? p.referenceSoft : null, borderRadius: Radii.pill),
-          child: Icon(selected ? activeIcon : icon, size: 20, color: selected ? p.reference : p.textSecondary),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: echo.text.caption.copyWith(
-            fontSize: 11.5,
-            color: selected ? p.textPrimary : p.textSecondary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      builder: (context, s) => Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedContainer(
+            duration: echo.motion(Motion.fast),
+            curve: Motion.standard,
+            width: 56,
+            height: 30,
+            decoration: BoxDecoration(color: selected ? p.referenceSoft : null, borderRadius: Radii.pill),
+            child: Icon(selected ? activeIcon : icon, size: 20, color: selected ? p.reference : p.textSecondary),
           ),
-        ),
-      ]),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: echo.text.caption.copyWith(fontSize: 11.5, color: selected ? p.textPrimary : p.textSecondary, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -209,17 +219,22 @@ class _MoreRow extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: Space.x1),
         padding: const EdgeInsets.symmetric(horizontal: Space.x3, vertical: Space.x3),
         decoration: BoxDecoration(color: selected || s.hovered ? p.surface2 : null, borderRadius: Radii.card),
-        child: Row(children: [
-          Icon(destination.icon, size: 20, color: selected ? p.reference : p.textSecondary),
-          const SizedBox(width: Space.x4),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(destination.label, style: echo.text.label),
-              Text(destination.description, style: echo.text.caption.copyWith(color: p.textSecondary)),
-            ]),
-          ),
-          Icon(LucideIcons.chevronRight, size: 18, color: p.textTertiary),
-        ]),
+        child: Row(
+          children: [
+            Icon(destination.icon, size: 20, color: selected ? p.reference : p.textSecondary),
+            const SizedBox(width: Space.x4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(destination.label, style: echo.text.label),
+                  Text(destination.description, style: echo.text.caption.copyWith(color: p.textSecondary)),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: p.textTertiary),
+          ],
+        ),
       ),
     );
   }

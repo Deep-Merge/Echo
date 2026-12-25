@@ -46,8 +46,12 @@ enum ImportStep {
 
 /// The steps a job runs: a script is voiced, then handled like a recording
 /// whose words are already known (so transcribing it is instant).
-List<ImportStep> _stepsOf(Map<String, dynamic> checkpoint) =>
-    checkpoint['script'] != null ? ImportStep.values : [for (final s in ImportStep.values) if (s != ImportStep.synthesize) s];
+List<ImportStep> _stepsOf(Map<String, dynamic> checkpoint) => checkpoint['script'] != null
+    ? ImportStep.values
+    : [
+        for (final s in ImportStep.values)
+          if (s != ImportStep.synthesize) s,
+      ];
 
 /// Share of a job's work [step] stands for.
 double _weightOf(ImportStep step, List<ImportStep> steps) {
@@ -62,14 +66,16 @@ const importOperation = 'import';
 /// A lesson already imported from [source] (the same file path), newest
 /// first; null if none.
 Future<({String id, String title, bool needsReview})?> lessonFromSource(EchoDatabase db, String source) async {
-  final row = await db.customSelect(
-    "SELECT l.id, l.title, l.status FROM jobs j JOIN lessons l ON l.id = j.lesson_id "
-    "WHERE j.operation = 'import' AND l.status IN ('ready', 'needs_review', 'preparing') "
-    "AND lower(json_extract(j.checkpoint_json, '\$.source')) = lower(?) "
-    'ORDER BY l.created_at DESC, j.rowid DESC LIMIT 1',
-    variables: [Variable.withString(source)],
-    readsFrom: {db.jobs, db.lessons},
-  ).getSingleOrNull();
+  final row = await db
+      .customSelect(
+        "SELECT l.id, l.title, l.status FROM jobs j JOIN lessons l ON l.id = j.lesson_id "
+        "WHERE j.operation = 'import' AND l.status IN ('ready', 'needs_review', 'preparing') "
+        "AND lower(json_extract(j.checkpoint_json, '\$.source')) = lower(?) "
+        'ORDER BY l.created_at DESC, j.rowid DESC LIMIT 1',
+        variables: [Variable.withString(source)],
+        readsFrom: {db.jobs, db.lessons},
+      )
+      .getSingleOrNull();
   if (row == null) return null;
   return (id: row.read<String>('id'), title: row.read<String>('title'), needsReview: row.read<String>('status') != 'ready');
 }
@@ -80,14 +86,7 @@ const videoExtensions = {'mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi'};
 /// Live view of one job for the UI.
 @immutable
 class JobView {
-  const JobView({
-    required this.jobId,
-    required this.lessonId,
-    required this.step,
-    required this.progress,
-    this.error,
-    this.state = JobState.running,
-  });
+  const JobView({required this.jobId, required this.lessonId, required this.step, required this.progress, this.error, this.state = JobState.running});
 
   final String jobId;
   final String? lessonId;
@@ -97,11 +96,11 @@ class JobView {
   final JobState state;
 
   String get label => switch (state) {
-        JobState.queued => 'Waiting',
-        JobState.running => step?.label ?? 'Starting',
-        JobState.failed => error?.message ?? 'Failed',
-        JobState.done => 'Ready',
-      };
+    JobState.queued => 'Waiting',
+    JobState.running => step?.label ?? 'Starting',
+    JobState.failed => error?.message ?? 'Failed',
+    JobState.done => 'Ready',
+  };
 }
 
 enum JobState { queued, running, failed, done }
@@ -155,22 +154,21 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     final jobId = const Uuid().v4();
     final name = title ?? _titleFrom(source);
     await _db.transaction(() async {
-      await _db.into(_db.lessons).insert(LessonsCompanion.insert(
-            id: lessonId,
-            title: name,
-            sourceType: sourceType,
-            createdAt: now,
-          ));
-      await _db.into(_db.jobs).insert(JobsCompanion.insert(
-            id: jobId,
-            operation: importOperation,
-            inputHash: '',
-            pipelineVersion: pipelineVersion,
-            stage: 'queued',
-            checkpointJson: Value(_Checkpoint({'source': source, 'title': name, 'done': <String>[]}).encode()),
-            lessonId: Value(lessonId),
-            updatedAt: now,
-          ));
+      await _db.into(_db.lessons).insert(LessonsCompanion.insert(id: lessonId, title: name, sourceType: sourceType, createdAt: now));
+      await _db
+          .into(_db.jobs)
+          .insert(
+            JobsCompanion.insert(
+              id: jobId,
+              operation: importOperation,
+              inputHash: '',
+              pipelineVersion: pipelineVersion,
+              stage: 'queued',
+              checkpointJson: Value(_Checkpoint({'source': source, 'title': name, 'done': <String>[]}).encode()),
+              lessonId: Value(lessonId),
+              updatedAt: now,
+            ),
+          );
     });
     _enqueue(jobId, lessonId);
     return lessonId;
@@ -186,23 +184,21 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     final jobId = const Uuid().v4();
     final name = tidy.title.isNotEmpty ? tidy.title : _scriptTitle(tidy);
     await _db.transaction(() async {
-      await _db.into(_db.lessons).insert(LessonsCompanion.insert(
-            id: lessonId,
-            title: name,
-            sourceType: 'script',
-            tagsJson: Value(jsonEncode([tidy.tag])),
-            createdAt: now,
-          ));
-      await _db.into(_db.jobs).insert(JobsCompanion.insert(
-            id: jobId,
-            operation: importOperation,
-            inputHash: '',
-            pipelineVersion: pipelineVersion,
-            stage: 'queued',
-            checkpointJson: Value(_Checkpoint({'script': tidy.toJson(), 'title': name, 'done': <String>[]}).encode()),
-            lessonId: Value(lessonId),
-            updatedAt: now,
-          ));
+      await _db.into(_db.lessons).insert(LessonsCompanion.insert(id: lessonId, title: name, sourceType: 'script', tagsJson: Value(jsonEncode([tidy.tag])), createdAt: now));
+      await _db
+          .into(_db.jobs)
+          .insert(
+            JobsCompanion.insert(
+              id: jobId,
+              operation: importOperation,
+              inputHash: '',
+              pipelineVersion: pipelineVersion,
+              stage: 'queued',
+              checkpointJson: Value(_Checkpoint({'script': tidy.toJson(), 'title': name, 'done': <String>[]}).encode()),
+              lessonId: Value(lessonId),
+              updatedAt: now,
+            ),
+          );
     });
     _enqueue(jobId, lessonId);
     return lessonId;
@@ -210,12 +206,11 @@ class JobRunner extends Notifier<Map<String, JobView>> {
 
   /// A title for a script that has none.
   static String _scriptTitle(LessonScript s) => switch (s) {
-        IdiomSet(:final idioms) => 'Idioms: ${idioms.map((i) => i.phrase).take(2).join(', ')}',
-        Conversation(:final idioms, :final turns) => idioms.isNotEmpty
-            ? 'Conversation: ${idioms.map((i) => i.phrase).take(2).join(', ')}'
-            : 'Conversation: ${turns.first.text.split(' ').take(5).join(' ')}…',
-        _ => 'New lesson',
-      };
+    IdiomSet(:final idioms) => 'Idioms: ${idioms.map((i) => i.phrase).take(2).join(', ')}',
+    Conversation(:final idioms, :final turns) =>
+      idioms.isNotEmpty ? 'Conversation: ${idioms.map((i) => i.phrase).take(2).join(', ')}' : 'Conversation: ${turns.first.text.split(' ').take(5).join(' ')}…',
+    _ => 'New lesson',
+  };
 
   /// Replaces the script of script lesson [lessonId] with [script] and voices
   /// it again, in the same job (so the lesson's audio stays where every
@@ -223,10 +218,11 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   /// kept; the new one becomes current. Returns [lessonId].
   Future<String> revoice(String lessonId, LessonScript script) async {
     final tidy = script.tidy();
-    final job = await (_db.select(_db.jobs)
-          ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
-          ..limit(1))
-        .getSingleOrNull();
+    final job =
+        await (_db.select(_db.jobs)
+              ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
+              ..limit(1))
+            .getSingleOrNull();
     if (job == null) throw StateError('This lesson has no voice job.');
     if (_running == job.id || _queue.contains(job.id)) {
       throw const WorkerException('busy', 'This lesson is still being voiced.', 'Wait until it is ready, then edit it again.');
@@ -240,23 +236,25 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     }
     final title = tidy.title.isEmpty ? null : tidy.title;
     await _db.transaction(() async {
-      await (_db.update(_db.jobs)..where((j) => j.id.equals(job.id))).write(JobsCompanion(
-        stage: const Value('queued'),
-        progress: const Value(0),
-        error: const Value(null),
-        checkpointJson: Value(_Checkpoint({
-          'script': tidy.toJson(),
-          'title': ?title,
-          'done': <String>[],
-          'keepRevisions': [for (final r in revisions) r.id],
-        }).encode()),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ));
-      await (_db.update(_db.lessons)..where((l) => l.id.equals(lessonId))).write(LessonsCompanion(
-        status: const Value('preparing'),
-        title: title == null ? const Value.absent() : Value(title),
-        tagsJson: Value(jsonEncode([tidy.tag])),
-      ));
+      await (_db.update(_db.jobs)..where((j) => j.id.equals(job.id))).write(
+        JobsCompanion(
+          stage: const Value('queued'),
+          progress: const Value(0),
+          error: const Value(null),
+          checkpointJson: Value(
+            _Checkpoint({
+              'script': tidy.toJson(),
+              'title': ?title,
+              'done': <String>[],
+              'keepRevisions': [for (final r in revisions) r.id],
+            }).encode(),
+          ),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+      await (_db.update(_db.lessons)..where((l) => l.id.equals(lessonId))).write(
+        LessonsCompanion(status: const Value('preparing'), title: title == null ? const Value.absent() : Value(title), tagsJson: Value(jsonEncode([tidy.tag]))),
+      );
     });
     _enqueue(job.id, lessonId);
     return lessonId;
@@ -270,17 +268,16 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   Future<void> resumeAll() async {
     if (_resumed) return;
     _resumed = true;
-    final open = await (_db.select(_db.jobs)
-          ..where((j) => j.operation.equals(importOperation) & j.stage.isNotIn(const ['ready', 'needs_review', 'failed', 'cancelled']))
-          ..orderBy([(j) => OrderingTerm.asc(j.updatedAt)]))
-        .get();
+    final open =
+        await (_db.select(_db.jobs)
+              ..where((j) => j.operation.equals(importOperation) & j.stage.isNotIn(const ['ready', 'needs_review', 'failed', 'cancelled']))
+              ..orderBy([(j) => OrderingTerm.asc(j.updatedAt)]))
+            .get();
     for (final j in open) {
       _enqueue(j.id, j.lessonId);
     }
     // Failed jobs are shown, not retried automatically.
-    final failed = await (_db.select(_db.jobs)
-          ..where((j) => j.operation.equals(importOperation) & j.stage.equals('failed')))
-        .get();
+    final failed = await (_db.select(_db.jobs)..where((j) => j.operation.equals(importOperation) & j.stage.equals('failed'))).get();
     for (final j in failed) {
       final err = j.error == null ? null : WorkerException.fromJson((jsonDecode(j.error!) as Map).cast<String, dynamic>());
       _set(JobView(jobId: j.id, lessonId: j.lessonId, step: null, progress: j.progress, error: err, state: JobState.failed));
@@ -290,12 +287,9 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   Future<void> retry(String jobId) async {
     final job = await (_db.select(_db.jobs)..where((j) => j.id.equals(jobId))).getSingleOrNull();
     if (job == null) return;
-    await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
-      stage: const Value('queued'),
-      error: const Value(null),
-      retryCount: Value(job.retryCount + 1),
-      updatedAt: Value(DateTime.now().toUtc()),
-    ));
+    await (_db.update(
+      _db.jobs,
+    )..where((j) => j.id.equals(jobId))).write(JobsCompanion(stage: const Value('queued'), error: const Value(null), retryCount: Value(job.retryCount + 1), updatedAt: Value(DateTime.now().toUtc())));
     if (job.lessonId != null) {
       await (_db.update(_db.lessons)..where((l) => l.id.equals(job.lessonId!))).write(const LessonsCompanion(status: Value('preparing')));
     }
@@ -377,7 +371,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
 
       final clock = Stopwatch()..start();
       try {
-        for (var attempt = 1;; attempt++) {
+        for (var attempt = 1; ; attempt++) {
           try {
             await _runStep(step, jobId, lessonId, cp, jobDir, onFraction);
             break;
@@ -407,11 +401,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       // Work time on this PC, for the next import's estimate.
       cp.data['elapsedMs'] = ((cp.data['elapsedMs'] as num?) ?? 0) + clock.elapsedMilliseconds;
       base += weight;
-      await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
-        checkpointJson: Value(cp.encode()),
-        progress: Value(base),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ));
+      await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(checkpointJson: Value(cp.encode()), progress: Value(base), updatedAt: Value(DateTime.now().toUtc())));
     }
 
     if (_disposed) return;
@@ -454,14 +444,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
     }
   }
 
-  Future<void> _runStep(
-    ImportStep step,
-    String jobId,
-    String? lessonId,
-    _Checkpoint cp,
-    Directory jobDir,
-    void Function(double) onFraction,
-  ) async {
+  Future<void> _runStep(ImportStep step, String jobId, String? lessonId, _Checkpoint cp, Directory jobDir, void Function(double) onFraction) async {
     switch (step) {
       case ImportStep.synthesize:
         final worker = _worker();
@@ -481,8 +464,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
         }
         // From a video, keep only the sound: its audio track, unchanged.
         final audioOnly = await _audioTrackOf(source, jobDir);
-        final stored = await MediaStore(_paths).import(audioOnly ?? source,
-            onProgress: onFraction, isCancelled: () => _cancelRequested.contains(jobId));
+        final stored = await MediaStore(_paths).import(audioOnly ?? source, onProgress: onFraction, isCancelled: () => _cancelRequested.contains(jobId));
         if (audioOnly != null) await audioOnly.delete().catchError((_) => audioOnly);
         cp.data['media'] = {'path': stored.relativePath, 'sha256': stored.sha256, 'bytes': stored.bytes};
         await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(inputHash: Value(stored.sha256)));
@@ -493,12 +475,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
       case ImportStep.segment:
         final worker = _worker();
         final media = (cp.data['media'] as Map).cast<String, dynamic>();
-        final call = worker.start('lesson.stage', {
-          'stage': step.name,
-          'job_dir': jobDir.path,
-          'source': _paths.absolute(media['path'] as String),
-          'source_sha256': media['sha256'],
-        });
+        final call = worker.start('lesson.stage', {'stage': step.name, 'job_dir': jobDir.path, 'source': _paths.absolute(media['path'] as String), 'source_sha256': media['sha256']});
         _call = call;
         final sub = call.progress.listen((pr) => onFraction(pr.fraction ?? 0));
         try {
@@ -528,11 +505,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   WorkerClient _worker() {
     final worker = ref.read(workerClientProvider);
     if (worker == null) {
-      throw const WorkerException(
-        'worker_unavailable',
-        'Echo\'s speech worker isn\'t installed.',
-        'Reinstall Echo. For development, create workers/echo_worker/.venv (see README).',
-      );
+      throw const WorkerException('worker_unavailable', 'Echo\'s speech worker isn\'t installed.', 'Reinstall Echo. For development, create workers/echo_worker/.venv (see README).');
     }
     return worker;
   }
@@ -556,16 +529,13 @@ class JobRunner extends Notifier<Map<String, JobView>> {
         if (!keep.contains(r.id)) await (_db.delete(_db.revisions)..where((x) => x.id.equals(r.id))).go();
       }
       // Speakers no kept sentence still refers to.
-      final used = keep.isEmpty
-          ? const <String>{}
-          : {
-              for (final s in await (_db.select(_db.segments)..where((s) => s.revisionId.isIn(keep) & s.speakerId.isNotNull())).get())
-                s.speakerId!,
-            };
+      final used = keep.isEmpty ? const <String>{} : {for (final s in await (_db.select(_db.segments)..where((s) => s.revisionId.isIn(keep) & s.speakerId.isNotNull())).get()) s.speakerId!};
       await (_db.delete(_db.speakers)..where((s) => s.lessonId.equals(lessonId) & s.id.isNotIn(used))).go();
     });
     final mediaId = 'media-${media['sha256']}';
-    await _db.into(_db.mediaItems).insert(
+    await _db
+        .into(_db.mediaItems)
+        .insert(
           MediaItemsCompanion.insert(
             id: mediaId,
             relativePath: media['path'] as String,
@@ -590,12 +560,9 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   }
 
   Future<void> _fail(String jobId, String? lessonId, WorkerException e, double progress) async {
-    await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
-      stage: const Value('failed'),
-      error: Value(jsonEncode(e.toJson())),
-      progress: Value(progress),
-      updatedAt: Value(DateTime.now().toUtc()),
-    ));
+    await (_db.update(
+      _db.jobs,
+    )..where((j) => j.id.equals(jobId))).write(JobsCompanion(stage: const Value('failed'), error: Value(jsonEncode(e.toJson())), progress: Value(progress), updatedAt: Value(DateTime.now().toUtc())));
     if (lessonId != null) {
       await (_db.update(_db.lessons)..where((l) => l.id.equals(lessonId))).write(const LessonsCompanion(status: Value('failed')));
     }
@@ -605,10 +572,7 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   Future<void> _discard(String jobId) async {
     _cancelRequested.remove(jobId);
     final job = await (_db.select(_db.jobs)..where((j) => j.id.equals(jobId))).getSingleOrNull();
-    await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
-      stage: const Value('cancelled'),
-      updatedAt: Value(DateTime.now().toUtc()),
-    ));
+    await (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(stage: const Value('cancelled'), updatedAt: Value(DateTime.now().toUtc())));
     if (job?.lessonId != null) {
       await (_db.delete(_db.lessons)..where((l) => l.id.equals(job!.lessonId!))).go();
     }
@@ -618,21 +582,16 @@ class JobRunner extends Notifier<Map<String, JobView>> {
   }
 
   Future<void> _record(String jobId, {required String stage, required double progress}) =>
-      (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(
-        stage: Value(stage),
-        progress: Value(progress),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ));
+      (_db.update(_db.jobs)..where((j) => j.id.equals(jobId))).write(JobsCompanion(stage: Value(stage), progress: Value(progress), updatedAt: Value(DateTime.now().toUtc())));
 
   void _set(JobView v) {
     if (!_disposed) state = {...state, v.jobId: v};
   }
 
   static WorkerException _describe(Object e) => switch (e) {
-        FileSystemException(:final message, :final path) =>
-          WorkerException('io', 'Echo couldn\'t read or write a file: $message${path == null ? '' : ' ($path)'}.', 'Check there is free disk space.'),
-        _ => WorkerException('internal', '$e', 'This is a bug in Echo.'),
-      };
+    FileSystemException(:final message, :final path) => WorkerException('io', 'Echo couldn\'t read or write a file: $message${path == null ? '' : ' ($path)'}.', 'Check there is free disk space.'),
+    _ => WorkerException('internal', '$e', 'This is a bug in Echo.'),
+  };
 
   static String _titleFrom(String path) {
     final base = p.basenameWithoutExtension(path).replaceAll(RegExp(r'[_\-.]+'), ' ').trim();
@@ -661,10 +620,11 @@ Future<Conversation?> conversationOf(EchoDatabase db, String lessonId) async {
 Future<LessonScript?> lessonScriptOf(EchoDatabase db, String lessonId) async {
   final lesson = await (db.select(db.lessons)..where((l) => l.id.equals(lessonId))).getSingleOrNull();
   if (lesson == null || lesson.sourceType != 'script') return null;
-  final job = await (db.select(db.jobs)
-        ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
-        ..limit(1))
-      .getSingleOrNull();
+  final job =
+      await (db.select(db.jobs)
+            ..where((j) => j.lessonId.equals(lessonId) & j.operation.equals(importOperation))
+            ..limit(1))
+          .getSingleOrNull();
   final script = job == null ? null : _Checkpoint.parse(job.checkpointJson).data['script'];
   if (script is Map) {
     return switch (lessonScriptFromJson(script.cast<String, dynamic>())) {
@@ -673,9 +633,7 @@ Future<LessonScript?> lessonScriptOf(EchoDatabase db, String lessonId) async {
       final other => other,
     };
   }
-  final rev = lesson.activeRevisionId == null
-      ? null
-      : await (db.select(db.revisions)..where((r) => r.id.equals(lesson.activeRevisionId!))).getSingleOrNull();
+  final rev = lesson.activeRevisionId == null ? null : await (db.select(db.revisions)..where((r) => r.id.equals(lesson.activeRevisionId!))).getSingleOrNull();
   if (rev?.originalText == null) return null;
   if (lesson.tagsJson.contains('"Conversation"')) {
     // Voices from the lesson's speakers; the learner from its lines' notes.
@@ -693,10 +651,7 @@ Future<LessonScript?> lessonScriptOf(EchoDatabase db, String lessonId) async {
       idioms: c.idioms,
       speakers: [
         for (final s in c.speakers)
-          s.copyWith(
-            voice: speakers.where((x) => x.label.toLowerCase() == s.name.toLowerCase()).firstOrNull?.voiceId ?? s.voice,
-            me: me.isEmpty ? s.me : me.contains(s.name.toLowerCase()),
-          ),
+          s.copyWith(voice: speakers.where((x) => x.label.toLowerCase() == s.name.toLowerCase()).firstOrNull?.voiceId ?? s.voice, me: me.isEmpty ? s.me : me.contains(s.name.toLowerCase())),
       ],
     );
   }
@@ -707,9 +662,7 @@ Future<LessonScript?> lessonScriptOf(EchoDatabase db, String lessonId) async {
 /// finished imports, or a conservative guess before the first one.
 final importSpeedProvider = FutureProvider<double>((ref) async {
   final db = ref.watch(databaseProvider);
-  final jobs = await (db.select(db.jobs)
-        ..where((j) => j.operation.equals('import') & j.stage.isIn(const ['ready', 'needs_review'])))
-      .get();
+  final jobs = await (db.select(db.jobs)..where((j) => j.operation.equals('import') & j.stage.isIn(const ['ready', 'needs_review']))).get();
   final ratios = <double>[];
   for (final j in jobs) {
     final cp = _Checkpoint.parse(j.checkpointJson).data;

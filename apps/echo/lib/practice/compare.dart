@@ -72,16 +72,16 @@ class Observation {
   final Map<String, Object?> values;
 
   Map<String, Object?> toJson() => {
-        'dimension': dimension.name,
-        'kind': kind,
-        'words': words,
-        'ref': [refStartUs, refEndUs],
-        if (takeStartUs != null) 'take': [takeStartUs, takeEndUs],
-        'magnitude': _r(magnitude),
-        'confidence': _r(confidence),
-        if (positive) 'positive': true,
-        if (values.isNotEmpty) 'values': values,
-      };
+    'dimension': dimension.name,
+    'kind': kind,
+    'words': words,
+    'ref': [refStartUs, refEndUs],
+    if (takeStartUs != null) 'take': [takeStartUs, takeEndUs],
+    'magnitude': _r(magnitude),
+    'confidence': _r(confidence),
+    if (positive) 'positive': true,
+    if (values.isNotEmpty) 'values': values,
+  };
 }
 
 class DimensionResult {
@@ -94,14 +94,7 @@ class DimensionResult {
 }
 
 class Comparison {
-  const Comparison({
-    required this.verdict,
-    this.reason,
-    this.timeMap,
-    required this.coverage,
-    this.dimensions = const {},
-    this.observations = const [],
-  });
+  const Comparison({required this.verdict, this.reason, this.timeMap, required this.coverage, this.dimensions = const {}, this.observations = const []});
 
   final Verdict verdict;
 
@@ -116,12 +109,7 @@ class Comparison {
 
   Iterable<Observation> of(Dimension d) => observations.where((o) => o.dimension == d);
 
-  Map<String, Object?> metricsJson() => {
-        'verdict': verdict.name,
-        if (reason != null) 'reason': reason,
-        'coverage': _r(coverage),
-        for (final e in dimensions.entries) e.key.name: e.value.toJson(),
-      };
+  Map<String, Object?> metricsJson() => {'verdict': verdict.name, if (reason != null) 'reason': reason, 'coverage': _r(coverage), for (final e in dimensions.entries) e.key.name: e.value.toJson()};
 
   List<Map<String, Object?>> evidenceJson() => [for (final o in observations) o.toJson()];
 }
@@ -136,8 +124,7 @@ const _minTakeFrames = 20; // reliable voiced frames for any comparison
 const _pauseUs = 150000; // silence shorter than this is a stop or a breath
 const _silenceDb = 18.0; // below speech level by this much counts as silence
 
-Comparison compare({required Utterance reference, required ProsodyTrack take, required TakeAnalysis content}) =>
-    _Engine(reference, take, content).run();
+Comparison compare({required Utterance reference, required ProsodyTrack take, required TakeAnalysis content}) => _Engine(reference, take, content).run();
 
 class _Engine {
   _Engine(this.ref, this.track, this.content) : take = [for (final h in content.heard) h.word];
@@ -172,11 +159,7 @@ class _Engine {
     final total = ref.words.fold(0, (n, w) => n + w.durationUs);
     final covered = pairs.fold(0, (n, p) => n + r(p.$1).durationUs);
     final coverage = total == 0 ? 0.0 : covered / total;
-    dims[Dimension.content] = DimensionResult(
-      coverage: 1,
-      confidence: 1,
-      metrics: {'matched': pairs.length, 'expected': ref.words.length},
-    );
+    dims[Dimension.content] = DimensionResult(coverage: 1, confidence: 1, metrics: {'matched': pairs.length, 'expected': ref.words.length});
     if (pairs.length * 2 < ref.words.length) {
       return Comparison(verdict: Verdict.differentWords, coverage: coverage, dimensions: dims, observations: obs);
     }
@@ -205,32 +188,27 @@ class _Engine {
       final e = content.expected[i];
       switch (e.op) {
         case WordOp.omit:
-          obs.add(Observation(
-            dimension: Dimension.content,
-            kind: 'omitted',
-            words: [i],
-            refStartUs: r(i).startUs,
-            refEndUs: r(i).endUs,
-            magnitude: 0.6,
-            confidence: 0.75,
-            values: {'word': r(i).text},
-          ));
+          obs.add(
+            Observation(dimension: Dimension.content, kind: 'omitted', words: [i], refStartUs: r(i).startUs, refEndUs: r(i).endUs, magnitude: 0.6, confidence: 0.75, values: {'word': r(i).text}),
+          );
         case WordOp.substitute:
           final j = e.heard!;
-          obs.add(Observation(
-            dimension: Dimension.content,
-            kind: 'substituted',
-            words: [i],
-            refStartUs: r(i).startUs,
-            refEndUs: r(i).endUs,
-            takeStartUs: t(j).startUs,
-            takeEndUs: t(j).endUs,
-            magnitude: 0.6,
-            // A recognition slip is not a mispronunciation: only a confident
-            // hearing of a different word counts.
-            confidence: wordConf(j) * 0.9,
-            values: {'word': r(i).text, 'heard': t(j).text},
-          ));
+          obs.add(
+            Observation(
+              dimension: Dimension.content,
+              kind: 'substituted',
+              words: [i],
+              refStartUs: r(i).startUs,
+              refEndUs: r(i).endUs,
+              takeStartUs: t(j).startUs,
+              takeEndUs: t(j).endUs,
+              magnitude: 0.6,
+              // A recognition slip is not a mispronunciation: only a confident
+              // hearing of a different word counts.
+              confidence: wordConf(j) * 0.9,
+              values: {'word': r(i).text, 'heard': t(j).text},
+            ),
+          );
         default:
       }
     }
@@ -240,18 +218,20 @@ class _Engine {
       // Anchor to the nearest matched expected word, so advice names real words.
       final near = _nearestExpected(j);
       if (near == null) continue;
-      obs.add(Observation(
-        dimension: Dimension.content,
-        kind: h.op == WordOp.repeat ? 'repeated' : 'inserted',
-        words: [near],
-        refStartUs: r(near).startUs,
-        refEndUs: r(near).endUs,
-        takeStartUs: t(j).startUs,
-        takeEndUs: t(j).endUs,
-        magnitude: h.op == WordOp.repeat ? 0.3 : 0.4,
-        confidence: wordConf(j) * 0.8,
-        values: {'word': r(near).text, 'heard': t(j).text},
-      ));
+      obs.add(
+        Observation(
+          dimension: Dimension.content,
+          kind: h.op == WordOp.repeat ? 'repeated' : 'inserted',
+          words: [near],
+          refStartUs: r(near).startUs,
+          refEndUs: r(near).endUs,
+          takeStartUs: t(j).startUs,
+          takeEndUs: t(j).endUs,
+          magnitude: h.op == WordOp.repeat ? 0.3 : 0.4,
+          confidence: wordConf(j) * 0.8,
+          values: {'word': r(near).text, 'heard': t(j).text},
+        ),
+      );
     }
   }
 
@@ -308,18 +288,20 @@ class _Engine {
       final td = isEnd ? ending(track, t(j)) : direction(track, t(j).startUs, t(j).endUs);
       if (td == null) {
         if (isEnd) {
-          obs.add(Observation(
-            dimension: Dimension.evidence,
-            kind: 'ending_untracked',
-            words: [i],
-            refStartUs: r(i).startUs,
-            refEndUs: r(i).endUs,
-            takeStartUs: t(j).startUs,
-            takeEndUs: t(j).endUs,
-            magnitude: 0.5,
-            confidence: 0.9,
-            values: {'word': r(i).text},
-          ));
+          obs.add(
+            Observation(
+              dimension: Dimension.evidence,
+              kind: 'ending_untracked',
+              words: [i],
+              refStartUs: r(i).startUs,
+              refEndUs: r(i).endUs,
+              takeStartUs: t(j).startUs,
+              takeEndUs: t(j).endUs,
+              magnitude: 0.5,
+              confidence: 0.9,
+              values: {'word': r(i).text},
+            ),
+          );
         }
         continue;
       }
@@ -329,18 +311,18 @@ class _Engine {
       final conf = math.min(evidence(na, 12), evidence(nb, 12)) * wordConf(j);
       confs.add(conf);
       Observation diff(String kind, double magnitude, {bool positive = false}) => Observation(
-            dimension: Dimension.melody,
-            kind: isEnd ? 'ending_$kind' : kind,
-            words: [i],
-            refStartUs: r(i).startUs,
-            refEndUs: r(i).endUs,
-            takeStartUs: t(j).startUs,
-            takeEndUs: t(j).endUs,
-            magnitude: math.min(1.0, isEnd ? magnitude * 1.25 : magnitude),
-            confidence: conf,
-            positive: positive,
-            values: {'word': r(i).text, 'ref': dirName(a), 'take': dirName(b), 'refSt': _r(a), 'takeSt': _r(b)},
-          );
+        dimension: Dimension.melody,
+        kind: isEnd ? 'ending_$kind' : kind,
+        words: [i],
+        refStartUs: r(i).startUs,
+        refEndUs: r(i).endUs,
+        takeStartUs: t(j).startUs,
+        takeEndUs: t(j).endUs,
+        magnitude: math.min(1.0, isEnd ? magnitude * 1.25 : magnitude),
+        confidence: conf,
+        positive: positive,
+        values: {'word': r(i).text, 'ref': dirName(a), 'take': dirName(b), 'refSt': _r(a), 'takeSt': _r(b)},
+      );
       // A small movement the right way is the right direction with less range
       // (spec §11 item 2); only near-stillness reads as flat.
       if (a.abs() >= 1.5 && b.abs() >= _levelSt && a.sign != b.sign) {
@@ -384,18 +366,18 @@ class _Engine {
     final (s0, s1) = (r(pairs.first.$1).startUs, r(pairs.last.$1).endUs);
     final (k0, k1) = (t(pairs.first.$2).startUs, t(pairs.last.$2).endUs);
     Observation phrase(Dimension d, String kind, double magnitude, {bool positive = false}) => Observation(
-          dimension: d,
-          kind: kind,
-          words: [for (final p in pairs) p.$1],
-          refStartUs: s0,
-          refEndUs: s1,
-          takeStartUs: k0,
-          takeEndUs: k1,
-          magnitude: math.min(1.0, magnitude),
-          confidence: conf,
-          positive: positive,
-          values: {'refRange': _r(refRange), 'takeRange': _r(takeRange), if (!corr.isNaN) 'correlation': _r(corr)},
-        );
+      dimension: d,
+      kind: kind,
+      words: [for (final p in pairs) p.$1],
+      refStartUs: s0,
+      refEndUs: s1,
+      takeStartUs: k0,
+      takeEndUs: k1,
+      magnitude: math.min(1.0, magnitude),
+      confidence: conf,
+      positive: positive,
+      values: {'refRange': _r(refRange), 'takeRange': _r(takeRange), if (!corr.isNaN) 'correlation': _r(corr)},
+    );
 
     final monotone = takeRange < 1.5 && refRange >= 3.5;
     if (monotone) {
@@ -414,18 +396,9 @@ class _Engine {
     dims[Dimension.melody] = DimensionResult(
       coverage: coverage,
       confidence: conf,
-      metrics: {
-        if (!corr.isNaN) 'correlation': corr,
-        'wordsCompared': compared,
-        'wordsAgree': agree,
-        'refVoicedWords': refVoicedWords,
-      },
+      metrics: {if (!corr.isNaN) 'correlation': corr, 'wordsCompared': compared, 'wordsAgree': agree, 'refVoicedWords': refVoicedWords},
     );
-    dims[Dimension.range] = DimensionResult(
-      coverage: coverage,
-      confidence: conf,
-      metrics: {'refSt': refRange, 'takeSt': takeRange},
-    );
+    dims[Dimension.range] = DimensionResult(coverage: coverage, confidence: conf, metrics: {'refSt': refRange, 'takeSt': takeRange});
   }
 
   // --- emphasis ---------------------------------------------------------------
@@ -469,7 +442,10 @@ class _Engine {
     var judged = 0, agree = 0, eligible = 0;
     final confs = <double>[];
     for (final (a, b) in groups) {
-      final inGroup = [for (final p in pairs) if (p.$1 >= a && p.$1 < b) p];
+      final inGroup = [
+        for (final p in pairs)
+          if (p.$1 >= a && p.$1 < b) p,
+      ];
       if (b - a >= 2) eligible++;
       if (inGroup.length < 2) continue;
       final rt = topWord(ref.track, [for (final (i, _) in inGroup) (i, r(i))]);
@@ -483,64 +459,66 @@ class _Engine {
       confs.add(conf);
       if (ti == ri) {
         agree++;
-        obs.add(Observation(
-          dimension: Dimension.emphasis,
-          kind: 'emphasis_match',
-          words: [ri],
-          refStartUs: r(ri).startUs,
-          refEndUs: r(ri).endUs,
-          takeStartUs: t(j).startUs,
-          takeEndUs: t(j).endUs,
-          magnitude: 0.5,
-          confidence: conf,
-          positive: true,
-          values: {'word': r(ri).text},
-        ));
+        obs.add(
+          Observation(
+            dimension: Dimension.emphasis,
+            kind: 'emphasis_match',
+            words: [ri],
+            refStartUs: r(ri).startUs,
+            refEndUs: r(ri).endUs,
+            takeStartUs: t(j).startUs,
+            takeEndUs: t(j).endUs,
+            magnitude: 0.5,
+            confidence: conf,
+            positive: true,
+            values: {'word': r(ri).text},
+          ),
+        );
       } else if (tm >= 0.6) {
         final rj = inGroup.firstWhere((p) => p.$1 == ri).$2;
-        obs.add(Observation(
-          dimension: Dimension.emphasis,
-          kind: 'emphasis_moved',
-          words: [ri, ti],
-          refStartUs: math.min(r(ri).startUs, r(ti).startUs),
-          refEndUs: math.max(r(ri).endUs, r(ti).endUs),
-          takeStartUs: math.min(t(rj).startUs, t(j).startUs),
-          takeEndUs: math.max(t(rj).endUs, t(j).endUs),
-          magnitude: math.min(1.0, (rm + tm) / 3),
-          confidence: conf,
-          values: {'word': r(ri).text, 'instead': r(ti).text},
-        ));
+        obs.add(
+          Observation(
+            dimension: Dimension.emphasis,
+            kind: 'emphasis_moved',
+            words: [ri, ti],
+            refStartUs: math.min(r(ri).startUs, r(ti).startUs),
+            refEndUs: math.max(r(ri).endUs, r(ti).endUs),
+            takeStartUs: math.min(t(rj).startUs, t(j).startUs),
+            takeEndUs: math.max(t(rj).endUs, t(j).endUs),
+            magnitude: math.min(1.0, (rm + tm) / 3),
+            confidence: conf,
+            values: {'word': r(ri).text, 'instead': r(ti).text},
+          ),
+        );
       } else {
         final rj = inGroup.firstWhere((p) => p.$1 == ri).$2;
-        obs.add(Observation(
-          dimension: Dimension.emphasis,
-          kind: 'emphasis_weak',
-          words: [ri],
-          refStartUs: r(ri).startUs,
-          refEndUs: r(ri).endUs,
-          takeStartUs: t(rj).startUs,
-          takeEndUs: t(rj).endUs,
-          magnitude: math.min(1.0, rm / 2),
-          confidence: conf * 0.8,
-          values: {'word': r(ri).text},
-        ));
+        obs.add(
+          Observation(
+            dimension: Dimension.emphasis,
+            kind: 'emphasis_weak',
+            words: [ri],
+            refStartUs: r(ri).startUs,
+            refEndUs: r(ri).endUs,
+            takeStartUs: t(rj).startUs,
+            takeEndUs: t(rj).endUs,
+            magnitude: math.min(1.0, rm / 2),
+            confidence: conf * 0.8,
+            values: {'word': r(ri).text},
+          ),
+        );
       }
     }
     if (judged > 0) {
-      dims[Dimension.emphasis] = DimensionResult(
-        coverage: eligible == 0 ? 0 : judged / eligible,
-        confidence: mean(confs),
-        metrics: {'groups': judged, 'agree': agree},
-      );
+      dims[Dimension.emphasis] = DimensionResult(coverage: eligible == 0 ? 0 : judged / eligible, confidence: mean(confs), metrics: {'groups': judged, 'agree': agree});
     }
   }
 
   // --- pauses, rhythm, pace ---------------------------------------------------
 
   static double speechLevel(ProsodyTrack tr, Iterable<SpokenWord> words) => percentile([
-        for (final w in words)
-          for (final f in tr.frames(w.startUs, w.endUs)) tr.intensityDb[f].toDouble(),
-      ], 90);
+    for (final w in words)
+      for (final f in tr.frames(w.startUs, w.endUs)) tr.intensityDb[f].toDouble(),
+  ], 90);
 
   /// Longest silent stretch in [s, e] (widened slightly: word edges from
   /// alignment can sit inside the silence).
@@ -576,17 +554,17 @@ class _Engine {
       refSum += rp;
       takeSum += tp;
       Observation at(String kind, double magnitude) => Observation(
-            dimension: Dimension.pauses,
-            kind: kind,
-            words: [i, i + 1],
-            refStartUs: rs?.$1 ?? r(i).endUs,
-            refEndUs: rs?.$2 ?? r(i + 1).startUs,
-            takeStartUs: ts?.$1 ?? t(j).endUs,
-            takeEndUs: ts?.$2 ?? t(j + 1).startUs,
-            magnitude: math.min(1.0, magnitude),
-            confidence: math.min(wordConf(j), wordConf(j + 1)),
-            values: {'before': r(i).text, 'after': r(i + 1).text, 'refMs': rp ~/ 1000, 'takeMs': tp ~/ 1000},
-          );
+        dimension: Dimension.pauses,
+        kind: kind,
+        words: [i, i + 1],
+        refStartUs: rs?.$1 ?? r(i).endUs,
+        refEndUs: rs?.$2 ?? r(i + 1).startUs,
+        takeStartUs: ts?.$1 ?? t(j).endUs,
+        takeEndUs: ts?.$2 ?? t(j + 1).startUs,
+        magnitude: math.min(1.0, magnitude),
+        confidence: math.min(wordConf(j), wordConf(j + 1)),
+        values: {'before': r(i).text, 'after': r(i + 1).text, 'refMs': rp ~/ 1000, 'takeMs': tp ~/ 1000},
+      );
       if (tp >= 200000 && rp == 0) {
         obs.add(at('extra_pause', tp / 600000));
       } else if (rp >= 250000 && tp == 0) {
@@ -619,24 +597,22 @@ class _Engine {
     }
     final (i, j, ratio) = worst!;
     if (math.log(ratio).abs() >= math.log(1.6)) {
-      obs.add(Observation(
-        dimension: Dimension.rhythm,
-        kind: ratio > 1 ? 'stretched' : 'compressed',
-        words: [i],
-        refStartUs: r(i).startUs,
-        refEndUs: r(i).endUs,
-        takeStartUs: t(j).startUs,
-        takeEndUs: t(j).endUs,
-        magnitude: math.min(1.0, math.log(ratio).abs() / math.log(3)),
-        confidence: wordConf(j) * 0.85,
-        values: {'word': r(i).text, 'ratio': _r(ratio)},
-      ));
+      obs.add(
+        Observation(
+          dimension: Dimension.rhythm,
+          kind: ratio > 1 ? 'stretched' : 'compressed',
+          words: [i],
+          refStartUs: r(i).startUs,
+          refEndUs: r(i).endUs,
+          takeStartUs: t(j).startUs,
+          takeEndUs: t(j).endUs,
+          magnitude: math.min(1.0, math.log(ratio).abs() / math.log(3)),
+          confidence: wordConf(j) * 0.85,
+          values: {'word': r(i).text, 'ratio': _r(ratio)},
+        ),
+      );
     }
-    dims[Dimension.rhythm] = DimensionResult(
-      coverage: usable.length / ref.words.length,
-      confidence: 0.8,
-      metrics: {'tempo': g, 'words': usable.length},
-    );
+    dims[Dimension.rhythm] = DimensionResult(coverage: usable.length / ref.words.length, confidence: 0.8, metrics: {'tempo': g, 'words': usable.length});
   }
 
   void _pace((int, int) pauses) {
@@ -646,28 +622,22 @@ class _Engine {
     if (refSpan < 400000 || takeSpan <= 0) return;
     final speaking = takeSpan / refSpan;
     final articulation = (takeSpan - pauses.$2) / math.max(1, refSpan - pauses.$1);
-    dims[Dimension.pace] = DimensionResult(
-      coverage: pairs.length / ref.words.length,
-      confidence: 0.9,
-      metrics: {'speaking': speaking, 'articulation': articulation},
-    );
+    dims[Dimension.pace] = DimensionResult(coverage: pairs.length / ref.words.length, confidence: 0.9, metrics: {'speaking': speaking, 'articulation': articulation});
     if (speaking >= 1.15 || speaking <= 0.87) {
-      obs.add(Observation(
-        dimension: Dimension.pace,
-        kind: speaking > 1 ? 'slower' : 'faster',
-        words: [for (final p in pairs) p.$1],
-        refStartUs: r(pairs.first.$1).startUs,
-        refEndUs: r(pairs.last.$1).endUs,
-        takeStartUs: t(pairs.first.$2).startUs,
-        takeEndUs: t(pairs.last.$2).endUs,
-        magnitude: math.min(1.0, math.log(speaking).abs() / math.log(1.6)),
-        confidence: 0.9,
-        values: {
-          'percent': ((speaking - 1).abs() * 100).round(),
-          'articulationPercent': ((articulation - 1).abs() * 100).round(),
-          'pausesDiffer': (articulation - 1).abs() < 0.1,
-        },
-      ));
+      obs.add(
+        Observation(
+          dimension: Dimension.pace,
+          kind: speaking > 1 ? 'slower' : 'faster',
+          words: [for (final p in pairs) p.$1],
+          refStartUs: r(pairs.first.$1).startUs,
+          refEndUs: r(pairs.last.$1).endUs,
+          takeStartUs: t(pairs.first.$2).startUs,
+          takeEndUs: t(pairs.last.$2).endUs,
+          magnitude: math.min(1.0, math.log(speaking).abs() / math.log(1.6)),
+          confidence: 0.9,
+          values: {'percent': ((speaking - 1).abs() * 100).round(), 'articulationPercent': ((articulation - 1).abs() * 100).round(), 'pausesDiffer': (articulation - 1).abs() < 0.1},
+        ),
+      );
     }
   }
 }

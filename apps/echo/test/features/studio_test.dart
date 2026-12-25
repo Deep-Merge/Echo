@@ -43,10 +43,10 @@ final fallingMorning = FakeTake(
   (t) => t >= 0.3 && t < 0.6
       ? 120
       : t >= 0.6 && t < 1.1
-          ? 140 - 30 * (t - 0.6) / 0.5
-          : t >= 1.2 && t < 1.8
-              ? 135 - 35 * (t - 1.2) / 0.6
-              : 0,
+      ? 140 - 30 * (t - 0.6) / 0.5
+      : t >= 1.2 && t < 1.8
+      ? 135 - 35 * (t - 1.2) / 0.6
+      : 0,
 );
 
 Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
@@ -58,26 +58,29 @@ Future<(TestData, FakeStudioAudio, List<(String, String)>)> pumpStudio(
   List<Override> extra = const [],
   bool idioms = false,
   bool conversation = false,
+  bool longAnswer = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = TestData();
-  await seedStudioLesson(data, idioms: idioms, conversation: conversation);
+  await seedStudioLesson(data, idioms: idioms, conversation: conversation, longAnswer: longAnswer);
   final audio = FakeStudioAudio(take: take);
   final analyzed = <(String, String)>[];
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      ...await appOverrides(data, theme: theme, prefs: prefs),
-      studioAudioProvider.overrideWithValue(audio),
-      takeAnalyzerProvider.overrideWithValue((path, text) async {
-        analyzed.add((path, text));
-        return audio.take!.content(text.split(' '));
-      }),
-      ...extra,
-    ],
-    child: EchoApp(initialLocation: studioPath('L1')),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...await appOverrides(data, theme: theme, prefs: prefs),
+        studioAudioProvider.overrideWithValue(audio),
+        takeAnalyzerProvider.overrideWithValue((path, text) async {
+          analyzed.add((path, text));
+          return audio.take!.content(text.split(' '));
+        }),
+        ...extra,
+      ],
+      child: EchoApp(initialLocation: studioPath('L1')),
+    ),
+  );
   await tester.pumpAndSettle();
   return (data, audio, analyzed);
 }
@@ -115,10 +118,15 @@ void main() {
     await seedStudioLesson(data, id: 'L2', title: 'Second lesson');
     final db = data.db;
     await (db.update(db.lessons)..where((l) => l.id.equals('L1'))).write(LessonsCompanion(lastOpenedAt: Value(DateTime.utc(2026, 12, 20))));
-    await tester.pumpWidget(ProviderScope(
-      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
-      child: EchoApp(initialLocation: Destination.studio.path),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...await appOverrides(data),
+          studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning)),
+        ],
+        child: EchoApp(initialLocation: Destination.studio.path),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No lesson to practice yet'), findsNothing);
     expect(find.text('Sentence 1 of 2'), findsOneWidget);
@@ -134,10 +142,15 @@ void main() {
     expect(find.text('Sentence 2 of 2'), findsOneWidget);
     await unmountApp(tester);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
-      child: EchoApp(initialLocation: studioPath('L1')),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...await appOverrides(data),
+          studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning)),
+        ],
+        child: EchoApp(initialLocation: studioPath('L1')),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Sentence 2 of 2'), findsOneWidget);
     await unmountApp(tester);
@@ -199,10 +212,15 @@ void main() {
     await seedStudioLesson(data);
     // As the recogniser sometimes splits "long-term": "long" + "-term".
     await data.db.customStatement("UPDATE segments SET text = '-morning,' WHERE type = 'word' AND text = 'morning,'");
-    await tester.pumpWidget(ProviderScope(
-      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning))],
-      child: EchoApp(initialLocation: studioPath('L1')),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...await appOverrides(data),
+          studioAudioProvider.overrideWithValue(FakeStudioAudio(take: fallingMorning)),
+        ],
+        child: EchoApp(initialLocation: studioPath('L1')),
+      ),
+    );
     await tester.pumpAndSettle();
     final a = tester.getRect(inScript('Good')), b = tester.getRect(inScript('-morning,'));
     expect(b.center.dy, a.center.dy);
@@ -247,10 +265,12 @@ void main() {
 
   testWidgets('Studio with no lessons points to the Library', (tester) async {
     final data = TestData();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio())],
-      child: EchoApp(initialLocation: Destination.studio.path),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [...await appOverrides(data), studioAudioProvider.overrideWithValue(FakeStudioAudio())],
+        child: EchoApp(initialLocation: Destination.studio.path),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No lesson to practice yet'), findsOneWidget);
     await unmountApp(tester);
@@ -268,8 +288,7 @@ void main() {
     await settleRound(tester);
 
     expect(audio.captures, 1);
-    expect(audio.expectedSpeechUs, inInclusiveRange(500000, 800000),
-        reason: 'about half the original speech (1.5 s of words): pauses before that are reading, not the end');
+    expect(audio.expectedSpeechUs, inInclusiveRange(500000, 800000), reason: 'about half the original speech (1.5 s of words): pauses before that are reading, not the end');
     expect(analyzed.single.$2, 'Good morning, everyone.');
     expect(find.text("On ‘morning’ the speaker's voice rose. Yours fell."), findsOneWidget);
     expect(find.text('Just ‘morning’'), findsOneWidget);
@@ -481,7 +500,12 @@ void main() {
   });
 
   testWidgets('the hint choice carries over to the next visit', (tester) async {
-    await pumpStudio(tester, prefs: {'studio.hints': ['pauses']});
+    await pumpStudio(
+      tester,
+      prefs: {
+        'studio.hints': ['pauses'],
+      },
+    );
     expect(find.text('Hints 1/3'), findsOneWidget);
     expect(find.descendant(of: find.byType(ScriptLegend), matching: find.text('pause')), findsOneWidget);
     expect(find.text('emphasis'), findsNothing);
@@ -519,7 +543,11 @@ void main() {
     await tester.pumpAndSettle();
     final panel = find.byType(SentencesColumn);
     expect(find.descendant(of: panel, matching: find.text('Good morning, everyone.')), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.text('1.1')), findsNothing, reason: 'no group rows');
+    expect(
+      find.descendant(of: panel, matching: find.text('1.1')),
+      findsNothing,
+      reason: 'no group rows',
+    );
     await tester.tap(find.descendant(of: panel, matching: find.text('2')));
     await tester.pumpAndSettle();
     expect(find.text('Sentence 2 of 2'), findsOneWidget);
@@ -587,8 +615,16 @@ void main() {
   group('regression 7: words stay over their graphs', () {
     final words = [
       for (final (t, s, e) in [
-        ('I', 0.10, 0.18), ('have', 0.18, 0.36), ('been', 0.36, 0.48), ('looking', 0.55, 0.92), ('forward', 0.92, 1.30),
-        ('to', 1.30, 1.38), ('this', 1.38, 1.60), ('conversation', 1.75, 2.60), ('with', 2.60, 2.75), ('everyone.', 2.80, 3.40),
+        ('I', 0.10, 0.18),
+        ('have', 0.18, 0.36),
+        ('been', 0.36, 0.48),
+        ('looking', 0.55, 0.92),
+        ('forward', 0.92, 1.30),
+        ('to', 1.30, 1.38),
+        ('this', 1.38, 1.60),
+        ('conversation', 1.75, 2.60),
+        ('with', 2.60, 2.75),
+        ('everyone.', 2.80, 3.40),
       ])
         SpokenWord(t, (s * 1e6).round(), (e * 1e6).round()),
     ];
@@ -633,9 +669,20 @@ void main() {
       // Sentence 2 of the user's lesson, second group, in a narrow graph.
       final long = [
         for (final (t, st, e) in [
-          ('and', 2.12, 2.30), ("I'm", 2.30, 2.42), ('pretty', 2.42, 2.80), ('sure', 2.80, 3.05), ('her', 3.05, 3.18),
-          ('first', 3.18, 3.50), ('question', 3.50, 3.98), ('is', 3.98, 4.10), ('why', 4.10, 4.30), ('the', 4.30, 4.38),
-          ('launch', 4.38, 4.70), ('moved', 4.70, 4.95), ('two', 4.95, 5.15), ('weeks.', 5.15, 5.60),
+          ('and', 2.12, 2.30),
+          ("I'm", 2.30, 2.42),
+          ('pretty', 2.42, 2.80),
+          ('sure', 2.80, 3.05),
+          ('her', 3.05, 3.18),
+          ('first', 3.18, 3.50),
+          ('question', 3.50, 3.98),
+          ('is', 3.98, 4.10),
+          ('why', 4.10, 4.30),
+          ('the', 4.30, 4.38),
+          ('launch', 4.38, 4.70),
+          ('moved', 4.70, 4.95),
+          ('two', 4.95, 5.15),
+          ('weeks.', 5.15, 5.60),
         ])
           SpokenWord(t, (st * 1e6).round(), (e * 1e6).round()),
       ];
@@ -662,12 +709,16 @@ void main() {
         expect(tester.getRect(inScript(w)).width, greaterThan(0), reason: 'the script shows every word too');
       }
       // Graph labels never overlap.
-      final rects = [for (final w in ['Good', 'morning,', 'everyone.']) tester.getRect(onStage(w))];
+      final rects = [
+        for (final w in ['Good', 'morning,', 'everyone.']) tester.getRect(onStage(w)),
+      ];
       for (var k = 1; k < rects.length; k++) {
         expect(rects[k].left, greaterThanOrEqualTo(rects[k - 1].right - 0.5));
       }
       // Labels read in spoken order: rightwards on a line, then down.
-      final at = [for (final w in ['Good', 'morning,', 'everyone.']) tester.getCenter(onStage(w))];
+      final at = [
+        for (final w in ['Good', 'morning,', 'everyone.']) tester.getCenter(onStage(w)),
+      ];
       for (var k = 1; k < at.length; k++) {
         final sameLine = (at[k].dy - at[k - 1].dy).abs() < 4;
         expect(sameLine ? at[k].dx > at[k - 1].dx : at[k].dy > at[k - 1].dy, isTrue);

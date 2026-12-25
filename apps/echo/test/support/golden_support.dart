@@ -32,12 +32,13 @@ Future<void> loadGoldenFonts() async {
     await loader.load();
   }
 
-  await family('Inter', [for (final w in [400, 500, 600, 700]) 'assets/fonts/inter-$w.ttf']);
+  await family('Inter', [
+    for (final w in [400, 500, 600, 700]) 'assets/fonts/inter-$w.ttf',
+  ]);
   await family('Fraunces', ['assets/fonts/fraunces-500.ttf', 'assets/fonts/fraunces-600.ttf']);
   await family('JetBrains Mono', ['assets/fonts/jetbrains-mono-400.ttf', 'assets/fonts/jetbrains-mono-500.ttf']);
   await family('packages/lucide_icons_flutter/Lucide', ['packages/lucide_icons_flutter/assets/lucide.ttf']);
-  await family('packages/lucide_icons_flutter/Lucide600',
-      ['packages/lucide_icons_flutter/assets/build_font/LucideVariable-w600.ttf']);
+  await family('packages/lucide_icons_flutter/Lucide600', ['packages/lucide_icons_flutter/assets/build_font/LucideVariable-w600.ttf']);
 }
 
 /// Ends a test that pumped the app: unmounts it, then lets Drift's

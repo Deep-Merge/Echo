@@ -62,27 +62,25 @@ Uint8List studioFeatureBytes({int frames = 450}) {
 /// With [idioms], the same audio as an idiom lesson ("good morning" and its
 /// example, spoken by a synthetic voice). With [conversation], a role-play:
 /// an interviewer says the first line, the learner ("You") the second.
-Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up', bool idioms = false, bool conversation = false}) async {
+Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Morning stand-up', bool idioms = false, bool conversation = false, bool longAnswer = false}) async {
+  conversation = conversation || longAnswer;
   final db = d.db;
   final now = DateTime.utc(2026, 12, 17);
-  await db.into(db.lessons).insert(LessonsCompanion.insert(
-        id: id,
-        title: title,
-        sourceType: conversation ? 'script' : 'audio',
-        tagsJson: Value(conversation ? '["Conversation"]' : '[]'),
-        status: const Value('preparing'),
-        createdAt: now,
-      ));
-  await db.into(db.mediaItems).insert(MediaItemsCompanion.insert(
-        id: 'M$id',
-        relativePath: 'media/$id.wav',
-        checksum: id,
-        durationUs: 4500000,
-        channels: 1,
-        sampleRate: 16000,
-        origin: 'import',
-        createdAt: now,
-      ));
+  await db
+      .into(db.lessons)
+      .insert(
+        LessonsCompanion.insert(
+          id: id,
+          title: title,
+          sourceType: conversation ? 'script' : 'audio',
+          tagsJson: Value(conversation ? '["Conversation"]' : '[]'),
+          status: const Value('preparing'),
+          createdAt: now,
+        ),
+      );
+  await db
+      .into(db.mediaItems)
+      .insert(MediaItemsCompanion.insert(id: 'M$id', relativePath: 'media/$id.wav', checksum: id, durationUs: 4500000, channels: 1, sampleRate: 16000, origin: 'import', createdAt: now));
   final bytes = studioFeatureBytes();
   File(d.paths.absolute('features/$id.ecft'))
     ..createSync(recursive: true)
@@ -91,25 +89,19 @@ Future<void> seedStudioLesson(TestData d, {String id = 'L1', String title = 'Mor
     db,
     lessonId: id,
     mediaId: 'M$id',
-    lesson: conversation
+    lesson: longAnswer
+        ? sampleLongAnswerLesson()
+        : conversation
         ? sampleConversationLesson()
         : idioms
-            ? sampleScriptLesson()
-            : (sampleLesson()..['needs_review'] = false),
+        ? sampleScriptLesson()
+        : (sampleLesson()..['needs_review'] = false),
     script: conversation ? sampleConversation : null,
     features: FeatureFile.parse(bytes),
     featuresPath: 'features/$id.ecft',
     now: now,
   );
-  await db.into(db.jobs).insert(JobsCompanion.insert(
-        id: 'J$id',
-        operation: 'import',
-        inputHash: '',
-        pipelineVersion: 'd3.1',
-        stage: 'done',
-        lessonId: Value(id),
-        updatedAt: now,
-      ));
+  await db.into(db.jobs).insert(JobsCompanion.insert(id: 'J$id', operation: 'import', inputHash: '', pipelineVersion: 'd3.1', stage: 'done', lessonId: Value(id), updatedAt: now));
   final job = d.paths.jobDir('J$id')..createSync(recursive: true);
   File(p.join(job.path, 'audio.wav')).writeAsBytesSync(silentWav(4500000));
 }
@@ -121,7 +113,10 @@ const sampleConversation = Conversation(
     ConversationSpeaker(name: 'Interviewer', voice: 'af_heart'),
     ConversationSpeaker(name: 'You', voice: 'am_michael', me: true),
   ],
-  turns: [ConversationTurn(speaker: 0, text: 'Good morning, everyone.'), ConversationTurn(speaker: 1, text: 'Shall we start?')],
+  turns: [
+    ConversationTurn(speaker: 0, text: 'Good morning, everyone.'),
+    ConversationTurn(speaker: 1, text: 'Shall we start?'),
+  ],
   idioms: [Idiom(phrase: 'shall we', meaning: 'let us begin')],
 );
 
@@ -224,8 +219,7 @@ class FakeStudioAudio implements StudioAudio {
   List<PlayItem> get lastPlan => plans.last.$1;
 
   /// Pretends the engine is audible at [us] of [slot].
-  void audibleAt(int us, {Slot slot = Slot.reference, int item = 0}) =>
-      _position = PlayPosition(PlayState.item, item: item, repeat: 0, slot: slot, positionUs: us);
+  void audibleAt(int us, {Slot slot = Slot.reference, int item = 0}) => _position = PlayPosition(PlayState.item, item: item, repeat: 0, slot: slot, positionUs: us);
 
   @override
   Future<void> loadReference(String path) async => reference = path;
@@ -308,15 +302,7 @@ class FakeStudioAudio implements StudioAudio {
   @override
   QualityReport takeQuality() {
     _readable();
-    return QualityReport(
-      peakDbfs: -6,
-      clipFraction: 0,
-      noiseFloorDb: -60,
-      speechLevelDb: -22,
-      snrDb: 38,
-      dropouts: 0,
-      flags: take?.flags ?? {QualityFlag.noSpeech},
-    );
+    return QualityReport(peakDbfs: -6, clipFraction: 0, noiseFloorDb: -60, speechLevelDb: -22, snrDb: 38, dropouts: 0, flags: take?.flags ?? {QualityFlag.noSpeech});
   }
 
   /// Thrown by the next [analyzeTake], once.

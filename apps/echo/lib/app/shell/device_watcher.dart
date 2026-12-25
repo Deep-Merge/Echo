@@ -40,9 +40,7 @@ class _DeviceWatcherState extends ConsumerState<DeviceWatcher> {
         final input = e.kind == DeviceKind.input;
         EchoToast.show(
           context,
-          input
-              ? 'Microphone disconnected. Recording stopped and what you said is kept.'
-              : 'Audio output disconnected. Playback stopped; now using ${ref.read(audioDevicesProvider).outputName}.',
+          input ? 'Microphone disconnected. Recording stopped and what you said is kept.' : 'Audio output disconnected. Playback stopped; now using ${ref.read(audioDevicesProvider).outputName}.',
           icon: input ? LucideIcons.micOff : LucideIcons.headphoneOff,
           tone: Tone.caution,
         );
@@ -51,12 +49,8 @@ class _DeviceWatcherState extends ConsumerState<DeviceWatcher> {
         final s = ref.read(audioDevicesProvider);
         EchoToast.show(
           context,
-          e.kind == DeviceKind.input
-              ? 'Now recording from ${s.inputName}.'
-              : 'Now playing through ${s.outputName}.',
-          icon: e.kind == DeviceKind.input
-              ? LucideIcons.mic
-              : LucideIcons.headphones,
+          e.kind == DeviceKind.input ? 'Now recording from ${s.inputName}.' : 'Now playing through ${s.outputName}.',
+          icon: e.kind == DeviceKind.input ? LucideIcons.mic : LucideIcons.headphones,
         );
       default:
         break;

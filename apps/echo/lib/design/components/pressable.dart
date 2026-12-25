@@ -6,12 +6,7 @@ import '../tokens.dart';
 
 /// Visual state passed to [Pressable.builder].
 class PressState {
-  const PressState({
-    required this.hovered,
-    required this.pressed,
-    required this.focused,
-    required this.enabled,
-  });
+  const PressState({required this.hovered, required this.pressed, required this.focused, required this.enabled});
   final bool hovered;
   final bool pressed;
   final bool focused;
@@ -68,12 +63,7 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final echo = context.echo;
-    final state = PressState(
-      hovered: _hovered && _enabled,
-      pressed: _pressed && _enabled,
-      focused: _focused,
-      enabled: _enabled,
-    );
+    final state = PressState(hovered: _hovered && _enabled, pressed: _pressed && _enabled, focused: _focused, enabled: _enabled);
     Widget child = FocusableActionDetector(
       enabled: _enabled,
       autofocus: widget.autofocus,
@@ -81,10 +71,7 @@ class _PressableState extends State<Pressable> {
       mouseCursor: _enabled ? widget.cursor : SystemMouseCursors.basic,
       onShowHoverHighlight: (v) => setState(() => _hovered = v),
       onShowFocusHighlight: (v) => setState(() => _focused = v),
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
+      shortcuts: const {SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(), SingleActivator(LogicalKeyboardKey.space): ActivateIntent()},
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (_) {
@@ -107,25 +94,14 @@ class _PressableState extends State<Pressable> {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: widget.borderRadius,
-              border: _focused
-                  ? Border.all(color: echo.palette.focusRing, width: 2)
-                  : null,
+              border: _focused ? Border.all(color: echo.palette.focusRing, width: 2) : null,
             ),
-            child: Opacity(
-              opacity: _enabled ? 1 : 0.42,
-              child: widget.builder(context, state),
-            ),
+            child: Opacity(opacity: _enabled ? 1 : 0.42, child: widget.builder(context, state)),
           ),
         ),
       ),
     );
-    child = Semantics(
-      button: true,
-      enabled: _enabled,
-      toggled: widget.isToggled,
-      label: widget.semanticLabel,
-      child: child,
-    );
+    child = Semantics(button: true, enabled: _enabled, toggled: widget.isToggled, label: widget.semanticLabel, child: child);
     if (widget.tooltip != null) {
       child = Tooltip(message: widget.tooltip!, child: child);
     }

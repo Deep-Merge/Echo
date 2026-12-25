@@ -79,147 +79,152 @@ class _MelodyGraphState extends State<MelodyGraph> {
     final labelStyle = echo.text.body.copyWith(fontSize: math.max(10.0, 15 * zoom));
     final track = widget.lesson.track(s.speakerId);
 
-    return LayoutBuilder(builder: (context, box) {
-      final width = box.maxWidth;
-      double measure(String text) => (TextPainter(
-            text: TextSpan(text: text, style: labelStyle.copyWith(fontWeight: FontWeight.w700)),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-          )..layout())
-              .width;
-      final labelH = scaler.scale(24 * math.max(0.7, zoom));
-      final layout = StageLayout.compute(
-        words: s.words,
-        groups: [for (final g in s.groups) (g.first, g.end)],
-        width: width,
-        labelWidth: measure,
-        labelHeight: labelH,
-        zoom: zoom,
-        inset: 8,
-      );
-      final plotTop = scaler.scale(22);
-      final plotH = rowPlotHeight(layout.rows.length) * zoom * widget.plotScale;
-      final rowH = plotTop + plotH + labelH + 10;
-      const rowGap = Space.x4;
-      final overlay = st.concealed ? null : TakeOverlay.of(widget.take, widget.controller.wordsOf(widget.unit));
-      final melodyShown = !st.concealed && (st.hint(Hint.melody) || overlay != null);
-      final range = _pitchRange(track, s.words.first.startUs - StageLayout.leadUs, s.words.last.endUs + StageLayout.leadUs, overlay);
-      final cue = _cue;
-      final unitWords = widget.controller.wordsOf(widget.unit);
-      final unitSpan = (unitWords.first.startUs - unitLeadUs, unitWords.last.endUs + unitTailUs);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth;
+        double measure(String text) => (TextPainter(
+          text: TextSpan(
+            text: text,
+            style: labelStyle.copyWith(fontWeight: FontWeight.w700),
+          ),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout()).width;
+        final labelH = scaler.scale(24 * math.max(0.7, zoom));
+        final layout = StageLayout.compute(words: s.words, groups: [for (final g in s.groups) (g.first, g.end)], width: width, labelWidth: measure, labelHeight: labelH, zoom: zoom, inset: 8);
+        final plotTop = scaler.scale(22);
+        final plotH = rowPlotHeight(layout.rows.length) * zoom * widget.plotScale;
+        final rowH = plotTop + plotH + labelH + 10;
+        const rowGap = Space.x4;
+        final overlay = st.concealed ? null : TakeOverlay.of(widget.take, widget.controller.wordsOf(widget.unit));
+        final melodyShown = !st.concealed && (st.hint(Hint.melody) || overlay != null);
+        final range = _pitchRange(track, s.words.first.startUs - StageLayout.leadUs, s.words.last.endUs + StageLayout.leadUs, overlay);
+        final cue = _cue;
+        final unitWords = widget.controller.wordsOf(widget.unit);
+        final unitSpan = (unitWords.first.startUs - unitLeadUs, unitWords.last.endUs + unitTailUs);
 
-      // Only when practice is narrowed to part of the sentence.
-      String title() {
-        final u = widget.unit;
-        final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
-        if (u.first == 0 && u.end == s.words.length) return '';
-        if (ga == gb) return 'Thought group ${ga + 1} of ${s.groups.length}';
-        return 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
-      }
-
-      int rowAt(double y) => (y / (rowH + rowGap)).floor().clamp(0, layout.rows.length - 1);
-      int wordAt(int r, double x) {
-        final t = layout.timeAt(r, x);
-        final row = layout.rows[r];
-        var best = row.first;
-        for (var i = row.first; i < row.end; i++) {
-          if ((s.words[i].startUs + s.words[i].endUs) / 2 <= t) best = i;
+        // Only when practice is narrowed to part of the sentence.
+        String title() {
+          final u = widget.unit;
+          final ga = s.groupOf(u.first), gb = s.groupOf(u.end - 1);
+          if (u.first == 0 && u.end == s.words.length) return '';
+          if (ga == gb) return 'Thought group ${ga + 1} of ${s.groups.length}';
+          return 'Thought groups ${ga + 1}–${gb + 1} of ${s.groups.length}';
         }
-        return best;
-      }
 
-      return Listener(
-        // Ctrl + mouse wheel zooms, as in a browser.
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent && HardwareKeyboard.instance.isControlPressed && e.scrollDelta.dy != 0) {
-            widget.controller.zoomGraph(e.scrollDelta.dy < 0 ? 1 : -1);
+        int rowAt(double y) => (y / (rowH + rowGap)).floor().clamp(0, layout.rows.length - 1);
+        int wordAt(int r, double x) {
+          final t = layout.timeAt(r, x);
+          final row = layout.rows[r];
+          var best = row.first;
+          for (var i = row.first; i < row.end; i++) {
+            if ((s.words[i].startUs + s.words[i].endUs) / 2 <= t) best = i;
           }
-        },
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text(title(), style: echo.text.label.copyWith(color: p.textSecondary)),
-          const Spacer(),
-          ?widget.header,
-        ]),
-        const SizedBox(height: Space.x2),
-        ValueListenableBuilder<int?>(
-          valueListenable: widget.playhead,
-          builder: (context, t, _) => SizedBox(
-            height: layout.rows.length * rowH + (layout.rows.length - 1) * rowGap,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) {
-                final r = rowAt(d.localPosition.dy);
-                _drag = (r, wordAt(r, d.localPosition.dx));
-                _dragX = d.localPosition.dx;
-              },
-              onHorizontalDragUpdate: (d) {
-                final from = _drag;
-                // A click that wobbled is not a loop.
-                if (from == null || ((d.localPosition.dx - _dragX).abs() < loopDragMin && rowAt(d.localPosition.dy) == from.$1)) return;
-                final i = wordAt(rowAt(d.localPosition.dy), d.localPosition.dx);
-                final (a, b) = i < from.$2 ? (i, from.$2) : (from.$2, i);
-                widget.controller.setLoop((math.max(0, s.words[a].startUs - unitLeadUs), s.words[b].endUs + unitTailUs));
-              },
-              onHorizontalDragEnd: (_) => _drag = null,
-              child: Stack(clipBehavior: Clip.none, children: [
-                for (var r = 0; r < layout.rows.length; r++)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: r * (rowH + rowGap),
-                    height: rowH,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned.fill(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            painter: _MelodyPainter(
-                              layout: layout,
-                              row: r,
-                              words: s.words,
-                              track: track,
-                              marks: marks,
-                              state: st,
-                              overlay: overlay,
-                              melodyShown: melodyShown,
-                              cue: cue,
-                              playhead: t,
-                              hoverWord: _hoverWord,
-                              plotTop: plotTop,
-                              plotHeight: plotH,
-                              range: range,
-                              unitStartUs: unitSpan.$1,
-                              unitEndUs: unitSpan.$2,
-                              palette: p,
-                              caption: echo.text.caption.copyWith(color: p.textTertiary),
-                              textScaler: scaler,
+          return best;
+        }
+
+        return Listener(
+          // Ctrl + mouse wheel zooms, as in a browser.
+          onPointerSignal: (e) {
+            if (e is PointerScrollEvent && HardwareKeyboard.instance.isControlPressed && e.scrollDelta.dy != 0) {
+              widget.controller.zoomGraph(e.scrollDelta.dy < 0 ? 1 : -1);
+            }
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(title(), style: echo.text.label.copyWith(color: p.textSecondary)),
+                  const Spacer(),
+                  ?widget.header,
+                ],
+              ),
+              const SizedBox(height: Space.x2),
+              ValueListenableBuilder<int?>(
+                valueListenable: widget.playhead,
+                builder: (context, t, _) => SizedBox(
+                  height: layout.rows.length * rowH + (layout.rows.length - 1) * rowGap,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (d) {
+                      final r = rowAt(d.localPosition.dy);
+                      _drag = (r, wordAt(r, d.localPosition.dx));
+                      _dragX = d.localPosition.dx;
+                    },
+                    onHorizontalDragUpdate: (d) {
+                      final from = _drag;
+                      // A click that wobbled is not a loop.
+                      if (from == null || ((d.localPosition.dx - _dragX).abs() < loopDragMin && rowAt(d.localPosition.dy) == from.$1)) return;
+                      final i = wordAt(rowAt(d.localPosition.dy), d.localPosition.dx);
+                      final (a, b) = i < from.$2 ? (i, from.$2) : (from.$2, i);
+                      widget.controller.setLoop((math.max(0, s.words[a].startUs - unitLeadUs), s.words[b].endUs + unitTailUs));
+                    },
+                    onHorizontalDragEnd: (_) => _drag = null,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var r = 0; r < layout.rows.length; r++)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: r * (rowH + rowGap),
+                            height: rowH,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned.fill(
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: _MelodyPainter(
+                                        layout: layout,
+                                        row: r,
+                                        words: s.words,
+                                        track: track,
+                                        marks: marks,
+                                        state: st,
+                                        overlay: overlay,
+                                        melodyShown: melodyShown,
+                                        cue: cue,
+                                        playhead: t,
+                                        hoverWord: _hoverWord,
+                                        plotTop: plotTop,
+                                        plotHeight: plotH,
+                                        range: range,
+                                        unitStartUs: unitSpan.$1,
+                                        unitEndUs: unitSpan.$2,
+                                        palette: p,
+                                        caption: echo.text.caption.copyWith(color: p.textTertiary),
+                                        textScaler: scaler,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                for (final b in layout.words.where((b) => b.row == r)) _label(context, s, marks, b, plotTop + plotH + 6, labelH, labelStyle, t),
+                              ],
                             ),
                           ),
-                        ),
-                      ),
-                      for (final b in layout.words.where((b) => b.row == r))
-                        _label(context, s, marks, b, plotTop + plotH + 6, labelH, labelStyle, t),
-                    ]),
-                  ),
-                if (!melodyShown)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: plotTop + plotH / 2 - 12,
-                    child: Text(
-                      st.concealed
-                          ? 'Say it from memory. Words and melody appear after your take.'
-                          : 'Melody hidden. Record, then compare with the original.',
-                      textAlign: TextAlign.center,
-                      style: echo.text.bodySecondary.copyWith(color: p.textTertiary),
+                        if (!melodyShown)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: plotTop + plotH / 2 - 12,
+                            child: Text(
+                              st.concealed ? 'Say it from memory. Words and melody appear after your take.' : 'Melody hidden. Record, then compare with the original.',
+                              textAlign: TextAlign.center,
+                              style: echo.text.bodySecondary.copyWith(color: p.textTertiary),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ]),
-            ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ]));
-    });
+        );
+      },
+    );
   }
 
   /// One pitch scale for the whole sentence, so rows compare.
@@ -350,15 +355,17 @@ class _MelodyPainter extends CustomPainter {
     final ref = track.voicedRuns(t0, t1).where((r) => r.length >= 3).toList();
     final take = [
       for (final r in overlay?.runs ?? const <List<(int, double)>>[])
-        [for (final e in r) if (e.$1 >= t0 && e.$1 <= t1) e],
+        [
+          for (final e in r)
+            if (e.$1 >= t0 && e.$1 <= t1) e,
+        ],
     ].where((r) => r.length >= 2).toList();
 
     // Bands: emphasized words, pauses, the loop, the coached span.
     for (var i = r.first; i < r.end; i++) {
       final l = x(words[i].startUs), rr = x(words[i].endUs);
       if (!state.concealed && state.hint(Hint.stress) && marks.emphasis.contains(i)) {
-        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, rr + 2, size.height, const Radius.circular(8)),
-            Paint()..color = p.reference.withValues(alpha: 0.08));
+        canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, rr + 2, size.height, const Radius.circular(8)), Paint()..color = p.reference.withValues(alpha: 0.08));
       } else if (hoverWord == i) {
         canvas.drawRRect(RRect.fromLTRBR(l - 2, top - 8, rr + 2, size.height, const Radius.circular(8)), Paint()..color = p.surface2);
       }
@@ -368,9 +375,13 @@ class _MelodyPainter extends CustomPainter {
           canvas.drawRect(Rect.fromLTRB(a, top, b, bottom), Paint()..color = p.surface3.withValues(alpha: 0.5));
           for (final dx in [-2.5, 2.5]) {
             final cx = (a + b) / 2 + dx;
-            canvas.drawLine(Offset(cx, bottom - 16), Offset(cx, bottom - 4), Paint()
-              ..color = p.textTertiary
-              ..strokeWidth = 1.6);
+            canvas.drawLine(
+              Offset(cx, bottom - 16),
+              Offset(cx, bottom - 4),
+              Paint()
+                ..color = p.textTertiary
+                ..strokeWidth = 1.6,
+            );
           }
         }
       }
@@ -381,7 +392,14 @@ class _MelodyPainter extends CustomPainter {
       if (b > a) {
         canvas.drawRect(Rect.fromLTRB(a, top - 8, b, bottom), Paint()..color = p.reference.withValues(alpha: 0.12));
         for (final (e, edge) in [(a, loop.$1 >= t0), (b, loop.$2 <= t1)]) {
-          if (edge) canvas.drawLine(Offset(e, top - 8), Offset(e, bottom), Paint()..color = p.reference..strokeWidth = 2);
+          if (edge)
+            canvas.drawLine(
+              Offset(e, top - 8),
+              Offset(e, bottom),
+              Paint()
+                ..color = p.reference
+                ..strokeWidth = 2,
+            );
         }
       }
     }
@@ -389,14 +407,16 @@ class _MelodyPainter extends CustomPainter {
     if (c != null && c.refEndUs > t0 && c.refStartUs < t1) {
       // The part of the line the coach's tip is about, labelled with the tip.
       // A tip on most of the line (range, pace) is only outlined.
-      final rect = RRect.fromLTRBR(math.max(0, x(c.refStartUs) - 6), top - 10, math.min(size.width, x(c.refEndUs) + 6), bottom + 2,
-          const Radius.circular(10));
+      final rect = RRect.fromLTRBR(math.max(0, x(c.refStartUs) - 6), top - 10, math.min(size.width, x(c.refEndUs) + 6), bottom + 2, const Radius.circular(10));
       final broad = rect.width > size.width * 0.5;
       canvas.drawRRect(rect, Paint()..color = p.caution.withValues(alpha: broad ? 0.04 : 0.10));
-      canvas.drawRRect(rect, Paint()
-        ..color = p.caution.withValues(alpha: broad ? 0.35 : 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2);
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = p.caution.withValues(alpha: broad ? 0.35 : 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
       if (c.refStartUs >= t0) {
         final tag = TextPainter(
           text: TextSpan(
@@ -409,10 +429,13 @@ class _MelodyPainter extends CustomPainter {
         final tl = math.min(rect.left + 10, size.width - tag.width - 14);
         final tagRect = RRect.fromLTRBR(tl, rect.top - tag.height / 2 - 2, tl + tag.width + 12, rect.top + tag.height / 2 + 2, const Radius.circular(6));
         canvas.drawRRect(tagRect, Paint()..color = p.surface1);
-        canvas.drawRRect(tagRect, Paint()
-          ..color = p.caution.withValues(alpha: 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
+        canvas.drawRRect(
+          tagRect,
+          Paint()
+            ..color = p.caution.withValues(alpha: 0.45)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
         tag.paint(canvas, Offset(tagRect.left + 6, tagRect.top + 2));
       }
     }
@@ -425,8 +448,11 @@ class _MelodyPainter extends CustomPainter {
       canvas.drawLine(Offset(dx, y(0)), Offset(math.min(right, dx + 3), y(0)), base);
     }
     if (melodyShown && row == 0) {
-      final tp = TextPainter(text: TextSpan(text: 'usual pitch', style: caption.copyWith(fontSize: 11)), textDirection: TextDirection.ltr, textScaler: textScaler)
-        ..layout();
+      final tp = TextPainter(
+        text: TextSpan(text: 'usual pitch', style: caption.copyWith(fontSize: 11)),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
       tp.paint(canvas, Offset(left, y(0) - tp.height - 2));
     }
 
@@ -434,11 +460,15 @@ class _MelodyPainter extends CustomPainter {
       final split = playhead ?? t1;
       _reference(canvas, ref, x, y, split);
       for (final r in take) {
-        _dashed(canvas, _smooth([for (final e in _soft(r)) Offset(x(e.$1), y(e.$2))]), Paint()
-          ..color = p.learner
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6
-          ..strokeCap = StrokeCap.round);
+        _dashed(
+          canvas,
+          _smooth([for (final e in _soft(r)) Offset(x(e.$1), y(e.$2))]),
+          Paint()
+            ..color = p.learner
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round,
+        );
       }
     }
 
@@ -490,47 +520,56 @@ class _MelodyPainter extends CustomPainter {
         if (seg.length < 2) continue;
         final path = _smooth([for (final e in seg) Offset(x(e.$1), y(e.$2))]);
         if (!practised) {
-          canvas.drawPath(path, Paint()
-            ..color = p.reference.withValues(alpha: 0.2)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.4
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round);
+          canvas.drawPath(
+            path,
+            Paint()
+              ..color = p.reference.withValues(alpha: 0.2)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.4
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round,
+          );
           continue;
         }
         if (heard) {
-          canvas.drawPath(path, Paint()
-            ..color = p.reference.withValues(alpha: 0.3)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 9
-            ..strokeCap = StrokeCap.round
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+          canvas.drawPath(
+            path,
+            Paint()
+              ..color = p.reference.withValues(alpha: 0.3)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 9
+              ..strokeCap = StrokeCap.round
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+          );
         }
-        canvas.drawPath(path, Paint()
-          ..color = heard ? p.reference : p.reference.withValues(alpha: 0.38)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.2
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = heard ? p.reference : p.reference.withValues(alpha: 0.38)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.2
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
       }
     }
   }
 
   /// A 5-frame moving average: the drawn line, not the measurement.
   static List<(int, double)> _soft(List<(int, double)> r) => [
-        for (var i = 0; i < r.length; i++)
-          (
-            r[i].$1,
-            () {
-              final a = math.max(0, i - 2), b = math.min(r.length - 1, i + 2);
-              var sum = 0.0;
-              for (var k = a; k <= b; k++) {
-                sum += r[k].$2;
-              }
-              return sum / (b - a + 1);
-            }(),
-          ),
-      ];
+    for (var i = 0; i < r.length; i++)
+      (
+        r[i].$1,
+        () {
+          final a = math.max(0, i - 2), b = math.min(r.length - 1, i + 2);
+          var sum = 0.0;
+          for (var k = a; k <= b; k++) {
+            sum += r[k].$2;
+          }
+          return sum / (b - a + 1);
+        }(),
+      ),
+  ];
 
   static Path _smooth(List<Offset> pts) {
     final path = Path()..moveTo(pts.first.dx, pts.first.dy);
@@ -573,18 +612,30 @@ class MelodyLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    Widget key(Color c, String t, {bool dashed = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
-          if (dashed)
-            Row(children: [for (var i = 0; i < 3; i++) Container(margin: const EdgeInsets.only(right: 3), width: 5, height: 2.5, color: c)])
-          else
-            Container(width: 21, height: 3, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: Space.x2),
-          Text(t, style: echo.text.caption.copyWith(color: p.textSecondary)),
-        ]);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      key(p.reference, 'Original'),
-      if (showTake) ...[const SizedBox(width: Space.x4), key(p.learner, 'You', dashed: true)],
-    ]);
+    Widget key(Color c, String t, {bool dashed = false}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (dashed)
+          Row(
+            children: [for (var i = 0; i < 3; i++) Container(margin: const EdgeInsets.only(right: 3), width: 5, height: 2.5, color: c)],
+          )
+        else
+          Container(
+            width: 21,
+            height: 3,
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)),
+          ),
+        const SizedBox(width: Space.x2),
+        Text(t, style: echo.text.caption.copyWith(color: p.textSecondary)),
+      ],
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        key(p.reference, 'Original'),
+        if (showTake) ...[const SizedBox(width: Space.x4), key(p.learner, 'You', dashed: true)],
+      ],
+    );
   }
 }
 
@@ -599,30 +650,20 @@ class GraphZoom extends StatelessWidget {
   Widget build(BuildContext context) {
     final echo = context.echo;
     final p = echo.palette;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      EchoIconButton(
-        icon: LucideIcons.zoomOut,
-        tooltip: 'Zoom out: more of the sentence (Ctrl −)',
-        size: 28,
-        iconSize: 16,
-        onPressed: zoom > graphZooms.first ? () => onZoom(-1) : null,
-      ),
-      Tooltip(
-        message: 'Back to 100% (Ctrl 0)',
-        child: TextButton(
-          onPressed: zoom == 1.0 ? null : onReset,
-          style: TextButton.styleFrom(minimumSize: const Size(44, 28), padding: const EdgeInsets.symmetric(horizontal: 4)),
-          child: Text('${(zoom * 100).round()}%',
-              style: echo.text.mono.copyWith(fontSize: 12, color: zoom == 1.0 ? p.textTertiary : p.textPrimary)),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EchoIconButton(icon: LucideIcons.zoomOut, tooltip: 'Zoom out: more of the sentence (Ctrl −)', size: 28, iconSize: 16, onPressed: zoom > graphZooms.first ? () => onZoom(-1) : null),
+        Tooltip(
+          message: 'Back to 100% (Ctrl 0)',
+          child: TextButton(
+            onPressed: zoom == 1.0 ? null : onReset,
+            style: TextButton.styleFrom(minimumSize: const Size(44, 28), padding: const EdgeInsets.symmetric(horizontal: 4)),
+            child: Text('${(zoom * 100).round()}%', style: echo.text.mono.copyWith(fontSize: 12, color: zoom == 1.0 ? p.textTertiary : p.textPrimary)),
+          ),
         ),
-      ),
-      EchoIconButton(
-        icon: LucideIcons.zoomIn,
-        tooltip: 'Zoom in (Ctrl +)',
-        size: 28,
-        iconSize: 16,
-        onPressed: zoom < graphZooms.last ? () => onZoom(1) : null,
-      ),
-    ]);
+        EchoIconButton(icon: LucideIcons.zoomIn, tooltip: 'Zoom in (Ctrl +)', size: 28, iconSize: 16, onPressed: zoom < graphZooms.last ? () => onZoom(1) : null),
+      ],
+    );
   }
 }
