@@ -124,7 +124,7 @@ Interviewer: So, how do you usually approach a new project?
 You: Well, I like to touch base with the team first, just to make sure we're all on the same page.
 ```
 
-An answer can have several sentences on its one line (`You: Sure. I led the redesign at my last job. We shipped it in March.`).
+An answer can have several sentences on its one line (`You: Sure. I led the redesign at my last job. We shipped it in March.`), or several paragraphs: lines and paragraphs without a name carry on the answer above them, up to a paragraph that reads like a chat app's note ("Let me know if…"). Each sentence can be up to 300 characters, and a conversation up to 120 sentences.
 
 The names say who speaks; they are never read aloud. Every person gets their own voice (the voice picker under **People**), and one of them is you: the person called "You" or "Me", otherwise the second to speak. **This is me** changes it. Up to four people. Under **Idioms to practise**, list the idioms the conversation is for, one per line (`touch base = check in briefly`); Echo warns about any your lines don't use.
 
@@ -278,7 +278,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 342 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 344 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

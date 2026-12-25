@@ -61,6 +61,32 @@ Let me know if you'd like another version!''';
       );
     });
 
+    test('an answer of several paragraphs is one answer; a chat note after it is not', () {
+      const answer = '''Recruiter: So, tell me a little bit about yourself.
+You: Sure. I'm a data analyst with six years of experience, mostly in retail.
+
+I started at a small startup. I spent three years there building dashboards.
+
+Then I moved to a bank,
+and I've been there ever since.
+Recruiter: What are you looking for next?
+You: A bigger team.
+
+I'd like to lead a project from start to finish.
+
+Let me know if you'd like the conversation shorter!''';
+      expect(_turns(parseConversation(answer)), [
+        ['Recruiter', 'So, tell me a little bit about yourself.'],
+        [
+          'You',
+          "Sure. I'm a data analyst with six years of experience, mostly in retail. I started at a small startup. I spent three years there building dashboards. "
+              "Then I moved to a bank, and I've been there ever since.",
+        ],
+        ['Recruiter', 'What are you looking for next?'],
+        ['You', "A bigger team. I'd like to lead a project from start to finish."],
+      ]);
+    });
+
     test('names in any case are one person; notes are not people', () {
       final c = parseConversation('INTERVIEWER: Hi there.\ninterviewer (Sarah): Welcome.\nNote: keep it short.\nyou: Thanks!');
       expect(_turns(c), [
@@ -141,6 +167,22 @@ Let me know if you'd like another version!''';
         ).problem,
         'Choose which person is you.',
       );
+    });
+
+    test('a long answer is fine while each of its sentences is short enough', () {
+      Conversation saying(String answer) => Conversation(
+            title: '',
+            speakers: const [
+              ConversationSpeaker(name: 'Recruiter', voice: 'af_heart'),
+              ConversationSpeaker(name: 'You', voice: 'am_puck', me: true),
+            ],
+            turns: [const ConversationTurn(speaker: 0, text: 'Tell me about yourself.'), ConversationTurn(speaker: 1, text: answer)],
+          );
+      final sentence = 'I spent about four and a half years there building writing tools with Dr. Lee and J. Smith. ';
+      expect(saying(sentence * 8).problem, isNull, reason: '${(sentence * 8).length} characters, in sentences of ${sentence.length}');
+      expect(sentencesOf(sentence * 2), hasLength(2), reason: '"Dr." and "J." end no sentence');
+      expect(saying('${'very ' * 70}long.').problem, contains('too long for one sentence'));
+      expect(saying('Yes. ' * 121).problem, contains('sentences; 120 at most'));
     });
 
     test('round-trips through JSON and through its text', () {

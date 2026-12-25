@@ -142,8 +142,11 @@ class Conversation implements LessonScript {
     if (t.me == null) return 'Choose which person is you.';
     if (t.myTurns.isEmpty) return 'You have no lines yet.';
     if (t.lineCount > maxScriptLines) return 'That is ${t.lineCount} lines; $maxScriptLines at most. Split it into two lessons.';
-    for (final turn in t.turns) {
-      if (turn.text.length > maxScriptLineChars) return '“${turn.text.substring(0, 30)}…” is too long for one line. Split it into shorter sentences.';
+    // A long answer is voiced sentence by sentence: each sentence is a line.
+    final sentences = [for (final turn in t.turns) ...sentencesOf(turn.text)];
+    if (sentences.length > maxConversationSentences) return 'That is ${sentences.length} sentences; $maxConversationSentences at most. Split it into two lessons.';
+    for (final s in sentences) {
+      if (s.length > maxScriptLineChars) return '“${s.substring(0, 30)}…” is too long for one sentence. Split it into shorter sentences.';
     }
     return null;
   }
@@ -177,6 +180,17 @@ class Conversation implements LessonScript {
   int get hashCode => Object.hash(title, speed, Object.hashAll(speakers), Object.hashAll(turns), Object.hashAll(idioms));
 }
 
+/// The most sentences the PC voices in one conversation (the worker's limit).
+const maxConversationSentences = 120;
+
+/// The sentences of a turn, about as the PC splits it to voice it.
+List<String> sentencesOf(String text) => [
+      for (final s in text.split(_sentenceEnd))
+        if (s.trim().isNotEmpty) s.trim(),
+    ];
+
+final _sentenceEnd = RegExp(r'(?<=[a-z0-9)]{2}[.!?]+["”’)]*)\s+(?=["“‘(]?[A-Z0-9])');
+
 String _clean(String s) => s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
 
 /// What a pasted conversation says: who says each line, in order, and the
@@ -199,23 +213,43 @@ final _idiomsHeader = RegExp(r'^(?:the\s+)?(?:idioms?|phrases?|expressions?)(?:\
 ///     touch base = check in briefly
 ///
 /// Every line starts with who says it. A line without a name carries on the
-/// line before it, unless a blank line came between (chat apps' closing
-/// words). What chat apps add around it is ignored, as for idioms.
+/// line before it, and so do paragraphs after a blank line: an answer can be
+/// several paragraphs. A paragraph that reads like a chat app's note ("Let me
+/// know if…") ends it. What chat apps add around it is ignored, as for idioms.
 PastedConversation parseConversation(String text) {
   final turns = <(String, String)>[];
   final idioms = <Idiom>[];
   var inIdioms = false;
   var afterBlank = false;
   var listed = 0;
+  // Paragraphs after the last line, kept until the next line or the end
+  // shows whether they carry on its answer.
+  final later = <String>[];
+  var paragraph = '';
+  void carryOn() {
+    if (paragraph.isNotEmpty) later.add(paragraph);
+    paragraph = '';
+    final note = later.indexWhere(_chatNote.hasMatch);
+    final kept = note < 0 ? later : later.sublist(0, note);
+    if (kept.isNotEmpty && turns.isNotEmpty) {
+      final (who, said) = turns.removeLast();
+      turns.add((who, _unquote('$said ${kept.join(' ')}')));
+    }
+    later.clear();
+  }
+
   for (final raw in text.replaceAll('\r\n', '\n').split('\n')) {
     final l = tidyPastedLine(raw);
     if (l == null) {
       afterBlank = true;
+      if (paragraph.isNotEmpty) later.add(paragraph);
+      paragraph = '';
       // The list ends at the first blank line after it starts.
       if (inIdioms && idioms.length > listed) inIdioms = false;
       continue;
     }
     if (_idiomsHeader.hasMatch(l)) {
+      carryOn();
       inIdioms = true;
       listed = idioms.length;
       continue;
@@ -232,6 +266,7 @@ PastedConversation parseConversation(String text) {
       continue;
     }
     if (isTurn) {
+      carryOn();
       inIdioms = false;
       afterBlank = false;
       final said = _unquote(turn[2]!.trim());
@@ -247,10 +282,20 @@ PastedConversation parseConversation(String text) {
     if (!afterBlank && turns.isNotEmpty) {
       final (who, said) = turns.removeLast();
       turns.add((who, _unquote('$said $l')));
+    } else if (turns.isNotEmpty) {
+      paragraph = paragraph.isEmpty ? l : '$paragraph $l';
     }
   }
+  carryOn();
   return (turns: turns, idioms: idioms);
 }
+
+/// What a chat app says about its answer, after the conversation.
+final _chatNote = RegExp(
+  r"\b(?:let me know|feel free|hope (?:this|that|it) helps|would you like|do you want|want me to|i can (?:also )?(?:make|write|add|change|adjust|create|turn)|"
+  r"here'?s|here is|(?:this|the|your) (?:conversation|dialogue|script|role-?play)|(?:these|the|your) (?:idioms|phrases|expressions)|good luck)\b",
+  caseSensitive: false,
+);
 
 (String, String) _split(String l) {
   for (final sep in [' – ', ' — ', ' - ', ': ']) {
