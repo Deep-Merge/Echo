@@ -89,7 +89,7 @@ void main() {
 
     final segs = await (db.select(db.segments)..where((s) => s.revisionId.equals(lesson.activeRevisionId!))).get();
     int count(String t) => segs.where((s) => s.type == t).length;
-    expect([count('sentence'), count('group'), count('word'), count('syllable'), count('phone')], [2, 3, 6, 6, 12]);
+    expect([count('sentence'), count('group'), count('word'), count('syllable'), count('phone')], [2, 3, 6, 7, 12], reason: '"morning" has two syllables');
     final start = segs.firstWhere((s) => s.type == 'word' && s.segmentText == 'start?');
     expect(start.uncertain, isTrue);
     expect(jsonDecode(start.detailJson!)['asr'], 0.42);

@@ -10,6 +10,7 @@ import '../../data/lessons/idiom_set.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import 'sentence_marks.dart';
+import '../../practice/word_stress.dart';
 import 'studio_controller.dart';
 import 'studio_data.dart';
 
@@ -101,6 +102,7 @@ class StudioScript extends StatelessWidget {
     final concealed = state.concealed;
     final inUnit = i >= unit.first && i < unit.end;
     final stressed = !concealed && state.hint(Hint.stress) && marks.emphasis.contains(i);
+    final syllable = concealed || !state.hint(Hint.syllables) ? null : stressedLetters(s.words[i]);
     final ending = concealed || !state.hint(Hint.melody) ? null : marks.endingAt(i);
     final pause = !concealed && state.hint(Hint.pauses) && marks.pausesAfter.contains(i);
     final g = s.groupOf(i);
@@ -113,6 +115,7 @@ class StudioScript extends StatelessWidget {
         upcoming: inUnit && now != null && i > now,
         current: now == i,
         stressed: stressed,
+        syllable: syllable,
         inPhrase: inPhrase && !concealed,
         // The highlight is one shape across the idiom: round only its ends.
         phraseOpenLeft: phrasePrev,
@@ -169,6 +172,7 @@ class _ScriptWord extends StatefulWidget {
     required this.upcoming,
     required this.current,
     required this.stressed,
+    this.syllable,
     required this.flagged,
     required this.concealed,
     this.inPhrase = false,
@@ -188,6 +192,9 @@ class _ScriptWord extends StatefulWidget {
   final bool upcoming;
   final bool current;
   final bool stressed;
+
+  /// The letters of the word's stressed syllable, [start, end), marked.
+  final (int, int)? syllable;
 
   /// Part of the idiom the example sentence shows.
   final bool inPhrase;
@@ -229,14 +236,41 @@ class _ScriptWordState extends State<_ScriptWord> {
         decorationThickness: 2.5,
       );
     }
+    final syllable = widget.concealed ? null : widget.syllable;
     final semantic = [
       widget.text,
       if (widget.inPhrase) 'idiom',
       if (widget.stressed) 'stressed',
+      if (syllable != null) 'stress on ${widget.text.substring(syllable.$1, syllable.$2)}',
       if (widget.ending != null) widget.ending == 'rise' ? 'voice rises' : 'voice falls',
       if (widget.flagged) 'see coach',
     ].join(', ');
-    final text = Text(widget.text, style: widget.concealed ? style.copyWith(color: Colors.transparent, decoration: TextDecoration.none) : style);
+    final accent = widget.inUnit ? p.reference : p.textTertiary;
+    final Widget text;
+    if (syllable == null) {
+      text = Text(widget.text, style: widget.concealed ? style.copyWith(color: Colors.transparent, decoration: TextDecoration.none) : style);
+    } else {
+      final (a, b) = syllable;
+      final strong = style.copyWith(color: accent, fontWeight: widget.stressed ? FontWeight.w800 : FontWeight.w700);
+      final scaler = MediaQuery.textScalerOf(context);
+      double width(String t, TextStyle st) => (TextPainter(text: TextSpan(text: t, style: st), textDirection: TextDirection.ltr, textScaler: scaler)..layout()).width;
+      final left = width(widget.text.substring(0, a), style);
+      final mid = width(widget.text.substring(a, b), strong);
+      final dot = scaler.scale(6);
+      text = Stack(clipBehavior: Clip.none, children: [
+        Text.rich(TextSpan(style: style, children: [
+          TextSpan(text: widget.text.substring(0, a)),
+          TextSpan(text: widget.text.substring(a, b), style: strong),
+          TextSpan(text: widget.text.substring(b)),
+        ])),
+        // A dot over the stressed syllable, as dictionaries mark it.
+        Positioned(
+          left: left + (mid - dot) / 2,
+          top: 0,
+          child: Container(width: dot, height: dot, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+        ),
+      ]);
+    }
     return Semantics(
       button: true,
       label: widget.concealed ? 'Hidden word' : semantic,
@@ -293,6 +327,16 @@ class ScriptLegend extends StatelessWidget {
             Text('Aa',
                 style: st.copyWith(fontWeight: FontWeight.w700, color: p.reference, decoration: TextDecoration.underline, decorationColor: p.reference)),
             'emphasis'),
+      if (hints.contains(Hint.syllables))
+        item(
+            Stack(clipBehavior: Clip.none, children: [
+              Text.rich(TextSpan(style: st, children: [
+                TextSpan(text: 'Py', style: st.copyWith(color: p.reference, fontWeight: FontWeight.w700)),
+                const TextSpan(text: 'thon'),
+              ])),
+              Positioned(left: 5, top: -3, child: Container(width: 4, height: 4, decoration: BoxDecoration(color: p.reference, shape: BoxShape.circle))),
+            ]),
+            'stressed syllable'),
       if (hints.contains(Hint.melody)) ...[
         item(Icon(LucideIcons.arrowDownRight, size: 14, color: p.reference), 'voice falls'),
         item(Icon(LucideIcons.arrowUpRight, size: 14, color: p.reference), 'voice rises'),

@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 
 /// A two-speaker, two-sentence lesson as the worker's `segment` stage writes it.
 Map<String, dynamic> sampleLesson() {
-  Map<String, dynamic> word(String text, double s, double e, {bool uncertain = false, double asr = 0.98}) => {
+  Map<String, dynamic> word(String text, double s, double e, {bool uncertain = false, double asr = 0.98, bool twoSyllables = false}) => {
         'text': text,
         'start': s,
         'end': e,
@@ -21,13 +21,18 @@ Map<String, dynamic> sampleLesson() {
           {'phone': 'HH', 'start': s, 'end': (s + e) / 2},
           {'phone': 'AY1', 'start': (s + e) / 2, 'end': e},
         ],
-        'syllables': [
-          {'phones': 'HH AY1', 'start': s, 'end': e, 'stress': 1},
-        ],
+        'syllables': twoSyllables
+            ? [
+                {'phones': 'M AO1 R', 'start': s, 'end': (s + e) / 2, 'stress': 1},
+                {'phones': 'N IH0 NG', 'start': (s + e) / 2, 'end': e, 'stress': 0},
+              ]
+            : [
+                {'phones': 'HH AY1', 'start': s, 'end': e, 'stress': 1},
+              ],
       };
   final words = [
     word('Good', 0.5, 0.8),
-    word('morning,', 0.8, 1.3),
+    word('morning,', 0.8, 1.3, twoSyllables: true),
     word('everyone.', 1.4, 2.0),
     word('Shall', 3.0, 3.2),
     word('we', 3.2, 3.35),

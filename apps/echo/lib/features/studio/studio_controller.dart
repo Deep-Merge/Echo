@@ -59,6 +59,7 @@ enum PlaySource { original, mine, both, together, lesson, conversation }
 /// compared. The comparison itself never depends on them.
 enum Hint {
   stress('Stress', 'Bold, underlined words carry the emphasis'),
+  syllables('Word stress', 'The stressed syllable of each key word: coloured, with a dot above'),
   pauses('Pauses', '‖ where the speaker pauses'),
   melody('Rise and fall', 'Arrows at group ends, and the original pitch line before you speak');
 
@@ -68,6 +69,9 @@ enum Hint {
 }
 
 const _hintsKey = 'studio.hints';
+
+/// The hints there were when the choice was saved: one added since is on.
+const _hintsOfferedKey = 'studio.hintsOffered';
 const _countdownKey = 'studio.countdownMs';
 const _zoomKey = 'studio.graphZoom';
 const _myLinesKey = 'conversation.showMyLines';
@@ -359,9 +363,14 @@ class StudioController extends Notifier<StudioState> {
   }
 
   Set<Hint> _savedHints() {
-    final saved = ref.read(sharedPreferencesProvider).getStringList(_hintsKey);
+    final prefs = ref.read(sharedPreferencesProvider);
+    final saved = prefs.getStringList(_hintsKey);
     if (saved == null) return Hint.values.toSet();
-    return {for (final n in saved) ...Hint.values.where((h) => h.name == n)};
+    final offered = prefs.getStringList(_hintsOfferedKey) ?? [for (final h in Hint.values) if (h != Hint.syllables) h.name];
+    return {
+      for (final h in Hint.values)
+        if (saved.contains(h.name) || !offered.contains(h.name)) h,
+    };
   }
 
   /// The set H brings back after hiding everything.
@@ -369,7 +378,9 @@ class StudioController extends Notifier<StudioState> {
 
   void setHints(Set<Hint> hints) {
     state = state.copyWith(hints: Set.unmodifiable(hints));
-    ref.read(sharedPreferencesProvider).setStringList(_hintsKey, [for (final h in hints) h.name]);
+    ref.read(sharedPreferencesProvider)
+      ..setStringList(_hintsKey, [for (final h in hints) h.name])
+      ..setStringList(_hintsOfferedKey, [for (final h in Hint.values) h.name]);
   }
 
   void setHint(Hint h, bool on) => setHints(on ? {...state.hints, h} : ({...state.hints}..remove(h)));

@@ -270,7 +270,7 @@ The graph shows the whole sentence on real time, wrapped into rows like lines of
 
 Mouse: click a word (in the script or under the graph) to hear it with 150 ms around it; drag across the graph (at least 24 px) to loop words; double-click to repeat a group. In the bar, **Previous** and **Next** change sentence and **Repeat** plays the sentence over and over. When Play is narrowed to one group or a loop (amber), the bar says so next to **Next**; click it to go back to the whole sentence.
 
-Hints (the **Hints** menu): stress, pauses, and rise and fall can each be switched off, and the choice is remembered. With rise and fall off, the original's pitch line stays hidden until you record; a take is always compared on both lines, whatever the hints.
+Hints (the **Hints** menu): stress, word stress, pauses, and rise and fall can each be switched off, and the choice is remembered (a hint added later starts on). **Word stress** marks the stressed syllable of each key word, in colour with a dot above ("**ser**vices", "**Py**thon", "ex**pe**rience"), the way dictionaries do. The stress is the dictionary's (CMUdict), so it shows standard American stress, not how the speaker happened to say it. Small words the sentence doesn't lean on ("into", "about", "every") and one-syllable words are not marked, and a word whose spelling can't be matched to its syllables is left unmarked rather than marked wrong. With rise and fall off, the original's pitch line stays hidden until you record; a take is always compared on both lines, whatever the hints.
 
 Assessment: on a wide window it has its own column to the right of the graph. It opens with the take's match with the original as a percentage, with its strongest and weakest aspect. Then come four bars with their own percentages: clarity (the words came through), intonation (each word's rise or fall, the melody's shape, the range), stress (the stressed word of each group) and rhythm (word lengths, pauses, pace). Each bar says Matched, Work on ‘word’, or not enough to judge. After the bars: the one thing to fix first with its listening buttons, the rest to fix, what you did well, and the evidence. An aspect the coach flags never scores as a full match, and one without evidence stays out of the overall. On a narrow window the assessment sits under the graph, with the bars and lists under Details.
 
@@ -280,7 +280,7 @@ Verified on this PC:
 
 - Comparison engine: spec §11 regression items 1–5 on synthetic voices (`test/practice/compare_test.dart`); items 6–7 on the Studio with a fake engine (`test/features/studio_test.dart`) and goldens, including 1.5× and 2.4× text in narrow windows.
 - `take.analyze` on a real worker: about 1.5 s for a 3 s take once models are loaded (about 3 s for the first). The Dart side parses a recorded reply (`test/fixtures`).
-- 345 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
+- 349 Flutter tests and 120 worker tests pass; the Windows debug build runs. An idiom set goes through the real worker and Kokoro into a lesson the Studio opens (`test/e2e/real_script_test.dart`), and a two-voice conversation through Kokoro and the aligner (`tests/test_tts.py`).
 
 Not yet verified:
 

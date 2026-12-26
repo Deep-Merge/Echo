@@ -392,9 +392,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(hidden), findsOneWidget, reason: "the original's line is a hint before you speak");
     expect(find.text('voice rises'), findsNothing);
-    expect(find.text('Hints 2/3'), findsOneWidget);
+    expect(find.text('Hints 3/4'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList('studio.hints'), unorderedEquals(['stress', 'pauses']), reason: 'remembered for next time');
+    expect(prefs.getStringList('studio.hints'), unorderedEquals(['stress', 'syllables', 'pauses']), reason: 'remembered for next time');
 
     // H: just the text.
     await key(tester, LogicalKeyboardKey.keyH);
@@ -413,7 +413,7 @@ void main() {
     // H again brings back the set from before.
     await key(tester, LogicalKeyboardKey.keyH);
     await tester.pumpAndSettle();
-    expect(find.text('Hints 2/3'), findsOneWidget);
+    expect(find.text('Hints 3/4'), findsOneWidget);
     await unmountApp(tester);
   });
 
@@ -506,9 +506,37 @@ void main() {
         'studio.hints': ['pauses'],
       },
     );
-    expect(find.text('Hints 1/3'), findsOneWidget);
+    expect(find.text('Hints 2/4'), findsOneWidget, reason: 'Word stress came after this choice was saved: it starts on');
     expect(find.descendant(of: find.byType(ScriptLegend), matching: find.text('pause')), findsOneWidget);
     expect(find.text('emphasis'), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a hint switched off stays off once it was offered', (tester) async {
+    await pumpStudio(
+      tester,
+      prefs: {
+        'studio.hints': ['pauses'],
+        'studio.hintsOffered': ['stress', 'syllables', 'pauses', 'melody'],
+      },
+    );
+    expect(find.text('Hints 1/4'), findsOneWidget);
+    expect(find.text('stressed syllable'), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('word stress: the stressed syllable of a key word is marked; the hint switches it off', (tester) async {
+    await pumpStudio(tester);
+    expect(find.bySemanticsLabel(RegExp(r'^morning,, .*stress on morn')), findsOneWidget, reason: 'MORN-ing');
+    expect(find.bySemanticsLabel(RegExp(r'stress on')), findsOneWidget, reason: 'one-syllable words and "everyone" are not marked');
+    expect(find.text('stressed syllable'), findsOneWidget);
+
+    await tester.tap(find.text('Hints'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Word stress'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp(r'stress on')), findsNothing);
+    expect(find.text('stressed syllable'), findsNothing);
     await unmountApp(tester);
   });
 
