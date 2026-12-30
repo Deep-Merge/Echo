@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/clock.dart';
+import '../../app/preferences.dart';
 import '../../data/database_provider.dart';
 import '../../data/db/database.dart';
 import '../../data/jobs/job_runner.dart';
@@ -48,6 +49,8 @@ extension on LibraryFilter {
 
 String editorPath(String lessonId) => '/library/$lessonId/edit';
 
+const _sortKey = 'library.sort';
+
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
@@ -58,6 +61,12 @@ class LibraryPage extends ConsumerStatefulWidget {
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   LibraryFilter _filter = LibraryFilter.all;
   String _query = '';
+  late LibrarySort _sort = LibrarySort.values.asNameMap()[ref.read(sharedPreferencesProvider).getString(_sortKey)] ?? LibrarySort.lastOpened;
+
+  void _sortBy(LibrarySort s) {
+    setState(() => _sort = s);
+    ref.read(sharedPreferencesProvider).setString(_sortKey, s.name);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,22 +116,36 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         data: (all) {
           if (all.isEmpty) return _empty(context);
           final now = ref.watch(clockProvider)();
-          final shown = all.where((l) => _filter.accepts(l, now) && l.matches(_query)).toList();
+          final shown = _sort.apply(all.where((l) => _filter.accepts(l, now) && l.matches(_query)).toList());
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedControl<LibraryFilter>(
-                  segments: [
-                    for (final f in LibraryFilter.values)
-                      if (f == LibraryFilter.all || f == _filter || all.any((l) => f.accepts(l, now))) f,
-                  ],
-                  value: _filter,
-                  onChanged: (f) => setState(() => _filter = f),
-                  labelBuilder: (f) => f.label,
+              Row(children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedControl<LibraryFilter>(
+                      segments: [
+                        for (final f in LibraryFilter.values)
+                          if (f == LibraryFilter.all || f == _filter || all.any((l) => f.accepts(l, now))) f,
+                      ],
+                      value: _filter,
+                      onChanged: (f) => setState(() => _filter = f),
+                      labelBuilder: (f) => f.label,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: Space.x3),
+                EchoSelect<LibrarySort>(
+                  semanticLabel: 'Sort lessons',
+                  width: compact ? 170 : 220,
+                  value: _sort,
+                  onChanged: _sortBy,
+                  options: [
+                    for (final s in LibrarySort.values) SelectOption(s, s.label, detail: s.detail, icon: LucideIcons.arrowUpDown),
+                  ],
+                ),
+              ]),
               const SizedBox(height: Space.x5),
               Expanded(
                 child: shown.isEmpty

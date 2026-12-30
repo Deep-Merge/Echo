@@ -162,11 +162,14 @@ void main() {
     var l = await summary();
     expect((l.sentences, l.practised, l.matched), (2, 0, 0));
     expect(PracticeProgress.text(l), '2 sentences · not started');
+    expect(l.lastPractisedAt, isNull);
+    expect(l.lastOpenedAt, isNotNull, reason: 'the Studio marks it opened');
 
     await key(tester, LogicalKeyboardKey.enter);
     await settleRound(tester);
     l = await summary();
     expect((l.practised, l.matched), (1, 0), reason: 'the take missed the melody');
+    expect(l.lastPractisedAt, isNotNull, reason: 'for "Not practised lately"');
     expect(PracticeProgress.text(l), '1 of 2 practised');
 
     await data.db.customStatement("UPDATE comparisons SET metrics_json = '{\"cue\":\"match.melody\"}'");

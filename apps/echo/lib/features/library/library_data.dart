@@ -23,6 +23,8 @@ class LessonSummary {
     this.conversation = false,
     required this.favorite,
     required this.createdAt,
+    this.lastOpenedAt,
+    this.lastPractisedAt,
     required this.speakers,
     this.durationUs,
     this.featuresPath,
@@ -47,6 +49,10 @@ class LessonSummary {
   final bool conversation;
   final bool favorite;
   final DateTime createdAt;
+  final DateTime? lastOpenedAt;
+
+  /// The last take of any of its sentences; null if never practised.
+  final DateTime? lastPractisedAt;
   final int speakers;
   final int? durationUs;
   final String? featuresPath;
@@ -68,6 +74,9 @@ class LessonSummary {
   bool get needsReview => status == 'needs_review';
   bool get openable => status == 'ready' || status == 'needs_review';
 
+  /// Share of its sentences practised, 0 to 1.
+  double get progress => sentences == 0 ? 0 : practised / sentences;
+
   bool matches(String query) {
     if (query.trim().isEmpty) return true;
     final q = query.toLowerCase().trim();
@@ -81,7 +90,9 @@ final lessonSummariesProvider = StreamProvider<List<LessonSummary>>((ref) => les
 Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
     .customSelect(
       '''
-        SELECT l.id, l.title, l.status, l.source_type, l.tags_json, l.favorite, l.created_at,
+        SELECT l.id, l.title, l.status, l.source_type, l.tags_json, l.favorite, l.created_at, l.last_opened_at,
+               (SELECT MAX(a.created_at) FROM attempts a
+                 WHERE substr(a.sentence_key, 1, length(l.id) + 1) = l.id || '|') AS last_practised,
                (SELECT COUNT(*) FROM speakers s WHERE s.lesson_id = l.id) AS speakers,
                m.duration_us, (SELECT ft.cache_path FROM feature_tracks ft WHERE ft.media_id = m.id AND ft.kind = 'pitch' LIMIT 1) AS features, r.spoken_text,
                j.id AS job_id, j.stage AS job_stage, j.progress AS job_progress, j.error AS job_error,
@@ -120,6 +131,8 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         conversation: r.read<String>('tags_json').contains('"Conversation"'),
         favorite: r.read<bool>('favorite'),
         createdAt: r.read<DateTime>('created_at'),
+        lastOpenedAt: r.readNullable<DateTime>('last_opened_at'),
+        lastPractisedAt: r.readNullable<DateTime>('last_practised'),
         speakers: r.read<int>('speakers'),
         durationUs: r.readNullable<int>('duration_us'),
         featuresPath: r.readNullable<String>('features'),
@@ -134,6 +147,44 @@ Selectable<LessonSummary> lessonSummaries(EchoDatabase db) => db
         matched: math.min(r.read<int>('matched'), r.read<int>('sentences')),
       ),
     );
+
+/// The orders the Library can list lessons in.
+enum LibrarySort {
+  lastOpened('Last opened', 'the one you opened last first'),
+  newest('Newest first', 'by the day it was made'),
+  oldest('Oldest first', 'by the day it was made'),
+  needsPractice('Needs practice', 'least of it practised first'),
+  notLately('Not practised lately', 'longest since your last take first'),
+  title('Title A–Z', 'by name');
+
+  const LibrarySort(this.label, this.detail);
+  final String label;
+  final String detail;
+
+  /// [lessons] in this order; they come most recently opened first, which
+  /// breaks ties. Lessons that can't be practised yet go last when sorting
+  /// for practice.
+  List<LessonSummary> apply(List<LessonSummary> lessons) {
+    final at = {for (final (i, l) in lessons.indexed) l.id: i};
+    int cmp(LessonSummary a, LessonSummary b) {
+      int byPractice() => (a.openable ? 0 : 1).compareTo(b.openable ? 0 : 1);
+      final c = switch (this) {
+        lastOpened => 0,
+        newest => b.createdAt.compareTo(a.createdAt),
+        oldest => a.createdAt.compareTo(b.createdAt),
+        needsPractice => byPractice() != 0 ? byPractice() : a.progress.compareTo(b.progress),
+        // Never practised: the longest since of all.
+        notLately => byPractice() != 0
+            ? byPractice()
+            : (a.lastPractisedAt?.millisecondsSinceEpoch ?? -1).compareTo(b.lastPractisedAt?.millisecondsSinceEpoch ?? -1),
+        title => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      };
+      return c != 0 ? c : at[a.id]!.compareTo(at[b.id]!);
+    }
+
+    return [...lessons]..sort(cmp);
+  }
+}
 
 WorkerException? _error(String? json) {
   if (json == null) return null;
