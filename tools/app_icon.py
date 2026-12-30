@@ -1,6 +1,7 @@
 """Draws Echo's app icon: a melody line and its echo on a dark tile.
 
     python tools/app_icon.py            # writes the Windows icon and a 1024 px PNG
+    python tools/app_icon.py --android  # writes the Android launcher icons
 
 Large sizes show the original line (violet), its echo (peach, faint) and
 the end dot; small sizes keep only a heavier violet line and the dot, so
@@ -89,47 +90,96 @@ def paint(base: Image.Image, mask: Image.Image, color, alpha: float = 1.0) -> Im
     return Image.alpha_composite(base, layer)
 
 
-def draw(size: int, detailed: bool) -> Image.Image:
-    s = size * 4  # supersample, then scale down
-    tile = squircle_mask(s)
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-
+def background(s: int) -> Image.Image:
+    """The dark tile's fill, edge to edge: a gradient with a soft violet
+    light behind the line, upper middle."""
     bg = vertical_gradient(s, BG_TOP, BG_BOTTOM).convert("RGBA")
-    # A soft violet light behind the line, upper middle.
     c = (np.arange(s) + 0.5) / s
     x, y = np.meshgrid(c, c)
     light = np.clip(1 - np.hypot((x - 0.5) / 0.55, (y - 0.38) / 0.45), 0, 1) ** 2
-    bg = paint(bg, Image.fromarray((light * 255).astype(np.uint8), "L"), VIOLET_DEEP, 0.28)
-    img.paste(bg, (0, 0), tile)
+    return paint(bg, Image.fromarray((light * 255).astype(np.uint8), "L"), VIOLET_DEEP, 0.28)
 
-    # A hairline of light along the top edge, for depth.
-    rim = ImageChops.subtract(tile, squircle_mask(s, inset=0.04 + 3 / 1024 * (4 if detailed else 6)))
-    fade = Image.fromarray((np.clip(1.2 - y * 2.2, 0, 1) * 255).astype(np.uint8), "L")
-    img = paint(img, ImageChops.multiply(rim, fade), (255, 255, 255), 0.14)
 
+def motif(img: Image.Image, detailed: bool, tile: Image.Image, scale: float = 1.0, mono: bool = False) -> Image.Image:
+    """The melody line, its echo and the end dot on [img], within [tile];
+    [scale] shrinks it about the centre. [mono]: white line and dot only."""
+    s = img.size[0]
     # Small icons: the motif larger and heavier, without the echo line.
-    zoom = 1.0 if detailed else 1.22
-    pts = (melody() - 0.5) * zoom + 0.5 + np.array([0.0, 0.02])
-    width = 0.040 if detailed else 0.085
+    zoom = (1.0 if detailed else 1.22) * scale
+    pts = (melody() - 0.5) * zoom + 0.5 + np.array([0.0, 0.02]) * scale
+    width = (0.040 if detailed else 0.085) * scale
     end = pts[-1]
+    d = dot(s, end + np.array([0.06, -0.025]) * zoom, (0.034 if detailed else 0.068) * scale)
+    if mono:
+        return paint(paint(img, stroke(s, pts, width), (255, 255, 255)), d, (255, 255, 255))
 
     if detailed:
-        echo = pts + np.array([0.03, 0.07])
-        img = paint(img, ImageChops.multiply(stroke(s, echo, 0.020), tile), PEACH, 0.62)
+        echo = pts + np.array([0.03, 0.07]) * scale
+        img = paint(img, ImageChops.multiply(stroke(s, echo, 0.020 * scale), tile), PEACH, 0.62)
 
     line = stroke(s, pts, width)
-    glow = line.filter(ImageFilter.GaussianBlur(s * 0.03))
+    glow = line.filter(ImageFilter.GaussianBlur(s * 0.03 * scale))
     img = paint(img, ImageChops.multiply(glow, tile), VIOLET, 0.55)
     # The line itself, lighter at the peak than at the ends.
     grad = vertical_gradient(s, VIOLET_LIGHT, VIOLET_DEEP).convert("RGBA")
     grad.putalpha(line)
     img = Image.alpha_composite(img, grad)
 
-    d = dot(s, end + np.array([0.06, -0.025]) * zoom, 0.034 if detailed else 0.068)
-    img = paint(img, d.filter(ImageFilter.GaussianBlur(s * 0.02)), PEACH, 0.5)
-    img = paint(img, d, PEACH)
+    img = paint(img, d.filter(ImageFilter.GaussianBlur(s * 0.02 * scale)), PEACH, 0.5)
+    return paint(img, d, PEACH)
 
+
+def draw(size: int, detailed: bool) -> Image.Image:
+    s = size * 4  # supersample, then scale down
+    tile = squircle_mask(s)
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    img.paste(background(s), (0, 0), tile)
+    y = np.meshgrid((np.arange(s) + 0.5) / s, (np.arange(s) + 0.5) / s)[1]
+
+    # A hairline of light along the top edge, for depth.
+    rim = ImageChops.subtract(tile, squircle_mask(s, inset=0.04 + 3 / 1024 * (4 if detailed else 6)))
+    fade = Image.fromarray((np.clip(1.2 - y * 2.2, 0, 1) * 255).astype(np.uint8), "L")
+    img = paint(img, ImageChops.multiply(rim, fade), (255, 255, 255), 0.14)
+    img = motif(img, detailed, tile)
     return img.resize((size, size), Image.LANCZOS)
+
+
+ANDROID_RES = ROOT / "apps/echo/android/app/src/main/res"
+# Launcher icon sizes in px per density: the legacy square icon is 48 dp,
+# an adaptive icon's layers 108 dp.
+DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
+# The adaptive icon shows the middle 72 of its 108 dp, masked to the
+# launcher's shape: the tile's motif scaled to sit in that window.
+ADAPTIVE_SCALE = 0.70
+
+ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>
+"""
+
+
+def android() -> None:
+    """Legacy icons for old Android; background, foreground and monochrome
+    layers for the adaptive icon (Android 8+; monochrome for themed icons)."""
+    for name, k in DENSITIES.items():
+        folder = ANDROID_RES / f"mipmap-{name}"
+        folder.mkdir(parents=True, exist_ok=True)
+        n = round(48 * k)
+        draw(n, detailed=n >= 96).save(folder / "ic_launcher.png")
+        a = round(108 * k)
+        s = a * 4
+        full = Image.new("L", (s, s), 255)
+        background(s).resize((a, a), Image.LANCZOS).save(folder / "ic_launcher_background.png")
+        clear = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        motif(clear, True, full, ADAPTIVE_SCALE).resize((a, a), Image.LANCZOS).save(folder / "ic_launcher_foreground.png")
+        motif(clear, True, full, ADAPTIVE_SCALE, mono=True).resize((a, a), Image.LANCZOS).save(folder / "ic_launcher_monochrome.png")
+    anydpi = ANDROID_RES / "mipmap-anydpi-v26"
+    anydpi.mkdir(parents=True, exist_ok=True)
+    (anydpi / "ic_launcher.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
+    print(f"wrote {ANDROID_RES.relative_to(ROOT)}/mipmap-*")
 
 
 def main(out_png: Path | None = None) -> None:
@@ -149,4 +199,7 @@ def main(out_png: Path | None = None) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
+    if sys.argv[1:] == ["--android"]:
+        android()
+    else:
+        main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
