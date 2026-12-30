@@ -194,6 +194,8 @@ cd apps\echo
 flutter build apk --release   # build\app\outputs\flutter-apk\app-release.apk
 ```
 
+The launcher icon is Echo's, drawn by `python tools/app_icon.py --android` (the same drawing as the Windows icon): a square icon for old Android, and an adaptive icon for Android 8 and later, with a monochrome layer for themed icons on Android 13. A VPN that injects itself into other programs (Astrill's `ASProxy64.dll`) crashes Gradle's Java at the start of the build; quit it while building.
+
 The phone plays, records, draws the melody and scores intonation, stress and rhythm by itself. It asks for the microphone the first time you record. It has no speech worker, so it gets lessons and the word check from Echo on your PC over the same Wi-Fi:
 
 1. On the PC: **Phone & PC** (nav rail, above Settings) › turn on *Let my phone connect*. If Windows asks, allow Echo on private networks. The page shows a six-digit pairing code and this PC's Wi-Fi address (VPN, virtual and self-assigned adapters are skipped). If it shows the wrong one, type the right address in the box: Echo keeps it, and clearing the box goes back to the one it found.
